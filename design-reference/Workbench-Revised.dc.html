@@ -1,0 +1,537 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench, revised</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <a href="#today" aria-current="page" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; background: #FFFFFF; color: #1F1D18; font-weight: 600; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #1F1D18"></span>Today</a>
+      <a href="Area-Inbox.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #4A453B; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid #1F1D18"></span>Inbox<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">7</span></a>
+      <a href="Area-Tasks.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #4A453B; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #3D6B35"></span>Tasks<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">9</span></a>
+      <a href="Area-Calendar.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #4A453B; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #2C6A86"></span>Calendar</a>
+      <a href="Area-Journal.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #4A453B; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #B04E24"></span>Journal</a>
+      <a href="Area-Notes.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #4A453B; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #D9A521"></span>Notes<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">48</span></a>
+      <a href="Area-Saved.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; color: #4A453B; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #4A55A2"></span>Saved<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">23</span></a>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <a href="#lens" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>dua-cerbo</span><span style="color: #6B6558">29</span></a>
+      <a href="#lens" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>writing</span><span style="color: #6B6558">16</span></a>
+      <a href="#lens" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>home</span><span style="color: #6B6558">13</span></a>
+      <a href="#lens" aria-current="true" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; background: #F1E1EC; color: #3F1C36; font-weight: 500; text-decoration: none"><span>#sync</span><span>9</span></a>
+      <a href="#lens" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>health</span><span style="color: #6B6558">6</span></a>
+      <button type="button" onClick="{{ exTag }}" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; border: 0; background: transparent; color: #5A2A4E; font: inherit; text-decoration: underline; text-align: left; cursor: pointer">type # to find all 14</button>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div id="today" style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">2026 · WEEK 47 · DAY 321</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Tuesday, 17 November</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+        <span style="padding: 6px 10px; border-radius: 8px; background: #E6EEDD; color: #27481F">{{taskTotal}} planned · 1 done</span>
+        <span style="padding: 6px 10px; border-radius: 8px; background: #DDECF2; color: #1B4A60">4h free</span>
+        <span style="padding: 6px 10px; border-radius: 8px; background: #F1EEE6; color: #1F1D18">usual finish: 4</span>
+      </div>
+    </div>
+
+    <section aria-label="Search and add" style="margin-top: 20px; border: 2px solid {{modeBorder}}; border-radius: 12px; background: #FFFFFF">
+      <div role="group" aria-label="What the bar is doing" style="display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 8px 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="6">
+          <button type="button" aria-pressed="{{ tb.pressed }}" onClick="{{ tb.pick }}" style="min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 8px 6px 16px">
+        <span style="padding: 4px 10px; border-radius: 6px; background: {{modeC}}; color: {{modeFg}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">{{modeLabel}}</span>
+        <label for="o-bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search everything, or type a slash to add</label>
+        <input id="o-bar" type="text" value="{{ q }}" onChange="{{ onType }}" onKeyDown="{{ onKey }}" placeholder="Search everything, or type / to add" style="flex: 1 1 280px; min-width: 0; min-height: 48px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 16px">
+        <div style="padding: 0 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">
+          ↵ enter
+                            </div>
+      </div>
+      <div style="padding: 9px 16px 10px; border-top: 1px solid #EFEBE1; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+
+        <sc-if value="{{ isAdd }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px">
+            <span style="color: #6B6558">adds a</span>
+            <span style="padding: 3px 8px; border-radius: 6px; background: {{kindBg}}; color: {{kindFg}}">{{kindLabel}}</span>
+            <span style="color: #6B6558">to {{kindWhere}}:</span>
+            <sc-if value="{{ hasTitle }}" hint-placeholder-val="{{ true }}"><span style="padding: 3px 8px; border-radius: 6px; background: #F1EEE6">{{title}}</span></sc-if>
+            <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="1"><span style="padding: 3px 8px; border-radius: 6px; background: #F1E1EC; color: #3F1C36">{{tg.t}}</span></sc-for>
+            <sc-if value="{{ hasDur }}" hint-placeholder-val="{{ true }}"><span style="padding: 3px 8px; border-radius: 6px; background: #F1EEE6">{{dur}}</span></sc-if>
+            <sc-if value="{{ isHabit }}" hint-placeholder-val="{{ false }}"><span style="padding: 3px 8px; border-radius: 6px; background: #E6EEDD; color: #27481F">repeats {{repLabel}}</span></sc-if>
+            <sc-if value="{{ hasTime }}" hint-placeholder-val="{{ false }}"><span style="padding: 3px 8px; border-radius: 6px; background: #DDECF2; color: #1B4A60">{{time}}</span></sc-if>
+            <sc-if value="{{ noTime }}" hint-placeholder-val="{{ true }}"><span style="padding: 2px 8px; border-radius: 6px; border: 1px dashed #B5AE9C; color: #6B6558">no time yet</span></sc-if>
+            <span style="margin-left: auto; color: #6B6558">↵ to add</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isMenu }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px">
+            <span style="color: #6B6558">add to</span>
+            <sc-for list="{{ menu }}" as="m" hint-placeholder-count="4">
+              <button type="button" onClick="{{ m.pick }}" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: {{m.bg}}; color: {{m.fg}}; font: inherit; cursor: pointer">{{m.cmd}}</button>
+            </sc-for>
+            <span style="margin-left: auto; color: #6B6558">short forms: /t /n /j /e /s</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isTag }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px">
+            <span style="color: #6B6558">{{tagSummary}}</span>
+            <sc-for list="{{ tagHits }}" as="th" hint-placeholder-count="5">
+              <button type="button" onClick="{{ th.pick }}" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: #F1E1EC; color: #3F1C36; font: inherit; cursor: pointer">{{th.name}} {{th.count}}</button>
+            </sc-for>
+            <span style="margin-left: auto; color: #6B6558">↵ shows only that tag</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isSearch }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px">
+            <span style="color: #6B6558">{{findSummary}}</span>
+            <sc-for list="{{ hits }}" as="h" hint-placeholder-count="4">
+              <span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 6px; background: #F1EEE6; font-family: Inter, system-ui, sans-serif; font-size: 13px"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: {{h.c}}"></span>{{h.label}}<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6B6558">{{h.where}}</span></span>
+            </sc-for>
+            <span style="margin-left: auto; color: #6B6558">⇧↵ saves the text to the inbox</span>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 30px">
+            <sc-if value="{{ hasLast }}" hint-placeholder-val="{{ false }}"><span style="padding: 3px 8px; border-radius: 6px; background: {{lastBg}}; color: {{lastFg}}">{{lastMsg}}</span></sc-if>
+            <span style="color: #6B6558">try</span>
+            <button type="button" onClick="{{ exFind }}" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">sync</button>
+            <button type="button" onClick="{{ exTag }}" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: #F1E1EC; color: #3F1C36; font: inherit; cursor: pointer">#</button>
+            <button type="button" onClick="{{ exTodo }}" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: #3D6B35; color: #FFFFFF; font: inherit; cursor: pointer">/to-do</button>
+            <button type="button" onClick="{{ exAdd }}" style="min-height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: #B04E24; color: #FFFFFF; font: inherit; cursor: pointer">/journal</button>
+            <span style="margin-left: auto; color: #6B6558">⌘K or / from anywhere</span>
+          </div>
+        </sc-if>
+
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <section id="tasks" aria-labelledby="w-tasks" style="flex: 1.4 1 440px; min-width: 0; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+          <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span>
+          <h2 id="w-tasks" style="margin: 0; font: inherit; font-weight: 500">tasks / today</h2>
+          <span style="margin-left: auto">1 of {{taskTotal}} · {{taskTime}}</span>
+          <a href="New-Task.dc.html" style="margin-left: 6px; color: #27481F; font-weight: 500">+ new</a>
+        </div>
+        <div style="padding: 0 14px">
+          <div style="display: flex; align-items: center; gap: 12px; min-height: 44px; color: #6B6558">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><rect width="18" height="18" rx="4" fill="#3D6B35"/><path d="M5 9.5l2.5 2.5L13 6.5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span style="flex: 1; min-width: 0; text-decoration: line-through">Reply to landlord about the lease renewal</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">#home</span>
+            <span style="flex: 0 0 36px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">15m</span>
+            <span style="flex: 0 0 56px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">08:42</span>
+          </div>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid #EFEBE1">
+            <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+            <span style="flex: 1; min-width: 0">Draft the task data model</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#dua-cerbo</span>
+            <span style="flex: 0 0 36px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">90m</span>
+            <span style="flex: 0 0 56px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1B4A60">10:00</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid #EFEBE1">
+            <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+            <span style="flex: 1; min-width: 0">Review sync engine pull request</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#sync</span>
+            <span style="flex: 0 0 36px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">45m</span>
+            <span style="flex: 0 0 56px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1B4A60">14:00</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid #EFEBE1">
+            <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+            <span style="flex: 1; min-width: 0">Outline post on medium-level primitives</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#writing</span>
+            <span style="flex: 0 0 36px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">60m</span>
+            <span style="flex: 0 0 56px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">unset</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid #EFEBE1">
+            <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+            <span style="flex: 1; min-width: 0">Book dentist appointment</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#health</span>
+            <span style="flex: 0 0 36px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">10m</span>
+            <span style="flex: 0 0 56px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">unset</span>
+          </label>
+        </div>
+        <div style="padding: 0 14px">
+          <sc-for list="{{ newTodos }}" as="nt" hint-placeholder-count="0">
+            <label style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid #EFEBE1; background: #F4F8EF; margin: 0 -14px; padding: 0 14px">
+              <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+              <span style="flex: 1; min-width: 0">{{nt.title}}</span>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{nt.tagText}}</span>
+              <span style="flex: 0 0 36px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{nt.dur}}</span>
+              <span style="flex: 0 0 56px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{nt.slot}}</span>
+            </label>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 10px 14px; border-top: 1px solid #EFEBE1">
+          <a href="Area-Habits.dc.html" style="margin-right: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #27481F">HABITS · 1 of {{habitTotal}}</a>
+          <sc-for list="{{ habits }}" as="hb" hint-placeholder-count="5">
+            <button type="button" aria-pressed="{{ hb.done }}" style="display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px {{hb.bs}} #3D6B35; border-radius: 8px; background: {{hb.bg}}; color: {{hb.fg}}; font: inherit; font-size: 13px; cursor: pointer">
+              <sc-if value="{{ hb.done }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6.5l2.5 2.5L10 3.5"/></svg></sc-if>
+              {{hb.name}}<span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: {{hb.sc}}">{{hb.streak}}</span>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 12px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6">
+          <div role="img" aria-label="Tasks done per day over the last 7 days: 3, 5, 4, 1, 0, 6, and 1 today" style="display: flex; align-items: flex-end; gap: 4px; height: 30px">
+            <span style="width: 10px; height: 15px; border-radius: 2px; background: #C9D6BF"></span>
+            <span style="width: 10px; height: 25px; border-radius: 2px; background: #C9D6BF"></span>
+            <span style="width: 10px; height: 20px; border-radius: 2px; background: #C9D6BF"></span>
+            <span style="width: 10px; height: 5px; border-radius: 2px; background: #C9D6BF"></span>
+            <span style="width: 10px; height: 2px; border-radius: 2px; background: #C9D6BF"></span>
+            <span style="width: 10px; height: 30px; border-radius: 2px; background: #C9D6BF"></span>
+            <span style="width: 10px; height: 5px; border-radius: 2px; background: #3D6B35"></span>
+          </div>
+          <span style="flex: 1 1 200px; min-width: 0; color: #4A453B">20 done in the last 7 days, of 26 planned. Estimates run about 20% short.</span>
+        </div>
+      </section>
+
+      <section id="calendar" aria-labelledby="w-cal" style="flex: 1 1 320px; min-width: 0; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #DDECF2; color: #1B4A60; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+          <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #2C6A86"></span>
+          <h2 id="w-cal" style="margin: 0; font: inherit; font-weight: 500">calendar / today</h2>
+          <span style="margin-left: auto">4h free</span>
+        </div>
+        <div style="padding: 12px 14px 12px">
+          <div role="img" aria-label="Today's time: 3 h 15 m of events, 2 h 15 m of task blocks, 4 h free" style="display: flex; gap: 3px; height: 12px">
+            <div style="flex: 195 1 0px; border-radius: 3px; background: #2C6A86"></div>
+            <div style="flex: 135 1 0px; border-radius: 3px; background: #3D6B35"></div>
+            <div style="flex: 240 1 0px; box-sizing: border-box; border-radius: 3px; border: 1px dashed #8C8676"></div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 2px; margin-top: 10px">
+            <div style="display: flex; gap: 12px; padding: 5px 8px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558; padding-top: 2px">09:00</span><span>Standup</span></div>
+            <div style="display: flex; gap: 12px; padding: 7px 8px; border-radius: 6px; background: #E6EEDD; color: #27481F"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">10:00</span><span style="font-weight: 600">Draft the task data model</span></div>
+            <div style="display: flex; gap: 12px; padding: 4px 8px; border: 1px dashed #B5AE9C; border-radius: 6px; color: #6B6558"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">11:30</span><span style="flex: 1; min-width: 0">free 1h30</span><a href="#tasks">fit 2 tasks</a></div>
+            <div style="display: flex; gap: 12px; padding: 5px 8px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558; padding-top: 2px">13:00</span><span>Lunch with Priya</span></div>
+            <div style="display: flex; gap: 12px; padding: 7px 8px; border-radius: 6px; background: #E6EEDD; color: #27481F"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">14:00</span><span style="font-weight: 600">Review sync engine pull request</span></div>
+            <div style="display: flex; gap: 12px; padding: 5px 8px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558; padding-top: 2px">15:00</span><span>Design review</span></div>
+            <div style="display: flex; gap: 12px; padding: 4px 8px; border: 1px dashed #B5AE9C; border-radius: 6px; color: #6B6558"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">16:00</span><span>free 2h30</span></div>
+            <div style="display: flex; gap: 12px; padding: 5px 8px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558; padding-top: 2px">18:30</span><span>Gym</span></div>
+            <sc-for list="{{ newEvents }}" as="ne" hint-placeholder-count="0">
+              <div style="display: flex; gap: 12px; padding: 5px 8px; border-radius: 6px; background: #EEF5F8"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1B4A60; padding-top: 2px">{{ne.slot}}</span><span>{{ne.title}}</span></div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <section id="journal" aria-labelledby="w-journal" style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #F8E4D8; color: #7A3414; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+          <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #B04E24"></span>
+          <h2 id="w-journal" style="margin: 0; font: inherit; font-weight: 500">journal / today</h2>
+          <span style="margin-left: auto">5 of 7 days</span>
+          <a href="New-Entry.dc.html" style="margin-left: 6px; color: #7A3414; font-weight: 500">+ new</a>
+        </div>
+        <div style="flex: 1; padding: 16px 16px 16px">
+          <label for="w-entry" style="display: block; font-family: 'Source Serif 4', Georgia, serif; font-size: 22px; line-height: 1.3">What would make today a good day?</label>
+          <textarea id="w-entry" rows="4" placeholder="Start writing" style="display: block; width: 100%; box-sizing: border-box; margin-top: 12px; padding: 10px 12px; border: 1px solid #E5C4AE; border-radius: 8px; background: #FFFCFA; color: #1F1D18; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.5; resize: vertical"></textarea>
+          <sc-for list="{{ newLines }}" as="jl" hint-placeholder-count="0">
+            <p style="margin: 12px 0 0; padding: 8px 12px; border-radius: 8px; background: #FBEFE6; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.5">{{jl.title}} <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{jl.tagText}}</span></p>
+          </sc-for>
+          <p style="margin: 14px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-style: italic; font-size: 15px; line-height: 1.5; color: #4A453B">Yesterday: Quick capture finally feels instant. The trick was not asking what kind of thing it is until later.</p>
+        </div>
+      </section>
+
+      <section id="notes" aria-labelledby="w-notes" style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #F6ECC9; color: #5E4605; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+          <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #D9A521"></span>
+          <h2 id="w-notes" style="margin: 0; font: inherit; font-weight: 500">notes / recent</h2>
+          <span style="margin-left: auto">{{noteTotal}} · 6 unlinked</span>
+          <a href="New-Note.dc.html" style="margin-left: 6px; color: #5E4605; font-weight: 500">+ new</a>
+        </div>
+        <div style="padding: 0 14px">
+          <sc-for list="{{ newNotes }}" as="nn" hint-placeholder-count="0">
+            <a href="#notes" style="display: block; margin: 0 -14px; padding: 11px 14px; border-bottom: 1px solid #EFEBE1; background: #FCF7E6; color: #1F1D18; text-decoration: none">
+              <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-weight: 600">{{nn.title}}</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">now</span></span>
+              <span style="display: block; margin-top: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{nn.tagText}}</span>
+            </a>
+          </sc-for>
+          <a href="#notes" style="display: block; padding: 11px 0; color: #1F1D18; text-decoration: none">
+            <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-weight: 600">Local-first sync options</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">2h</span></span>
+            <span style="display: block; margin-top: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#dua-cerbo #sync</span>
+          </a>
+          <a href="#notes" style="display: block; padding: 11px 0; border-top: 1px solid #EFEBE1; color: #1F1D18; text-decoration: none">
+            <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-weight: 600">Editor: TipTap or Lexical</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">Mon</span></span>
+            <span style="display: block; margin-top: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#dua-cerbo #editor</span>
+          </a>
+          <a href="#notes" style="display: block; padding: 11px 0; border-top: 1px solid #EFEBE1; color: #1F1D18; text-decoration: none">
+            <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-weight: 600">Weekly review template</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">Sun</span></span>
+            <span style="display: block; margin-top: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#writing #review</span>
+          </a>
+          <a href="#notes" style="display: block; padding: 11px 0; border-top: 1px solid #EFEBE1; color: #1F1D18; text-decoration: none">
+            <span style="display: flex; justify-content: space-between; gap: 12px"><span style="font-weight: 600">Reading: How to Take Smart Notes</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">9 Nov</span></span>
+            <span style="display: block; margin-top: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#writing #reading</span>
+          </a>
+        </div>
+      </section>
+
+      <section id="lens" aria-labelledby="w-lens" style="flex: 1.1 1 320px; min-width: 0; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #F1E1EC; color: #3F1C36; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+          <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #7A3E6B"></span>
+          <h2 id="w-lens" style="margin: 0; font: inherit; font-weight: 500">tag / #sync</h2>
+          <span style="margin-left: auto">9 items · 4 areas</span>
+        </div>
+        <div style="padding: 12px 14px 14px">
+          <div style="display: flex; align-items: center; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #27481F"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #3D6B35"></span>TASKS · 2</div>
+          <div style="padding: 4px 0 2px 16px">Review sync engine pull request</div>
+          <div style="padding: 2px 0 10px 16px">Draft the task data model</div>
+          <div style="display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #EFEBE1; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #5E4605"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #D9A521"></span>NOTES · 3</div>
+          <div style="padding: 4px 0 2px 16px">Local-first sync options</div>
+          <div style="padding: 2px 0 2px 16px">Task data model sketch</div>
+          <div style="padding: 2px 0 10px 16px">Editor: TipTap or Lexical</div>
+          <div style="display: flex; align-items: center; gap: 8px; padding-top: 10px; border-top: 1px solid #EFEBE1; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #7A3414"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #B04E24"></span>JOURNAL · 2</div>
+          <div style="padding: 4px 0 2px 16px; font-family: 'Source Serif 4', Georgia, serif; font-style: italic; font-size: 15px">Mon 16: store what happened to a task, not just the tick.</div>
+          <div style="padding: 2px 0 0 16px; font-family: 'Source Serif 4', Georgia, serif; font-style: italic; font-size: 15px">Thu 12: first sketch of the data model.</div>
+          <div style="display: flex; align-items: center; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #EFEBE1; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #2B3270"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #4A55A2"></span>SAVED · 2</div>
+          <div style="padding: 4px 0 2px 16px">A plain-language CRDT explainer</div>
+          <div style="padding: 2px 0 0 16px">Talk: local-first software</div>
+          <div style="margin-top: 12px; padding: 10px 12px; border: 1px dashed #B58BA8; border-radius: 8px; color: #3F1C36"><span style="font-weight: 600">Later:</span> summarise #sync, or ask it a question.</div>
+        </div>
+      </section>
+    </div>
+
+    <section id="saved" aria-labelledby="w-saved" style="margin-top: 16px; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E3E6F6; color: #2B3270; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #4A55A2"></span>
+        <h2 id="w-saved" style="margin: 0; font: inherit; font-weight: 500">saved / next up</h2>
+        <span style="margin-left: auto">{{savedTotal}} saved · {{savedWaiting}} not started</span>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px; padding: 14px">
+        <sc-for list="{{ savedNext }}" as="sv" hint-placeholder-count="3">
+          <div style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; display: flex; gap: 12px; padding: 10px; border: 1px solid #E7E2D6; border-radius: 10px; background: {{sv.bg}}">
+            <span style="flex: 0 0 76px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 76px; border-radius: 6px; background: #E3E6F6; color: #2B3270; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.08em">{{sv.kind}}<span style="padding: 1px 6px; border-radius: 4px; background: #FFFFFF; letter-spacing: 0">{{sv.len}}</span></span>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+              <a href="Area-Saved.dc.html" style="color: #1F1D18; font-weight: 600; line-height: 1.3; text-decoration: none">{{sv.title}}</a>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{sv.tags}}</span>
+              <span style="font-size: 13px; color: #4A453B">{{sv.why}}</span>
+              <div style="margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; padding-top: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+                <span style="padding: 2px 8px; border-radius: 6px; border: 1px {{sv.sbs}} {{sv.sbc}}; background: {{sv.sbg}}; color: {{sv.sfg}}">{{sv.status}}</span>
+                <button type="button" style="min-height: 32px; padding: 0 12px; border: 1px solid #4A55A2; border-radius: 8px; background: {{sv.abg}}; color: {{sv.afg}}; font: inherit; font-weight: 500; cursor: pointer">{{sv.act}}</button>
+              </div>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; padding: 12px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B">
+        <span>Chosen to fit today: one you started, one tagged like a task today, one that fits a free block. 2 finished in the last 7 days.</span>
+        <a href="Area-Saved.dc.html" style="color: #2B3270; font-weight: 600">Open Saved</a>
+      </div>
+    </section>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1490}}'>
+class Component extends DCLogic {
+state = { q: '/to-do buy milk #grocery', added: [], last: null };
+renderVals() {
+const st = this.state || {};
+const q = typeof st.q === 'string' ? st.q : '/to-do buy milk #grocery';
+const t = q.trim();
+const low = t.toLowerCase();
+const set = (v) => () => {
+this.setState({ q: v });
+setTimeout(() => { const el = document.getElementById('o-bar'); if (el) el.focus(); }, 0);
+};
+
+const KINDS = [
+{ keys: ['/to-do', '/todo', '/t'], cmd: '/to-do', label: 'to-do', where: 'Tasks', bg: '#3D6B35', fg: '#FFFFFF', timed: true },
+{ keys: ['/note', '/n'], cmd: '/note', label: 'note', where: 'Notes', bg: '#E3B84A', fg: '#2B2003', timed: false },
+{ keys: ['/journal', '/j'], cmd: '/journal', label: 'line', where: 'the journal for today', bg: '#B04E24', fg: '#FFFFFF', timed: false },
+{ keys: ['/event', '/e'], cmd: '/event', label: 'event', where: 'Calendar', bg: '#2C6A86', fg: '#FFFFFF', timed: true },
+{ keys: ['/save', '/s'], cmd: '/save', label: 'link', where: 'Saved', bg: '#4A55A2', fg: '#FFFFFF', timed: false }
+];
+const TAGS = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6], ['someday', 5], ['work', 4], ['editor', 3], ['review', 3], ['reading', 2], ['ideas', 2], ['money', 2], ['people', 2], ['trip', 1]];
+const ITEMS = [
+{ label: 'Draft the task data model', where: 'task', c: '#3D6B35', tags: 'dua-cerbo sync' },
+{ label: 'Review sync engine pull request', where: 'task', c: '#3D6B35', tags: 'sync' },
+{ label: 'Outline post on medium-level primitives', where: 'task', c: '#3D6B35', tags: 'writing' },
+{ label: 'Book dentist appointment', where: 'task', c: '#3D6B35', tags: 'health' },
+{ label: 'Reply to landlord about the lease renewal', where: 'task, done', c: '#3D6B35', tags: 'home' },
+{ label: 'Local-first sync options', where: 'note', c: '#D9A521', tags: 'dua-cerbo sync' },
+{ label: 'Editor: TipTap or Lexical', where: 'note', c: '#D9A521', tags: 'dua-cerbo editor sync' },
+{ label: 'Task data model sketch', where: 'note', c: '#D9A521', tags: 'dua-cerbo sync' },
+{ label: 'Weekly review template', where: 'note', c: '#D9A521', tags: 'writing review' },
+{ label: 'Reading: How to Take Smart Notes', where: 'note', c: '#D9A521', tags: 'writing reading' },
+{ label: 'Store what happened to a task, not just the tick', where: 'journal, Mon 16', c: '#B04E24', tags: 'sync' },
+{ label: 'First sketch of the data model', where: 'journal, Thu 12', c: '#B04E24', tags: 'sync' },
+{ label: 'A plain-language CRDT explainer', where: 'saved, article', c: '#4A55A2', tags: 'sync reading' },
+{ label: 'Talk: local-first software', where: 'saved, video', c: '#4A55A2', tags: 'sync' },
+{ label: 'Interview on calm software', where: 'saved, podcast', c: '#4A55A2', tags: 'ideas' },
+{ label: 'Standup', where: 'event, 09:00', c: '#2C6A86', tags: '' },
+{ label: 'Lunch with Priya', where: 'event, 13:00', c: '#2C6A86', tags: '' },
+{ label: 'Design review', where: 'event, 15:00', c: '#2C6A86', tags: '' },
+{ label: 'Gym', where: 'event, 18:30', c: '#2C6A86', tags: 'health' }
+];
+
+const first = low.split(/\s+/)[0];
+const slash = low.charAt(0) === '/';
+const kind = slash ? (KINDS.find((k) => k.keys.indexOf(first) !== -1) || null) : null;
+const isEmpty = t === '';
+const isAdd = kind !== null;
+const isMenu = slash && !isAdd;
+const isTag = low.charAt(0) === '#';
+const isSearch = !isEmpty && !slash && !isTag;
+
+const rest = isAdd ? t.slice(first.length).trim() : '';
+const tagRe = /#[\w-]+/g;
+const durRe = /(^|\s)(\d+)\s?(min|m|h)(?=\s|$)/i;
+const timeRe = /(^|\s)(@today|@tomorrow|\d{1,2}:\d{2})(?=\s|$)/i;
+const tags = (rest.match(tagRe) || []).map((x) => ({ t: x }));
+const durM = rest.match(durRe);
+const timeM = rest.match(timeRe);
+const repRe = /(^|\s)(every\s?day|daily|every week|weekly|every (?:mon|tue|wed|thu|fri|sat|sun)[a-z]*)(?=\s|$)/i;
+const repM = isAdd && kind.cmd === '/to-do' ? rest.match(repRe) : null;
+const rep = repM ? repM[2].toLowerCase() : '';
+const isHabit = rep !== '';
+const repLabel = rep === 'daily' || rep === 'everyday' ? 'every day' : (rep === 'weekly' ? 'every week' : rep);
+const title = (isHabit ? rest.replace(repRe, ' ') : rest).replace(tagRe, ' ').replace(durRe, ' ').replace(timeRe, ' ').replace(/\s+/g, ' ').trim();
+const dur = durM ? durM[2] + (durM[3].toLowerCase() === 'h' ? ' h' : ' min') : '';
+const time = timeM ? timeM[2] : '';
+
+let menuKinds = KINDS.filter((k) => first === '/' || k.cmd.indexOf(first) === 0);
+if (menuKinds.length === 0) menuKinds = KINDS;
+const menu = menuKinds.map((k) => ({ cmd: k.cmd, bg: k.bg, fg: k.fg, pick: set(k.cmd + ' ') }));
+
+const tagQ = isTag ? low.slice(1) : '';
+const tagAll = TAGS.filter((x) => x[0].indexOf(tagQ) !== -1);
+const tagHits = tagAll.slice(0, 8).map((x) => ({ name: '#' + x[0], count: x[1], pick: set('#' + x[0]) }));
+const tagSummary = tagAll.length === 0 ? 'no tag matches. ↵ makes a new tag' : tagAll.length + ' of 14 tags';
+
+const found = isSearch ? ITEMS.filter((x) => (x.label + ' ' + x.tags).toLowerCase().indexOf(low) !== -1) : [];
+const tagFound = isSearch ? TAGS.filter((x) => x[0].indexOf(low) !== -1) : [];
+const hits = tagFound.slice(0, 2).map((x) => ({ label: '#' + x[0], where: 'tag, ' + x[1] + ' items', c: '#7A3E6B' })).concat(found.slice(0, 4));
+const total = found.length + tagFound.length;
+const findSummary = total === 0 ? 'nothing found' : (total > hits.length ? hits.length + ' of ' + total + ' found' : total + ' found');
+
+const added = Array.isArray(st.added) ? st.added : [];
+const body = isAdd ? rest : (isSearch ? t : '');
+const MODES = [
+{ id: 'find', label: 'search', c: '#1F1D18', fg: '#FFFFFF', to: body },
+{ id: '/to-do', label: '/to-do', c: '#3D6B35', fg: '#FFFFFF', to: '/to-do ' + body },
+{ id: '/note', label: '/note', c: '#E3B84A', fg: '#2B2003', to: '/note ' + body },
+{ id: '/journal', label: '/journal', c: '#B04E24', fg: '#FFFFFF', to: '/journal ' + body },
+{ id: '/event', label: '/event', c: '#2C6A86', fg: '#FFFFFF', to: '/event ' + body },
+{ id: '/save', label: '/save', c: '#4A55A2', fg: '#FFFFFF', to: '/save ' + body },
+{ id: 'tag', label: '#tag', c: '#7A3E6B', fg: '#FFFFFF', to: '#' }
+];
+const modeId = isAdd ? kind.cmd : (isTag ? 'tag' : 'find');
+const cur = MODES.find((m) => m.id === modeId) || MODES[0];
+const tabs = MODES.map((m) => ({ label: m.label, pick: set(m.to), pressed: m.id === modeId && !isMenu, bg: m.id === modeId && !isMenu ? m.c : '#F1EEE6', fg: m.id === modeId && !isMenu ? m.fg : '#1F1D18' }));
+const LABELS = { 'find': 'searching', '/to-do': 'adding a to-do', '/note': 'adding a note', '/journal': 'adding a journal line', '/event': 'adding an event', '/save': 'saving a link', 'tag': 'finding a tag' };
+const modeLabel = isMenu ? 'add to…' : (isHabit ? 'adding a habit' : LABELS[modeId]);
+const modeBorder = modeId === '/note' ? '#8F6A0E' : cur.c;
+const durShort = durM ? durM[2] + (durM[3].toLowerCase() === 'h' ? 'h' : 'm') : '';
+const durMins = durM ? (durM[3].toLowerCase() === 'h' ? Number(durM[2]) * 60 : Number(durM[2])) : 0;
+const onKey = (e) => {
+if (e.key !== 'Enter' || !isAdd || title === '') return;
+const tagText = tags.map((x) => x.t).join(' ');
+const item = { kind: kind.cmd, title: title, tagText: tagText, dur: durShort, mins: durMins, slot: time === '' ? 'unset' : time, rep: rep };
+this.setState({ added: added.concat([item]), q: '', last: { msg: 'added to ' + (isHabit ? 'Tasks as a habit' : kind.where) + ': ' + title + (tagText === '' ? '' : ' ' + tagText), bg: kind.bg, fg: kind.fg } });
+};
+const newTodos = added.filter((x) => x.kind === '/to-do' && !x.rep);
+const newHabits = added.filter((x) => x.kind === '/to-do' && x.rep);
+const hb = (name, streak, done, fresh) => ({ name: name, streak: streak, done: done, bs: fresh ? 'dashed' : 'solid', bg: done ? '#3D6B35' : (fresh ? '#F4F8EF' : '#FFFFFF'), fg: done ? '#FFFFFF' : '#1F1D18', sc: done ? '#FFFFFF' : '#4A453B' });
+const habits = [hb('Stretch', '12d', true, false), hb('Morning pages', '3d', false, false), hb('Walk 30 min', '7d', false, false), hb('Read 20 min', '2d', false, false), hb('Gym', '7x', false, false)].concat(newHabits.map((x) => hb(x.title, 'new', false, true)));
+const newNotes = added.filter((x) => x.kind === '/note').slice().reverse();
+const newLines = added.filter((x) => x.kind === '/journal');
+const newEvents = added.filter((x) => x.kind === '/event');
+const CHIP = {
+todo: { sbs: 'dashed', sbc: '#6B6558', sbg: 'transparent', sfg: '#4A453B' },
+going: { sbs: 'solid', sbc: 'transparent', sbg: '#E3E6F6', sfg: '#2B3270' }
+};
+const sv = (kind, len, svTitle, svTags, chip, status, why, act, main, fresh) => Object.assign({
+kind: kind, len: len, title: svTitle, tags: svTags, status: status, why: why, act: act,
+bg: fresh ? '#F3F4FB' : '#FFFFFF', abg: main ? '#4A55A2' : '#FFFFFF', afg: main ? '#FFFFFF' : '#2B3270'
+}, CHIP[chip]);
+const newSaved = added.filter((x) => x.kind === '/save').slice().reverse().map((x) => sv('LINK', 'new', x.title, x.tagText, 'todo', 'to read', 'Saved just now. The kind and length are filled in when the link loads.', 'Plan a time', false, true));
+const savedNext = newSaved.concat([
+sv('VIDEO', '48 min', 'Talk: local-first software', '#sync', 'going', '20 min left', 'You started this on Sunday. It fits the free block at 16:00.', 'Continue', true, false),
+sv('ARTICLE', '12 min', 'A plain-language CRDT explainer', '#sync #reading', 'todo', 'to read', 'Same tag as the pull request review at 14:00. Read it first.', 'Plan 11:30', false, false),
+sv('PODCAST', '55 min', 'Interview on calm software', '#ideas', 'todo', 'to hear', 'Saved 8 Nov. It fits the free block at 16:00.', 'Plan 16:00', false, false)
+]);
+const taskMins = 220 + newTodos.reduce((s, x) => s + x.mins, 0);
+const taskTime = Math.floor(taskMins / 60) + 'h' + (taskMins % 60 < 10 ? '0' : '') + (taskMins % 60) + 'm';
+const last = st.last || null;
+const on = ['#1F1D18', '#FFFFFF'];
+const off = ['#F1EEE6', '#1F1D18'];
+const findC = isSearch ? on : off;
+const tagC = isTag ? on : off;
+const addC = slash ? on : off;
+
+return {
+q,
+onType: (e) => this.setState({ q: e.target.value }),
+onKey,
+tabs,
+modeC: isMenu ? '#1F1D18' : cur.c,
+modeFg: isMenu ? '#FFFFFF' : cur.fg,
+modeLabel,
+modeBorder: isMenu ? '#1F1D18' : modeBorder,
+newTodos, newNotes, newLines, newEvents,
+taskTotal: 5 + newTodos.length,
+taskTime,
+noteTotal: 48 + newNotes.length,
+savedNext,
+savedTotal: 23 + newSaved.length,
+savedWaiting: 14 + newSaved.length,
+hasLast: last !== null,
+lastMsg: last ? last.msg : '',
+lastBg: last ? last.bg : '#F1EEE6',
+lastFg: last ? last.fg : '#1F1D18',
+exFind: set('sync'),
+exTag: set('#'),
+exAdd: set('/journal Felt clear after the walk #health'),
+exTodo: set('/to-do Call the bank 10m 12:30'),
+isEmpty, isAdd, isMenu, isTag, isSearch,
+kindLabel: kind ? (isHabit ? 'habit' : kind.label) : '',
+isHabit, repLabel,
+habits, habitTotal: habits.length,
+kindWhere: kind ? kind.where : '',
+kindBg: kind ? kind.bg : '#F1EEE6',
+kindFg: kind ? kind.fg : '#1F1D18',
+title, hasTitle: title !== '',
+tags,
+dur, hasDur: dur !== '',
+time, hasTime: time !== '',
+noTime: isAdd && kind.timed && time === '',
+menu,
+tagHits, tagSummary,
+hits, findSummary,
+findBg: findC[0], findFg: findC[1],
+tagBg: tagC[0], tagFg: tagC[1],
+addBg: addC[0], addFg: addC[1]
+};
+}
+}
+</script>
+</body>
+</html>

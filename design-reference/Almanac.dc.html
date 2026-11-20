@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daybook dashboard: Almanac</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 0 0 36px; background: #F2EEE4; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 24px; padding: 18px 40px 10px">
+    <div style="display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 1.5px solid #1F1D18; border-radius: 999px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: 999px; background: #FFFFFF">
+      <a href="#today" aria-current="page" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 999px; background: #1F1D18; color: #FFFFFF; font-weight: 600; text-decoration: none">Today</a>
+      <a href="#tasks" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; color: #4A453B; text-decoration: none">Tasks</a>
+      <a href="#calendar" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; color: #4A453B; text-decoration: none">Calendar</a>
+      <a href="#journal" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; color: #4A453B; text-decoration: none">Journal</a>
+      <a href="#notes" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; color: #4A453B; text-decoration: none">Notes</a>
+      <a href="#tags" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; color: #4A453B; text-decoration: none">Tags</a>
+    </nav>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <button type="button" style="display: inline-flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 16px; border: 0; border-radius: 999px; background: #FFFFFF; color: #4A453B; font: inherit; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>
+        Search <kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">⌘K</kbd>
+      </button>
+      <button type="button" aria-label="Inbox, 7 to sort" style="min-width: 46px; min-height: 46px; border: 0; border-radius: 999px; background: #FFFFFF; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 500; cursor: pointer">7</button>
+    </div>
+  </header>
+
+  <main style="max-width: 1360px; margin: 0 auto; padding: 20px 40px 0; box-sizing: border-box">
+
+    <div id="today" style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 48px">
+      <div style="flex: 1.4 1 520px; min-width: 0">
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">TUE 17 NOV 2026 · WEEK 47 · DAY 321</div>
+        <h1 style="margin: 6px 0 18px; font-family: 'Source Serif 4', Georgia, serif; font-size: 56px; line-height: 1.05; font-weight: 600; letter-spacing: -0.02em">Tuesday, 17 November</h1>
+        <div role="img" aria-label="Today's time: 3 h 15 m of events, 2 h 15 m of task blocks, 4 h free" style="display: flex; gap: 6px">
+          <div style="flex: 195 1 0px; min-width: 0">
+            <div style="margin: 0 0 6px 4px; font-weight: 500">Events</div>
+            <div style="display: flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 999px; background: #2C6A86; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">3h 15m</div>
+          </div>
+          <div style="flex: 135 1 0px; min-width: 0">
+            <div style="margin: 0 0 6px 4px; font-weight: 500">Task blocks</div>
+            <div style="display: flex; align-items: center; height: 44px; padding: 0 16px; border-radius: 999px; background: #3D6B35; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">2h 15m</div>
+          </div>
+          <div style="flex: 240 1 0px; min-width: 0">
+            <div style="margin: 0 0 6px 4px; font-weight: 500">Free</div>
+            <div style="display: flex; align-items: center; height: 44px; box-sizing: border-box; padding: 0 16px; border: 1px solid #B5AE9C; border-radius: 999px; background: repeating-linear-gradient(-45deg, #FFFFFF 0px, #FFFFFF 7px, #E9E3D5 7px, #E9E3D5 9px); color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">4h 00m</div>
+          </div>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 12px 40px">
+        <div>
+          <div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 68px; line-height: 1; font-weight: 400; letter-spacing: -0.02em">5</div>
+          <div style="margin-top: 6px; font-weight: 500">Planned</div>
+        </div>
+        <div>
+          <div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 68px; line-height: 1; font-weight: 400; letter-spacing: -0.02em; color: #3D6B35">1</div>
+          <div style="margin-top: 6px; font-weight: 500">Done so far</div>
+        </div>
+        <div>
+          <div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 68px; line-height: 1; font-weight: 400; letter-spacing: -0.02em">4</div>
+          <div style="margin-top: 6px; font-weight: 500">Your usual finish</div>
+        </div>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px">
+
+      <section aria-labelledby="k-add" style="flex: 1.3 1 440px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; padding: 24px 26px; border-radius: 24px; background: #FFFFFF">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+          <div id="k-add" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em; color: #6B6558">QUICK ADD</div>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">press C anywhere</span>
+        </div>
+        <label for="k-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Capture a thought</label>
+        <input id="k-input" type="text" placeholder="What's on your mind?" style="width: 100%; min-height: 56px; box-sizing: border-box; padding: 0; border: 0; border-bottom: 1.5px solid #1F1D18; background: transparent; color: #1F1D18; font-family: 'Source Serif 4', Georgia, serif; font-size: 30px">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="button" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #3D6B35; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Save as to-do</button>
+          <button type="button" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #E3B84A; color: #2B2003; font: inherit; font-weight: 600; cursor: pointer">Save as note</button>
+          <button type="button" style="min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: #B04E24; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Add to journal</button>
+          <button type="button" style="min-height: 44px; padding: 0 18px; border: 1px solid #B5AE9C; border-radius: 999px; background: transparent; color: #1F1D18; font: inherit; font-weight: 600; cursor: pointer">Decide later</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+          <span style="color: #6B6558">recent tags</span>
+          <button type="button" style="min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: #F1E1EC; color: #5A2A4E; font: inherit; cursor: pointer">#dua-cerbo</button>
+          <button type="button" style="min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: #F1E1EC; color: #5A2A4E; font: inherit; cursor: pointer">#sync</button>
+          <button type="button" style="min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: #F1E1EC; color: #5A2A4E; font: inherit; cursor: pointer">#home</button>
+          <button type="button" style="min-height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: #F1E1EC; color: #5A2A4E; font: inherit; cursor: pointer">#writing</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="k-next" style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 24px 26px; border-radius: 24px; background: #27481F; color: #FFFFFF">
+        <div id="k-next" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em; color: #CFE2C4">NEXT · 10:00 · 90 MIN</div>
+        <h2 style="margin: 10px 0 6px; font-family: 'Source Serif 4', Georgia, serif; font-size: 28px; line-height: 1.2; font-weight: 600">Draft the task data model</h2>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #CFE2C4">#dua-cerbo · from Local-first sync options</div>
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: auto; padding-top: 18px">
+          <div style="display: flex; gap: 8px">
+            <button type="button" style="min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Start</button>
+            <button type="button" style="min-height: 44px; padding: 0 18px; border: 1.5px solid #CFE2C4; border-radius: 999px; background: transparent; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Move</button>
+          </div>
+          <div style="position: relative; width: 76px; height: 76px">
+            <svg role="img" aria-label="1 of 5 tasks done" width="76" height="76" viewBox="0 0 76 76" fill="none"><circle cx="38" cy="38" r="31" stroke="#3F6A36" stroke-width="8"/><circle cx="38" cy="38" r="31" stroke="#F2D27A" stroke-width="8" stroke-linecap="round" stroke-dasharray="39 195" transform="rotate(-90 38 38)"/></svg>
+            <div aria-hidden="true" style="position: absolute; left: 0; top: 0; width: 76px; height: 76px; display: flex; align-items: center; justify-content: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px">1/5</div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="k-done" style="flex: 1 1 250px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 24px 26px; border-radius: 24px; background: #1F1D18; color: #FFFFFF">
+        <div id="k-done" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.06em; color: #CFC9BA">DONE · LAST 7 DAYS</div>
+        <div style="display: flex; align-items: baseline; gap: 10px; margin-top: 6px"><span style="font-family: 'Source Serif 4', Georgia, serif; font-size: 64px; line-height: 1; letter-spacing: -0.02em">20</span><span style="color: #CFC9BA">of 26 planned</span></div>
+        <div role="img" aria-label="Tasks done per day: Wednesday 3, Thursday 5, Friday 4, Saturday 1, Sunday 0, Monday 6, today 1" style="display: flex; align-items: flex-end; gap: 8px; height: 66px; margin-top: auto; padding-top: 16px">
+          <div style="flex: 1; height: 33px; border-radius: 6px; background: #5C5648"></div>
+          <div style="flex: 1; height: 55px; border-radius: 6px; background: #5C5648"></div>
+          <div style="flex: 1; height: 44px; border-radius: 6px; background: #5C5648"></div>
+          <div style="flex: 1; height: 11px; border-radius: 6px; background: #5C5648"></div>
+          <div style="flex: 1; height: 3px; border-radius: 6px; background: #5C5648"></div>
+          <div style="flex: 1; height: 66px; border-radius: 6px; background: #5C5648"></div>
+          <div style="flex: 1; height: 11px; border-radius: 6px; background: #F2D27A"></div>
+        </div>
+        <p style="margin: 10px 0 0; color: #CFC9BA">Tasks run about 20% over your estimates.</p>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <section id="tasks" aria-labelledby="k-tasks" style="flex: 1.3 1 420px; min-width: 0; box-sizing: border-box; padding: 22px 26px 12px; border-radius: 24px; background: #FFFFFF">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px">
+          <span id="k-tasks" style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: #3D6B35; color: #FFFFFF; font-weight: 600">Tasks</span>
+          <span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">3h40m planned</span>
+        </div>
+        <div style="display: flex; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid #EFEBE1; color: #6B6558">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18"><rect width="18" height="18" rx="4" fill="#3D6B35"/><path d="M5 9.5l2.5 2.5L13 6.5" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span style="flex: 1; min-width: 0; text-decoration: line-through">Reply to landlord about the lease renewal</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">done 08:42</span>
+        </div>
+        <label style="display: flex; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid #EFEBE1">
+          <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+          <span style="flex: 1; min-width: 0">Draft the task data model</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E; background: #F1E1EC; border-radius: 999px; padding: 2px 8px">#dua-cerbo</span>
+          <span style="flex: 0 0 76px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1B4A60; background: #DDECF2; border-radius: 999px; padding: 3px 0">10:00 · 90m</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid #EFEBE1">
+          <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+          <span style="flex: 1; min-width: 0">Review sync engine pull request</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E; background: #F1E1EC; border-radius: 999px; padding: 2px 8px">#sync</span>
+          <span style="flex: 0 0 76px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1B4A60; background: #DDECF2; border-radius: 999px; padding: 3px 0">14:00 · 45m</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 12px; min-height: 46px; border-bottom: 1px solid #EFEBE1">
+          <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+          <span style="flex: 1; min-width: 0">Outline post on medium-level primitives</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E; background: #F1E1EC; border-radius: 999px; padding: 2px 8px">#writing</span>
+          <span style="flex: 0 0 74px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558; border: 1px dashed #B5AE9C; border-radius: 999px; padding: 2px 0">60m · open</span>
+        </label>
+        <label style="display: flex; align-items: center; gap: 12px; min-height: 46px">
+          <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+          <span style="flex: 1; min-width: 0">Book dentist appointment</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E; background: #F1E1EC; border-radius: 999px; padding: 2px 8px">#health</span>
+          <span style="flex: 0 0 74px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558; border: 1px dashed #B5AE9C; border-radius: 999px; padding: 2px 0">10m · open</span>
+        </label>
+      </section>
+
+      <section id="calendar" aria-labelledby="k-cal" style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; padding: 22px 22px 16px; border-radius: 24px; background: #DDECF2; color: #1B4A60">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px">
+          <span id="k-cal" style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: #2C6A86; color: #FFFFFF; font-weight: 600">Calendar</span>
+          <span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">2 free gaps</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 4px">
+          <div style="display: flex; gap: 12px; padding: 6px 12px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">09:00</span><span>Standup</span></div>
+          <div style="display: flex; gap: 12px; padding: 9px 12px; border-radius: 12px; background: #FFFFFF; color: #27481F"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">10:00</span><span style="font-weight: 600">Draft the task data model</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 12px; border: 1.5px dashed #5E97AF; border-radius: 12px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">11:30</span><span style="flex: 1; min-width: 0">Free 1 h 30 m</span><button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #1B4A60; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Fill</button></div>
+          <div style="display: flex; gap: 12px; padding: 6px 12px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">13:00</span><span>Lunch with Priya</span></div>
+          <div style="display: flex; gap: 12px; padding: 9px 12px; border-radius: 12px; background: #FFFFFF; color: #27481F"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">14:00</span><span style="font-weight: 600">Review sync engine PR</span></div>
+          <div style="display: flex; gap: 12px; padding: 6px 12px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">15:00</span><span>Design review</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; padding: 4px 4px 4px 12px; border: 1.5px dashed #5E97AF; border-radius: 12px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">16:00</span><span style="flex: 1; min-width: 0">Free 2 h 30 m</span><button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #1B4A60; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Fill</button></div>
+          <div style="display: flex; gap: 12px; padding: 6px 12px"><span style="flex: 0 0 42px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; padding-top: 2px">18:30</span><span>Gym</span></div>
+        </div>
+      </section>
+
+      <section id="journal" aria-labelledby="k-journal" style="flex: 1 1 300px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; padding: 22px 24px 20px; border-radius: 24px; background: #F8E4D8; color: #4A2410">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px">
+          <span id="k-journal" style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: #B04E24; color: #FFFFFF; font-weight: 600">Journal</span>
+          <span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">5 of last 7 days</span>
+        </div>
+        <label for="k-entry" style="display: block; font-family: 'Source Serif 4', Georgia, serif; font-size: 24px; line-height: 1.25; font-weight: 600">What would make today a good day?</label>
+        <textarea id="k-entry" rows="4" placeholder="Start writing" style="display: block; width: 100%; box-sizing: border-box; margin-top: 12px; padding: 12px 14px; border: 0; border-radius: 14px; background: #FFFFFF; color: #1F1D18; font-family: 'Source Serif 4', Georgia, serif; font-size: 16px; line-height: 1.5; resize: vertical"></textarea>
+        <p style="margin: 14px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-style: italic; font-size: 15px; line-height: 1.5">Yesterday: Quick capture finally feels instant. The trick was not asking what kind of thing it is until later.</p>
+        <div role="img" aria-label="Journal written on 5 of the last 7 days; not on Saturday, today not yet" style="display: flex; gap: 6px; margin-top: auto; padding-top: 16px">
+          <span style="width: 20px; height: 20px; border-radius: 50%; background: #B04E24"></span>
+          <span style="width: 20px; height: 20px; border-radius: 50%; background: #B04E24"></span>
+          <span style="width: 20px; height: 20px; border-radius: 50%; background: #B04E24"></span>
+          <span style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px solid #B04E24"></span>
+          <span style="width: 20px; height: 20px; border-radius: 50%; background: #B04E24"></span>
+          <span style="width: 20px; height: 20px; border-radius: 50%; background: #B04E24"></span>
+          <span style="width: 20px; height: 20px; box-sizing: border-box; border-radius: 50%; border: 2px dashed #B04E24"></span>
+        </div>
+      </section>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <section id="notes" aria-labelledby="k-notes" style="flex: 1.5 1 480px; min-width: 0; box-sizing: border-box; padding: 22px 24px; border-radius: 24px; background: #F6ECC9; color: #3E2E03">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px">
+          <span id="k-notes" style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: #E3B84A; color: #2B2003; font-weight: 600">Notes</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">48 notes · 6 not linked</span>
+          <button type="button" style="margin-left: auto; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #3E2E03; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">New note</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px">
+          <a href="#notes" style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 112px; box-sizing: border-box; padding: 14px 16px; border-radius: 16px; background: #FFFFFF; color: #1F1D18; text-decoration: none"><span style="font-weight: 600">Local-first sync options</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#dua-cerbo #sync</span><span style="margin-top: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">2 tasks · 2h ago</span></a>
+          <a href="#notes" style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 112px; box-sizing: border-box; padding: 14px 16px; border-radius: 16px; background: #FFFFFF; color: #1F1D18; text-decoration: none"><span style="font-weight: 600">Editor: TipTap or Lexical</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#dua-cerbo #editor</span><span style="margin-top: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">1 task · Mon</span></a>
+          <a href="#notes" style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 112px; box-sizing: border-box; padding: 14px 16px; border-radius: 16px; background: #FFFFFF; color: #1F1D18; text-decoration: none"><span style="font-weight: 600">Weekly review template</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#writing #review</span><span style="margin-top: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">used 6 times · Sun</span></a>
+        </div>
+      </section>
+
+      <section id="tags" aria-labelledby="k-tags" style="flex: 1 1 360px; min-width: 0; box-sizing: border-box; padding: 22px 24px; border-radius: 24px; background: #F1E1EC; color: #3F1C36">
+        <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 14px">
+          <span id="k-tags" style="display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: 999px; background: #7A3E6B; color: #FFFFFF; font-weight: 600">Tags</span>
+          <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">what ties things together</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+          <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #FFFFFF; color: #3F1C36; font: inherit; cursor: pointer">#dua-cerbo 29</button>
+          <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #FFFFFF; color: #3F1C36; font: inherit; cursor: pointer">#writing 16</button>
+          <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #FFFFFF; color: #3F1C36; font: inherit; cursor: pointer">#home 13</button>
+          <button type="button" aria-pressed="true" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #7A3E6B; color: #FFFFFF; font: inherit; font-weight: 500; cursor: pointer">#sync 7</button>
+          <button type="button" style="min-height: 34px; padding: 0 12px; border: 0; border-radius: 999px; background: #FFFFFF; color: #3F1C36; font: inherit; cursor: pointer">#health 6</button>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; padding: 12px 16px; border-radius: 16px; background: #FFFFFF; color: #1F1D18">
+          <span style="flex: 1 1 200px; min-width: 0"><span style="font-weight: 600">#sync holds</span> 2 tasks, 3 notes and 2 journal lines.</span>
+          <a href="#tags" style="font-weight: 600; color: #5A2A4E">Open together</a>
+        </div>
+        <p style="margin: 10px 4px 0; font-size: 13px">Later: ask a question across everything under a tag.</p>
+      </section>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1340}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

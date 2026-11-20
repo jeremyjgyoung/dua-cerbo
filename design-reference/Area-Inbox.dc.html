@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Inbox</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="7">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="Area-Tags.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="Area-Tags.dc.html" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">7 TO SORT · THE OLDEST IS FROM SUNDAY</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Inbox</h1>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px">
+        <button type="button" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #1F1D18; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Accept all 7 suggestions</button>
+        <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #1F1D18; border-radius: 8px; background: #FFFFFF; color: #1F1D18; font: inherit; font-weight: 600; cursor: pointer">Sort one at a time</button>
+      </div>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid {{barC}}; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: {{barBg}}; color: {{barFg}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">searching</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="Type anything. ⇧↵ drops it here to sort later." style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="7">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <section aria-labelledby="i-list" style="flex: 2.2 1 560px; min-width: 0; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #F1EEE6; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; box-sizing: border-box; border-radius: 2px; border: 2px solid #1F1D18"></span><h2 id="i-list" style="margin: 0; font: inherit; font-weight: 500">inbox / to sort</h2><span style="margin-left: auto">newest first</span></div>
+
+        <div style="padding: 16px 16px 16px; border-bottom: 2px solid #1F1D18; background: #FBFAF6">
+          <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px">
+            <span style="font-size: 18px; font-weight: 600">Call the bank about the card</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">today 08:15 · typed</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+            <span style="color: #6B6558">looks like a</span>
+            <span style="padding: 3px 8px; border-radius: 6px; background: #3D6B35; color: #FFFFFF">to-do</span>
+            <span style="padding: 3px 8px; border-radius: 6px; background: #DDECF2; color: #1B4A60">Wed 12:30</span>
+            <span style="padding: 3px 8px; border-radius: 6px; background: #F1EEE6">10 min</span>
+            <span style="padding: 3px 8px; border-radius: 6px; background: #F1E1EC; color: #3F1C36">#money</span>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px">
+            <button type="button" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Add as to-do <kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400">↵</kbd></button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid #8F6A0E; border-radius: 8px; background: #FFFFFF; color: #5E4605; font: inherit; font-weight: 600; cursor: pointer">Note <kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400">N</kbd></button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid #B04E24; border-radius: 8px; background: #FFFFFF; color: #7A3414; font: inherit; font-weight: 600; cursor: pointer">Journal <kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400">J</kbd></button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid #2C6A86; border-radius: 8px; background: #FFFFFF; color: #1B4A60; font: inherit; font-weight: 600; cursor: pointer">Event <kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400">E</kbd></button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid #4A55A2; border-radius: 8px; background: #FFFFFF; color: #2B3270; font: inherit; font-weight: 600; cursor: pointer">Saved <kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400">S</kbd></button>
+            <button type="button" style="min-height: 40px; padding: 0 12px; border: 1px solid #B5AE9C; border-radius: 8px; background: #FFFFFF; color: #4A453B; font: inherit; font-weight: 600; cursor: pointer">Discard <kbd style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400">X</kbd></button>
+          </div>
+        </div>
+
+        <sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 60px; padding: 8px 16px; border-top: 1px solid #EFEBE1">
+            <span style="flex: 1 1 260px; min-width: 0"><span style="display: block; font-weight: 500">{{r.text}}</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{r.when}}</span></span>
+            <span style="display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span style="padding: 3px 8px; border-radius: 6px; background: {{r.bg}}; color: {{r.fg}}">{{r.kind}}</span><span style="color: #5A2A4E">{{r.extra}}</span></span>
+            <button type="button" style="min-height: 36px; padding: 0 12px; border: 1px solid #1F1D18; border-radius: 8px; background: #FFFFFF; color: #1F1D18; font: inherit; font-weight: 600; cursor: pointer">Accept</button>
+          </div>
+        </sc-for>
+      </section>
+
+      <div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="i-keys" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #F1EEE6; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #1F1D18"></span><h2 id="i-keys" style="margin: 0; font: inherit; font-weight: 500">inbox / keys</h2></div>
+          <div style="padding: 8px 14px 12px">
+            <sc-for list="{{ keys }}" as="k" hint-placeholder-count="7">
+              <div style="display: flex; align-items: center; gap: 12px; padding: 6px 0"><kbd style="flex: 0 0 28px; height: 26px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px; background: {{k.bg}}; color: {{k.fg}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{k.key}}</kbd><span>{{k.does}}</span></div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section aria-labelledby="i-week" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #F1EEE6; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #1F1D18"></span><h2 id="i-week" style="margin: 0; font: inherit; font-weight: 500">inbox / sorted this week</h2><span style="margin-left: auto">12</span></div>
+          <div style="padding: 14px 14px 14px">
+            <div role="img" aria-label="12 captures sorted this week: 6 to-dos, 3 notes, 2 saved, 1 journal line" style="display: flex; gap: 2px; height: 12px">
+              <span style="flex: 6 1 0px; border-radius: 3px; background: #3D6B35"></span>
+              <span style="flex: 3 1 0px; border-radius: 3px; background: #D9A521"></span>
+              <span style="flex: 2 1 0px; border-radius: 3px; background: #4A55A2"></span>
+              <span style="flex: 1 1 0px; border-radius: 3px; background: #B04E24"></span>
+            </div>
+            <p style="margin: 12px 0 0; color: #4A453B">6 became to-dos, 3 notes, 2 saved items and 1 journal line.</p>
+            <p style="margin: 8px 0 0; color: #4A453B">Anything still here on Friday shows up in the weekly review.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() {
+const HERE = 'Inbox';
+const MODE = 'search';
+const NAV = [['Today', 'Workbench-Revised.dc.html', '#1F1D18', true, ''], ['Inbox', 'Area-Inbox.dc.html', '#1F1D18', false, '7'], ['Tasks', 'Area-Tasks.dc.html', '#3D6B35', true, '9'], ['Calendar', 'Area-Calendar.dc.html', '#2C6A86', true, ''], ['Journal', 'Area-Journal.dc.html', '#B04E24', true, ''], ['Notes', 'Area-Notes.dc.html', '#D9A521', true, '48'], ['Saved', 'Area-Saved.dc.html', '#4A55A2', true, '23']];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === HERE ? '#FFFFFF' : 'transparent', fg: x[0] === HERE ? '#1F1D18' : '#4A453B', w: x[0] === HERE ? 600 : 400 }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const MODES = [['search', '#1F1D18', '#FFFFFF'], ['/to-do', '#3D6B35', '#FFFFFF'], ['/note', '#E3B84A', '#2B2003'], ['/journal', '#B04E24', '#FFFFFF'], ['/event', '#2C6A86', '#FFFFFF'], ['/save', '#4A55A2', '#FFFFFF'], ['#tag', '#7A3E6B', '#FFFFFF']];
+const tabs = MODES.map((m) => ({ label: m[0], bg: m[0] === MODE ? m[1] : '#F1EEE6', fg: m[0] === MODE ? m[2] : '#1F1D18' }));
+const cur = MODES.find((m) => m[0] === MODE);
+
+const C = { 'to-do': ['#3D6B35', '#FFFFFF'], 'note': ['#E3B84A', '#2B2003'], 'journal line': ['#B04E24', '#FFFFFF'], 'event': ['#2C6A86', '#FFFFFF'], 'saved': ['#4A55A2', '#FFFFFF'] };
+const rows = [
+['Tags as saved searches, not folders?', 'Mon 22:14 · phone', 'note', '#ideas'],
+['Link: notes on offline-first design', 'Mon 19:02 · web clipper', 'saved', '#sync'],
+['Dinner with Priya next Thursday 19:00', 'Mon 18:40 · phone', 'event', 'Thu 19:00'],
+['Felt scattered after the design review', 'Mon 17:05 · phone', 'journal line', 'adds to Mon 16'],
+['Buy a second monitor arm', 'Sun 20:31 · typed', 'to-do', '#home'],
+['A year-ago-today strip for the journal', 'Sun 11:12 · phone', 'note', '#dua-cerbo']
+].map((x) => ({ text: x[0], when: x[1], kind: x[2], extra: x[3], bg: C[x[2]][0], fg: C[x[2]][1] }));
+const keys = [
+['↵', 'Accept the suggestion', '#1F1D18', '#FFFFFF'],
+['T', 'Make it a to-do', '#3D6B35', '#FFFFFF'],
+['N', 'Make it a note', '#E3B84A', '#2B2003'],
+['J', 'Add it to the journal', '#B04E24', '#FFFFFF'],
+['E', 'Make it an event', '#2C6A86', '#FFFFFF'],
+['S', 'Keep it as saved media', '#4A55A2', '#FFFFFF'],
+['X', 'Discard it', '#F1EEE6', '#1F1D18']
+].map((x) => ({ key: x[0], does: x[1], bg: x[2], fg: x[3] }));
+
+return { nav, tags, tabs, barC: cur[1], barBg: cur[1], barFg: cur[2], rows, keys };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+// Days are local calendar dates written as 'YYYY-MM-DD'. Comparing two of these
+// strings compares the dates, so they sort and filter correctly in SQL.
+
+export type Day = string;
+
+const pad = (n: number) => (n < 10 ? '0' : '') + n;
+
+export function toDay(d: Date): Day {
+	return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Noon, so that adding days never slips across a clock change. */
+export function fromDay(day: Day): Date {
+	const [y, m, d] = day.split('-').map(Number);
+	return new Date(y, m - 1, d, 12);
+}
+
+export function addDays(day: Day, n: number): Day {
+	const d = fromDay(day);
+	d.setDate(d.getDate() + n);
+	return toDay(d);
+}
+
+export function diffDays(a: Day, b: Day): number {
+	return Math.round((fromDay(a).getTime() - fromDay(b).getTime()) / 86_400_000);
+}
+
+/** 1 is Monday, 7 is Sunday. */
+export function isoWeekday(day: Day): number {
+	return fromDay(day).getDay() || 7;
+}
+
+export function mondayOf(day: Day): Day {
+	return addDays(day, 1 - isoWeekday(day));
+}
+
+/** ISO week number. */
+export function weekNumber(day: Day): number {
+	const d = fromDay(day);
+	d.setDate(d.getDate() + 4 - (d.getDay() || 7));
+	const yearStart = new Date(d.getFullYear(), 0, 1, 12);
+	return Math.ceil(((d.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
+
+export function dayOfYear(day: Day): number {
+	const d = fromDay(day);
+	return Math.round((d.getTime() - new Date(d.getFullYear(), 0, 1, 12).getTime()) / 86_400_000) + 1;
+}
+
+/** The millisecond range that a local day covers: [start, end). */
+export function dayRange(day: Day): [number, number] {
+	const [y, m, d] = day.split('-').map(Number);
+	return [new Date(y, m - 1, d).getTime(), new Date(y, m - 1, d + 1).getTime()];
+}
+
+const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const MONTHS = [
+	'January',
+	'February',
+	'March',
+	'April',
+	'May',
+	'June',
+	'July',
+	'August',
+	'September',
+	'October',
+	'November',
+	'December'
+];
+
+export const weekdayName = (day: Day) => WEEKDAYS[isoWeekday(day) - 1];
+export const weekdayShort = (day: Day) => WEEKDAYS[isoWeekday(day) - 1].slice(0, 3);
+export const monthName = (day: Day) => MONTHS[fromDay(day).getMonth()];
+export const monthShort = (day: Day) => monthName(day).slice(0, 3);
+export const dayOfMonth = (day: Day) => fromDay(day).getDate();
+
+/** "Tuesday, 17 November" */
+export const longDay = (day: Day) => `${weekdayName(day)}, ${dayOfMonth(day)} ${monthName(day)}`;
+/** "Tue 17" */
+export const shortDay = (day: Day) => `${weekdayShort(day)} ${dayOfMonth(day)}`;
+
+/** "09:05" from a timestamp, in local time. */
+export function clockTime(ms: number): string {
+	const d = new Date(ms);
+	return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** 'HH:MM' to minutes after midnight. */
+export function toMinutes(time: string): number {
+	const [h, m] = time.split(':').map(Number);
+	return h * 60 + m;
+}
+
+export function fromMinutes(min: number): string {
+	return `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
+}
+
+/** 220 to "3h40m"; 45 to "45m". */
+export function durationText(min: number): string {
+	if (min < 60) return `${min}m`;
+	const h = Math.floor(min / 60);
+	const m = min % 60;
+	return m === 0 ? `${h}h` : `${h}h${pad(m)}m`;
+}

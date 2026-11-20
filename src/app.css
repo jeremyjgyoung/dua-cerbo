@@ -1,0 +1,230 @@
+/* Dua Cerbo design tokens: the "Workbench" look.
+   Warm paper ground, serif headings, mono labels, one colour for each area. */
+
+:root {
+	/* Ground and ink */
+	--ground: #fbfaf6;
+	--panel: #ffffff;
+	--side: #f4f1e9;
+	--ink: #1f1d18;
+	--ink-2: #4a453b;
+	--muted: #6b6558;
+	--line: #d9d3c4;
+	--line-2: #e7e2d6;
+	--line-3: #efebe1;
+	--neutral-tint: #f1eee6;
+	--dash: #b5ae9c;
+	--hollow: #8c8676;
+
+	/* Areas: main colour, tint for header strips, dark for text on the tint */
+	--tasks: #3d6b35;
+	--tasks-tint: #e6eedd;
+	--tasks-dark: #27481f;
+	--tasks-soft: #c9d6bf;
+	--tasks-wash: #f4f8ef;
+
+	--calendar: #2c6a86;
+	--calendar-tint: #ddecf2;
+	--calendar-dark: #1b4a60;
+	--calendar-wash: #f4f9fb;
+
+	--journal: #b04e24;
+	--journal-tint: #f8e4d8;
+	--journal-dark: #7a3414;
+	--journal-wash: #fffcfa;
+
+	--notes: #d9a521;
+	--notes-button: #e3b84a;
+	--notes-on: #2b2003;
+	--notes-tint: #f6ecc9;
+	--notes-dark: #5e4605;
+	--notes-line: #8f6a0e;
+	--notes-wash: #fcf7e6;
+
+	--saved: #4a55a2;
+	--saved-tint: #e3e6f6;
+	--saved-dark: #2b3270;
+	--saved-wash: #f3f4fb;
+
+	--tags: #7a3e6b;
+	--tags-tint: #f1e1ec;
+	--tags-dark: #3f1c36;
+	--tags-mid: #5a2a4e;
+	--tags-dash: #b58ba8;
+
+	/* Type */
+	--serif: 'Source Serif 4 Variable', Georgia, serif;
+	--sans: 'Inter Variable', system-ui, sans-serif;
+	--mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+	/* Shape */
+	--radius: 10px;
+	--radius-s: 8px;
+	--radius-xs: 6px;
+	--gap: 16px;
+
+	color-scheme: light;
+}
+
+/* An element with data-area gets that area's colours as --a, --a-tint, --a-dark. */
+[data-area='today'],
+[data-area='inbox'] {
+	--a: var(--ink);
+	--a-tint: var(--neutral-tint);
+	--a-dark: var(--ink);
+	--a-on: #ffffff;
+	--a-line: var(--ink);
+}
+[data-area='tasks'] {
+	--a: var(--tasks);
+	--a-tint: var(--tasks-tint);
+	--a-dark: var(--tasks-dark);
+	--a-on: #ffffff;
+	--a-line: var(--tasks);
+}
+[data-area='calendar'] {
+	--a: var(--calendar);
+	--a-tint: var(--calendar-tint);
+	--a-dark: var(--calendar-dark);
+	--a-on: #ffffff;
+	--a-line: var(--calendar);
+}
+[data-area='journal'] {
+	--a: var(--journal);
+	--a-tint: var(--journal-tint);
+	--a-dark: var(--journal-dark);
+	--a-on: #ffffff;
+	--a-line: var(--journal);
+}
+[data-area='notes'] {
+	--a: var(--notes);
+	--a-tint: var(--notes-tint);
+	--a-dark: var(--notes-dark);
+	--a-on: var(--notes-on);
+	--a-line: var(--notes-line);
+}
+[data-area='saved'] {
+	--a: var(--saved);
+	--a-tint: var(--saved-tint);
+	--a-dark: var(--saved-dark);
+	--a-on: #ffffff;
+	--a-line: var(--saved);
+}
+[data-area='tags'] {
+	--a: var(--tags);
+	--a-tint: var(--tags-tint);
+	--a-dark: var(--tags-dark);
+	--a-on: #ffffff;
+	--a-line: var(--tags);
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--ground);
+	color: var(--ink);
+	font-family: var(--sans);
+	font-size: 14px;
+	line-height: 1.45;
+}
+
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+
+a {
+	color: var(--tasks-dark);
+}
+a:hover {
+	color: var(--ink);
+}
+
+button,
+input,
+textarea,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+}
+
+:focus-visible {
+	outline: 2px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.mono {
+	font-family: var(--mono);
+}
+.serif {
+	font-family: var(--serif);
+}
+
+/* Text that only a screen reader reads. */
+.sr-only {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Shared button shapes. Colours come from the nearest data-area. */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	padding: 0 14px;
+	border: 1px solid var(--a-line, var(--ink));
+	border-radius: var(--radius-s);
+	background: var(--panel);
+	color: var(--a-dark, var(--ink));
+	font-weight: 600;
+	text-decoration: none;
+}
+.btn.solid {
+	border-color: transparent;
+	background: var(--a, var(--ink));
+	color: var(--a-on, #ffffff);
+}
+.btn.quiet {
+	border-color: transparent;
+	background: var(--neutral-tint);
+	color: var(--ink);
+	font-weight: 400;
+}
+.btn.small {
+	min-height: 32px;
+	padding: 0 10px;
+	font-weight: 500;
+}
+.btn:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.btn,
+	a {
+		transition:
+			background-color 120ms,
+			color 120ms;
+	}
+}

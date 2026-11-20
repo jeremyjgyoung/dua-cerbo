@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dua-cerbo",
+      "runtimeExecutable": "/bin/sh",
+      "runtimeArgs": ["-c", "PATH=/opt/homebrew/opt/node@24/bin:/opt/homebrew/opt/node/bin:$PATH exec pnpm dev --port 5173 --strictPort"],
+      "port": 5173
+    }
+  ]
+}

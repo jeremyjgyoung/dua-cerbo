@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Saved media</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#2B3270}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="7">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="Area-Tags.dc.html" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="Area-Tags.dc.html" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">23 SAVED · 9 NOT STARTED · 4 WITH YOUR NOTES</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Saved</h1>
+      </div>
+      <div role="group" aria-label="Kind of media" style="display: flex; flex-wrap: wrap; gap: 4px">
+        <button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #4A55A2; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">All 23</button>
+        <button type="button" style="min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Articles 11</button>
+        <button type="button" style="min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Videos 5</button>
+        <button type="button" style="min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Podcasts 3</button>
+        <button type="button" style="min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Books 2</button>
+        <button type="button" style="min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Images and files 2</button>
+      </div>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid {{barC}}; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: {{barBg}}; color: {{barFg}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">saving a link</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="/save paste a link, then #tags" style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="7">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <section aria-labelledby="s-all" style="flex: 2 1 540px; min-width: 0; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px 14px; background: #E3E6F6; color: #2B3270; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #4A55A2"></span><h2 id="s-all" style="margin: 0; font: inherit; font-weight: 500">saved / newest first</h2><span style="margin-left: auto">showing 6 of 23</span></div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px">
+          <sc-for list="{{ items }}" as="m" hint-placeholder-count="6">
+            <a href="Area-Saved.dc.html" style="display: flex; flex-direction: column; gap: 8px; min-width: 0; box-sizing: border-box; padding: 10px; border: 2px solid {{m.bc}}; border-radius: 10px; background: {{m.bg}}; color: #1F1D18; text-decoration: none">
+              <span aria-hidden="true" style="position: relative; display: flex; align-items: center; justify-content: center; height: 96px; border-radius: 6px; background: {{m.tb}}; color: {{m.tf}}; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.08em">{{m.kind}}<span style="position: absolute; right: 6px; bottom: 6px; padding: 1px 6px; border-radius: 4px; background: #FFFFFF; color: #2B3270; letter-spacing: 0">{{m.len}}</span></span>
+              <span style="font-weight: 600; line-height: 1.3">{{m.title}}</span>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{m.tags}}</span>
+              <span style="margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span style="padding: 2px 8px; border-radius: 6px; border: 1px {{m.sbs}} {{m.sbc}}; background: {{m.sbg}}; color: {{m.sfg}}">{{m.status}}</span><span style="color: #6B6558">{{m.when}}</span></span>
+            </a>
+          </sc-for>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B">
+          <span>Save from here with <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">/save</span>, from the browser with the clipper, or from the phone share menu.</span>
+          <a href="Area-Saved.dc.html" style="font-weight: 600">Show 17 more</a>
+        </div>
+      </section>
+
+      <section aria-labelledby="s-one" style="flex: 1 1 340px; min-width: 0; box-sizing: border-box; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E3E6F6; color: #2B3270; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #4A55A2"></span><h2 id="s-one" style="margin: 0; font: inherit; font-weight: 500">saved / selected</h2><span style="margin-left: auto">article</span></div>
+        <div style="padding: 16px 16px 16px">
+          <div aria-hidden="true" style="display: flex; align-items: center; justify-content: center; height: 132px; border-radius: 8px; background: #E3E6F6; color: #2B3270; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.08em">[PAGE PREVIEW IMAGE]</div>
+          <h3 style="margin: 14px 0 4px; font-family: 'Source Serif 4', Georgia, serif; font-size: 24px; line-height: 1.25; font-weight: 600">A plain-language CRDT explainer</h3>
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">[source site] · 12 min read · saved Mon 19:02 with the clipper</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px">
+            <button type="button" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #4A55A2; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Read now</button>
+            <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #4A55A2; border-radius: 8px; background: #FFFFFF; color: #2B3270; font: inherit; font-weight: 600; cursor: pointer">Plan a time</button>
+            <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #4A55A2; border-radius: 8px; background: #FFFFFF; color: #2B3270; font: inherit; font-weight: 600; cursor: pointer">Mark finished</button>
+          </div>
+
+          <div style="margin-top: 16px; padding-top: 12px; border-top: 1px solid #EFEBE1; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558">YOUR NOTES</div>
+          <label for="s-notes" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Your notes on this item</label>
+          <textarea id="s-notes" rows="3" placeholder="Why did you save this? What do you want from it?" style="display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 10px 12px; border: 1px solid #C9CEEA; border-radius: 8px; background: #FAFAFE; color: #1F1D18; font: inherit; line-height: 1.5; resize: vertical"></textarea>
+
+          <div style="margin-top: 14px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558">HIGHLIGHTS · 0</div>
+          <p style="margin: 6px 0 0; color: #4A453B">Text you mark while you read appears here, and you can turn a highlight into a note.</p>
+
+          <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid #EFEBE1; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558">LINKED</div>
+          <a href="Area-Notes.dc.html" style="display: flex; align-items: center; gap: 8px; padding: 8px 0 4px; color: #1F1D18; text-decoration: none"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #D9A521"></span>Local-first sync options</a>
+          <a href="Area-Tasks.dc.html" style="display: flex; align-items: center; gap: 8px; padding: 4px 0; color: #1F1D18; text-decoration: none"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #3D6B35"></span>Review sync engine pull request</a>
+          <div style="padding: 6px 0 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #5A2A4E">#sync #reading</div>
+
+          <div style="margin-top: 14px; padding: 10px 12px; border: 1px dashed #9AA2D6; border-radius: 8px; color: #2B3270"><span style="font-weight: 600">Later:</span> summarise this, or pull out the main points as a note.</div>
+        </div>
+      </section>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() {
+const HERE = 'Saved';
+const MODE = '/save';
+const NAV = [['Today', 'Workbench-Revised.dc.html', '#1F1D18', true, ''], ['Inbox', 'Area-Inbox.dc.html', '#1F1D18', false, '7'], ['Tasks', 'Area-Tasks.dc.html', '#3D6B35', true, '9'], ['Calendar', 'Area-Calendar.dc.html', '#2C6A86', true, ''], ['Journal', 'Area-Journal.dc.html', '#B04E24', true, ''], ['Notes', 'Area-Notes.dc.html', '#D9A521', true, '48'], ['Saved', 'Area-Saved.dc.html', '#4A55A2', true, '23']];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === HERE ? '#FFFFFF' : 'transparent', fg: x[0] === HERE ? '#1F1D18' : '#4A453B', w: x[0] === HERE ? 600 : 400 }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const MODES = [['search', '#1F1D18', '#FFFFFF'], ['/to-do', '#3D6B35', '#FFFFFF'], ['/note', '#E3B84A', '#2B2003'], ['/journal', '#B04E24', '#FFFFFF'], ['/event', '#2C6A86', '#FFFFFF'], ['/save', '#4A55A2', '#FFFFFF'], ['#tag', '#7A3E6B', '#FFFFFF']];
+const tabs = MODES.map((m) => ({ label: m[0], bg: m[0] === MODE ? m[1] : '#F1EEE6', fg: m[0] === MODE ? m[2] : '#1F1D18' }));
+const cur = MODES.find((m) => m[0] === MODE);
+
+const STATUS = {
+todo: { sbs: 'dashed', sbc: '#6B6558', sbg: 'transparent', sfg: '#4A453B' },
+going: { sbs: 'solid', sbc: 'transparent', sbg: '#E3E6F6', sfg: '#2B3270' },
+done: { sbs: 'solid', sbc: 'transparent', sbg: '#4A55A2', sfg: '#FFFFFF' }
+};
+const item = (kind, len, title, tagText, st, status, when, sel) => Object.assign({
+kind: kind, len: len, title: title, tags: tagText, status: status, when: when,
+bc: sel ? '#4A55A2' : '#E7E2D6', bg: sel ? '#FAFAFE' : '#FFFFFF',
+tb: sel ? '#4A55A2' : '#E3E6F6', tf: sel ? '#FFFFFF' : '#2B3270'
+}, STATUS[st]);
+const items = [
+item('ARTICLE', '12 min', 'A plain-language CRDT explainer', '#sync #reading', 'todo', 'to read', 'Mon', true),
+item('VIDEO', '48 min', 'Talk: local-first software', '#sync', 'going', '20 min left', 'Sun', false),
+item('BOOK', '14 marks', 'How to Take Smart Notes', '#writing #reading', 'done', 'finished', '9 Nov', false),
+item('PODCAST', '55 min', 'Interview on calm software', '#ideas', 'todo', 'to hear', '8 Nov', false),
+item('IMAGE', 'photo', 'Whiteboard: the data model', '#dua-cerbo', 'done', 'yours', '12 Nov', false),
+item('FILE', '6 pages', 'Editor comparison table', '#editor', 'todo', 'to read', '5 Nov', false)
+];
+
+return { nav, tags, tabs, barC: cur[1], barBg: cur[1], barFg: cur[2], items };
+}
+}
+</script>
+</body>
+</html>

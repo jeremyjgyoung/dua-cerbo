@@ -1,0 +1,565 @@
+<script lang="ts">
+	// The search-and-add bar. One field: plain words search, "#" finds a tag,
+	// "@" finds a person, and a slash command adds to an area.
+	// The buttons, the label and the border colour always show what the bar is doing.
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { actions } from '#lib/actions.js';
+	import { db } from '#lib/db/index.js';
+	import {
+		COMMAND_KINDS,
+		areaById,
+		kindOf,
+		type AreaId,
+		type ItemKind
+	} from '#lib/design/kinds.js';
+	import {
+		PEOPLE_FIND_SQL,
+		SEARCH_COUNT_SQL,
+		SEARCH_SQL,
+		TAGS_FIND_SQL,
+		ftsQuery,
+		hitLabel,
+		likeContains,
+		type Hit,
+		type PersonHit,
+		type TagHit
+	} from '#lib/data/search.js';
+	import { clock } from '#lib/utils/clock.svelte.js';
+	import { durationText, shortDay } from '#lib/utils/dates.js';
+	import { bar } from './state.svelte.js';
+	import { parseBar } from './parse';
+
+	let {
+		full = false,
+		home = 'search'
+	}: {
+		/** The dashboard version: mode buttons on top and the preview row always shown. */
+		full?: boolean;
+		/** What the bar is set to on this screen while it is empty. */
+		home?: ItemKind | 'search';
+	} = $props();
+
+	type ModeId = ItemKind | 'search' | 'tag' | 'person';
+	const MODES: { id: ModeId; label: string; area: AreaId }[] = [
+		{ id: 'search', label: 'search', area: 'today' },
+		...COMMAND_KINDS.map((k) => ({ id: k.kind, label: k.command!, area: k.area })),
+		{ id: 'tag', label: '#tag', area: 'tags' },
+		{ id: 'person', label: '@person', area: 'today' }
+	];
+
+	const parsed = $derived(parseBar(bar.text, clock.today, bar.ignored));
+
+	const active = $derived.by((): ModeId | null => {
+		switch (parsed.mode) {
+			case 'add':
+				return parsed.kind!.kind;
+			case 'tag':
+				return 'tag';
+			case 'person':
+				return 'person';
+			case 'search':
+				return 'search';
+			case 'menu':
+				return null;
+			default:
+				return home;
+		}
+	});
+	const area = $derived<AreaId>(MODES.find((m) => m.id === active)?.area ?? 'today');
+	const modeLabel = $derived.by(() => {
+		if (parsed.mode === 'menu') return 'add to…';
+		if (parsed.mode === 'add' && parsed.isHabit) return 'adding a habit';
+		if (active === 'search') return 'searching';
+		if (active === 'tag') return 'finding a tag';
+		if (active === 'person') return 'finding a person';
+		return kindOf(active as ItemKind).modeLabel!;
+	});
+	const placeholder = $derived(
+		home === 'search'
+			? 'Search everything, or type / to add'
+			: {
+					todo: '/to-do buy milk #grocery',
+					note: '/note Title of the note #tag',
+					journal: '/journal A line about today',
+					event: '/event Dinner with Priya 19:00',
+					saved: '/save paste a link, then #tags',
+					capture: ''
+				}[home]
+	);
+
+	// ---- what the bar found ----
+	let hits = $state.raw<Hit[]>([]);
+	let hitTotal = $state(0);
+	let tagHits = $state.raw<TagHit[]>([]);
+	let personHits = $state.raw<PersonHit[]>([]);
+
+	$effect(() => {
+		const p = parsed;
+		let dead = false;
+		(async () => {
+			let h: Hit[] = [];
+			let total = 0;
+			let t: TagHit[] = [];
+			let pe: PersonHit[] = [];
+			if (p.mode === 'search') {
+				const q = ftsQuery(p.query);
+				if (q) {
+					h = await db().query<Hit>(SEARCH_SQL, [q, 4]);
+					total = (await db().query<{ n: number }>(SEARCH_COUNT_SQL, [q]))[0].n;
+				}
+				t = await db().query<TagHit>(TAGS_FIND_SQL, [likeContains(p.query.toLowerCase()), 2]);
+			} else if (p.mode === 'tag') {
+				t = await db().query<TagHit>(TAGS_FIND_SQL, [likeContains(p.query), 8]);
+			} else if (p.mode === 'person') {
+				const like = likeContains(p.query);
+				pe = await db().query<PersonHit>(PEOPLE_FIND_SQL, [like, like, 8]);
+			}
+			if (dead) return;
+			hits = h;
+			hitTotal = total;
+			tagHits = t;
+			personHits = pe;
+		})().catch(() => {});
+		return () => {
+			dead = true;
+		};
+	});
+
+	const menu = $derived.by(() => {
+		const f = parsed.menuFilter;
+		const some = COMMAND_KINDS.filter((k) => f === '/' || k.command!.startsWith(f));
+		return some.length ? some : COMMAND_KINDS;
+	});
+
+	const dayLabel = $derived.by(() => {
+		if (parsed.day === undefined) return null;
+		if (parsed.day === null) return 'someday';
+		return parsed.dayWord === 'today' ? 'today' : `${parsed.dayWord} · ${shortDay(parsed.day)}`;
+	});
+	const noTime = $derived(
+		parsed.mode === 'add' && parsed.kind!.timed && !parsed.time && !parsed.isHabit
+	);
+
+	const hitHref = (h: Hit) =>
+		h.kind === 'todo'
+			? resolve('/tasks') + `?item=${h.id}`
+			: resolve(areaById(kindOf(h.kind).area).route as '/');
+
+	function set(text: string) {
+		bar.text = text;
+		bar.focus();
+	}
+
+	function pickMode(id: ModeId) {
+		const body = parsed.mode === 'add' ? parsed.rest : parsed.mode === 'search' ? parsed.query : '';
+		if (id === 'search') set(body);
+		else if (id === 'tag') set('#');
+		else if (id === 'person') set('@');
+		else set(`${kindOf(id).command} ${body}`);
+	}
+
+	async function onkeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			bar.text = '';
+			return;
+		}
+		if (e.key !== 'Enter' || e.isComposing) return;
+		const p = parsed;
+
+		if (p.mode === 'add') {
+			if (p.title === '') return;
+			const kind = p.kind!;
+			await actions.add({
+				kind: kind.kind,
+				title: p.title,
+				tags: p.tags,
+				people: p.people,
+				day: p.day,
+				time: p.time,
+				durationMin: p.durationMin,
+				repeat: p.repeat
+			});
+			const extra = [...p.tags.map((t) => '#' + t), ...p.people.map((x) => '@' + x)].join(' ');
+			bar.note = {
+				text: `added to ${p.isHabit ? 'Tasks as a habit' : kind.where}: ${p.title}${extra ? ' ' + extra : ''}`,
+				area: kind.area
+			};
+			bar.text = '';
+		} else if (p.mode === 'search' && e.shiftKey) {
+			await actions.add({ kind: 'capture', title: p.query });
+			bar.note = { text: `saved to the inbox: ${p.query}`, area: 'inbox' };
+			bar.text = '';
+		} else if (p.mode === 'tag' && tagHits.length) {
+			await goto(resolve('/tags/[name]', { name: tagHits[0].name }));
+		} else if (p.mode === 'person' && personHits.length) {
+			await goto(resolve('/people/[handle]', { handle: personHits[0].handle }));
+		}
+	}
+</script>
+
+<section class="bar" class:full data-area={area} aria-label="Search and add">
+	<div class="modes mono" role="group" aria-label="What the bar is doing">
+		{#each MODES as m (m.id)}
+			<button
+				type="button"
+				data-area={m.area}
+				aria-pressed={active === m.id}
+				onclick={() => pickMode(m.id)}
+			>
+				{m.label}
+			</button>
+		{/each}
+	</div>
+
+	<div class="field">
+		<span class="mode mono">{modeLabel}</span>
+		<label class="sr-only" for="bar-input">Search everything, or type a slash to add</label>
+		<input
+			id="bar-input"
+			type="text"
+			class="mono"
+			autocomplete="off"
+			autocapitalize="off"
+			spellcheck="false"
+			{placeholder}
+			value={bar.text}
+			oninput={(e) => (bar.text = e.currentTarget.value)}
+			{onkeydown}
+		/>
+		{#if full}<span class="hint mono" aria-hidden="true">↵ enter</span>{/if}
+	</div>
+
+	{#if full || parsed.mode !== 'empty' || bar.note}
+		<div class="preview mono" aria-live="polite">
+			{#if parsed.mode === 'add'}
+				{@const kind = parsed.kind!}
+				<span class="quiet">adds a</span>
+				<span class="chip kind">{parsed.isHabit ? 'habit' : kind.noun}</span>
+				<span class="quiet">to {kind.where}:</span>
+				{#if parsed.title}<span class="chip">{parsed.title}</span>{:else}<span class="quiet">
+						type what it is
+					</span>{/if}
+				{#each parsed.tags as t (t)}<span class="chip tag">#{t}</span>{/each}
+				{#each parsed.people as p (p)}<span class="chip person">@{p}</span>{/each}
+				{#if parsed.durationMin}
+					<button
+						type="button"
+						class="chip"
+						title="Read this as plain text"
+						onclick={() => bar.ignore(parsed.words.duration!)}
+					>
+						{durationText(parsed.durationMin)}
+					</button>
+				{/if}
+				{#if parsed.repeatLabel}
+					<button
+						type="button"
+						class="chip tasks"
+						title="Read this as plain text"
+						onclick={() => bar.ignore(parsed.words.repeat!)}
+					>
+						repeats {parsed.repeatLabel}
+					</button>
+				{/if}
+				{#if dayLabel}
+					<button
+						type="button"
+						class="chip time"
+						title="Read this as plain text"
+						onclick={() => bar.ignore(parsed.words.day!)}
+					>
+						{dayLabel}
+					</button>
+				{/if}
+				{#if parsed.time}
+					<button
+						type="button"
+						class="chip time"
+						title="Read this as plain text"
+						onclick={() => bar.ignore(parsed.words.time!)}
+					>
+						{parsed.time}
+					</button>
+				{:else if noTime}
+					<span class="chip dashed">no time yet</span>
+				{/if}
+				<span class="end quiet">↵ to add</span>
+			{:else if parsed.mode === 'menu'}
+				<span class="quiet">add to</span>
+				{#each menu as k (k.kind)}
+					<button
+						type="button"
+						class="chip solid"
+						data-area={k.area}
+						onclick={() => set(k.command + ' ')}
+					>
+						{k.command}
+					</button>
+				{/each}
+				<span class="end quiet">short forms: /t /n /j /e /s</span>
+			{:else if parsed.mode === 'tag'}
+				<span class="quiet">
+					{tagHits.length ? `${tagHits.length} found` : 'no tag has this name'}
+				</span>
+				{#each tagHits as t (t.name)}
+					<a class="chip tag" href={resolve('/tags/[name]', { name: t.name })}>#{t.name} {t.n}</a>
+				{/each}
+				<span class="end quiet">↵ opens the first tag</span>
+			{:else if parsed.mode === 'person'}
+				<span class="quiet">
+					{personHits.length ? `${personHits.length} found` : 'no person has this name'}
+				</span>
+				{#each personHits as p (p.handle)}
+					<a class="chip person" href={resolve('/people/[handle]', { handle: p.handle })}>
+						@{p.handle}
+						{p.n}
+					</a>
+				{/each}
+				<span class="end quiet">↵ opens the first person</span>
+			{:else if parsed.mode === 'search'}
+				<span class="quiet">
+					{#if hitTotal + tagHits.length === 0}nothing found{:else if hitTotal > hits.length}{hits.length}
+						of {hitTotal} found{:else}{hitTotal + tagHits.length} found{/if}
+				</span>
+				{#each tagHits as t (t.name)}
+					<a class="chip tag" href={resolve('/tags/[name]', { name: t.name })}>#{t.name} {t.n}</a>
+				{/each}
+				{#each hits as h (h.id)}
+					<a class="chip hit" data-area={kindOf(h.kind).area} href={hitHref(h)}>
+						<span class="square" aria-hidden="true"></span>{hitLabel(h)}<span class="where">
+							{kindOf(h.kind).noun}
+						</span>
+					</a>
+				{/each}
+				<span class="end quiet">⇧↵ saves the text to the inbox</span>
+			{:else}
+				{#if bar.note}<span class="chip solid" data-area={bar.note.area}>{bar.note.text}</span>{/if}
+				{#if full}
+					<span class="quiet">try</span>
+					<button type="button" class="chip" onclick={() => set('sync')}>sync</button>
+					<button type="button" class="chip tag" onclick={() => set('#')}>#</button>
+					<button type="button" class="chip person" onclick={() => set('@')}>@</button>
+					<button
+						type="button"
+						class="chip solid"
+						data-area="tasks"
+						onclick={() => set('/to-do Call the bank 10m 12:30')}
+					>
+						/to-do
+					</button>
+					<button
+						type="button"
+						class="chip solid"
+						data-area="journal"
+						onclick={() => set('/journal Felt clear after the walk #health')}
+					>
+						/journal
+					</button>
+					<span class="end quiet">⌘K or / from anywhere</span>
+				{/if}
+			{/if}
+		</div>
+	{/if}
+</section>
+
+<style>
+	.bar {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		grid-template-areas:
+			'field modes'
+			'preview preview';
+		align-items: center;
+		margin-top: 18px;
+		border: 2px solid var(--a-line);
+		border-radius: 12px;
+		background: var(--panel);
+	}
+	.bar.full {
+		grid-template-columns: 1fr;
+		grid-template-areas:
+			'modes'
+			'field'
+			'preview';
+		margin-top: 20px;
+	}
+
+	.modes {
+		grid-area: modes;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+		padding: 6px 8px 6px 0;
+		font-size: 12px;
+	}
+	.full .modes {
+		padding: 8px 8px 0;
+	}
+	.modes button {
+		min-height: 34px;
+		padding: 0 10px;
+		border: 0;
+		border-radius: var(--radius-s);
+		background: var(--neutral-tint);
+		color: var(--ink);
+	}
+	.full .modes button {
+		min-height: 36px;
+		padding: 0 12px;
+	}
+	.modes button[aria-pressed='true'] {
+		background: var(--a);
+		color: var(--a-on);
+	}
+	.modes button[data-area='notes'][aria-pressed='true'] {
+		background: var(--notes-button);
+	}
+
+	.field {
+		grid-area: field;
+		display: flex;
+		align-items: center;
+		gap: 6px 12px;
+		min-width: 0;
+		padding: 6px 8px 6px 12px;
+	}
+	.full .field {
+		padding: 6px 8px 6px 16px;
+	}
+	.mode {
+		padding: 4px 10px;
+		border-radius: var(--radius-xs);
+		background: var(--a);
+		color: var(--a-on);
+		font-size: 12px;
+		white-space: nowrap;
+	}
+	.bar[data-area='notes'] .mode {
+		background: var(--notes-button);
+	}
+	input {
+		flex: 1 1 200px;
+		min-width: 0;
+		min-height: 44px;
+		border: 0;
+		background: transparent;
+		color: var(--ink);
+		font-size: 15px;
+		outline: none;
+	}
+	.full input {
+		min-height: 48px;
+		font-size: 16px;
+	}
+	input::placeholder {
+		color: var(--muted);
+	}
+	.bar:focus-within {
+		box-shadow:
+			0 0 0 2px var(--panel),
+			0 0 0 4px var(--a-line);
+	}
+	.hint {
+		padding: 0 8px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+
+	.preview {
+		grid-area: preview;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px;
+		min-height: 50px;
+		padding: 9px 16px 10px;
+		border-top: 1px solid var(--line-3);
+		font-size: 12px;
+	}
+	.quiet {
+		color: var(--muted);
+	}
+	.end {
+		margin-left: auto;
+	}
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-height: 26px;
+		padding: 3px 8px;
+		border: 0;
+		border-radius: var(--radius-xs);
+		background: var(--neutral-tint);
+		color: var(--ink);
+		font: inherit;
+		text-decoration: none;
+	}
+	button.chip,
+	a.chip {
+		min-height: 30px;
+		padding: 0 10px;
+	}
+	.chip.kind,
+	.chip.solid {
+		background: var(--a);
+		color: var(--a-on);
+	}
+	.chip.solid[data-area='notes'],
+	.bar[data-area='notes'] .chip.kind {
+		background: var(--notes-button);
+	}
+	.chip.tag {
+		background: var(--tags-tint);
+		color: var(--tags-dark);
+	}
+	.chip.person {
+		background: var(--panel);
+		box-shadow: inset 0 0 0 1px var(--ink-2);
+	}
+	.chip.tasks {
+		background: var(--tasks-tint);
+		color: var(--tasks-dark);
+	}
+	.chip.time {
+		background: var(--calendar-tint);
+		color: var(--calendar-dark);
+	}
+	.chip.dashed {
+		background: none;
+		box-shadow: inset 0 0 0 1px var(--dash);
+		color: var(--muted);
+	}
+	.chip.hit {
+		font-family: var(--sans);
+		font-size: 13px;
+	}
+	.chip.hit .square {
+		width: 8px;
+		height: 8px;
+		border-radius: 2px;
+		background: var(--a);
+	}
+	.chip.hit .where {
+		font-family: var(--mono);
+		font-size: 11px;
+		color: var(--muted);
+	}
+
+	@media (max-width: 900px) {
+		.bar {
+			grid-template-columns: 1fr;
+			grid-template-areas:
+				'field'
+				'modes'
+				'preview';
+		}
+		.modes {
+			padding: 0 8px 8px;
+		}
+		.mode {
+			display: none;
+		}
+	}
+</style>

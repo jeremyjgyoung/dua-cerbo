@@ -1,0 +1,436 @@
+// Sample data for the first run, so the app is not empty.
+// Every date is counted from today, and every row goes through the normal write path,
+// so the history and the search index are real.
+
+import { addItem, type NewItem } from '#lib/data/add.js';
+import { isDue } from '#lib/data/habits.js';
+import { addDays, fromDay, toDay, type Day } from '#lib/utils/dates.js';
+import type { Db } from './driver';
+import { Tx } from './tx';
+
+/** Loads the sample data once. Returns true if it did. */
+export async function seedOnce(db: Db, deviceId: string): Promise<boolean> {
+	const rows = await db.query<{ value: string }>("SELECT value FROM meta WHERE key = 'seeded'");
+	if (rows.length) return false;
+	await seed(db, deviceId);
+	await db.write([{ sql: "INSERT INTO meta (key, value) VALUES ('seeded', 'sample')" }], ['meta']);
+	return true;
+}
+
+export async function hasSample(db: Db): Promise<boolean> {
+	const rows = await db.query<{ value: string }>("SELECT value FROM meta WHERE key = 'seeded'");
+	return rows[0]?.value === 'sample';
+}
+
+/** Removes everything. Only for clearing the sample data. */
+export async function clearAll(db: Db): Promise<void> {
+	const tables = [
+		'change_log',
+		'links',
+		'shares',
+		'item_people',
+		'people',
+		'item_tags',
+		'tags',
+		'media',
+		'journals',
+		'events',
+		'habit_days',
+		'todos',
+		'items'
+	];
+	await db.write(
+		[
+			...tables.map((t) => ({ sql: `DELETE FROM ${t}` })),
+			{
+				sql: "INSERT INTO meta (key, value) VALUES ('seeded', 'cleared') ON CONFLICT (key) DO UPDATE SET value = excluded.value"
+			}
+		],
+		[...tables, 'meta']
+	);
+}
+
+export async function seed(db: Db, deviceId: string, now: Date = new Date()): Promise<void> {
+	const today = toDay(now);
+	/** A time on a day counted from today. `at(-1, '21:30')` is yesterday evening. */
+	const at = (offset: number, time: string): number => {
+		const d = fromDay(addDays(today, offset));
+		const [h, m] = time.split(':').map(Number);
+		d.setHours(h, m, 0, 0);
+		// Never later than now: nothing in the history happened in the future.
+		return Math.min(d.getTime(), now.getTime());
+	};
+	const add = (item: NewItem) => addItem(db, deviceId, item);
+	const done = async (id: string, when: number) => {
+		const tx = new Tx(deviceId, when);
+		tx.update('todos', { item_id: id }, { done_at: when }, id);
+		await tx.commit(db);
+	};
+
+	// ---- To-dos for today ----
+	const landlord = await add({
+		kind: 'todo',
+		title: 'Reply to landlord about the lease renewal',
+		tags: ['home'],
+		durationMin: 15,
+		day: today,
+		at: at(-1, '18:10')
+	});
+	await done(landlord, at(0, '08:42'));
+	const model = await add({
+		kind: 'todo',
+		title: 'Draft the task data model',
+		tags: ['dua-cerbo', 'sync'],
+		durationMin: 90,
+		day: addDays(today, -1),
+		at: at(-5, '08:20')
+	});
+	{
+		// It was planned for yesterday and then moved, so it has a history.
+		const tx = new Tx(deviceId, at(-1, '08:45'));
+		tx.update('todos', { item_id: model }, { due_day: today }, model);
+		await tx.commit(db);
+		const tx2 = new Tx(deviceId, at(0, '07:50'));
+		tx2.update('todos', { item_id: model }, { due_time: '10:00' }, model);
+		await tx2.commit(db);
+	}
+	await add({
+		kind: 'todo',
+		title: 'Review sync engine pull request',
+		tags: ['sync'],
+		durationMin: 45,
+		day: today,
+		time: '14:00',
+		at: at(-1, '12:20')
+	});
+	await add({
+		kind: 'todo',
+		title: 'Outline post on medium-level primitives',
+		tags: ['writing'],
+		durationMin: 60,
+		day: today,
+		at: at(-4, '17:10')
+	});
+	await add({
+		kind: 'todo',
+		title: 'Book dentist appointment',
+		tags: ['health'],
+		durationMin: 10,
+		day: today,
+		at: at(-3, '10:30')
+	});
+
+	// ---- Later this week and someday ----
+	await add({
+		kind: 'todo',
+		title: 'Call Sam about the weekend trip',
+		tags: ['home'],
+		people: ['sam'],
+		durationMin: 20,
+		day: addDays(today, 1),
+		time: '17:30',
+		at: at(-6, '17:40')
+	});
+	await add({
+		kind: 'todo',
+		title: 'Compare TipTap and Lexical',
+		tags: ['dua-cerbo', 'editor'],
+		durationMin: 60,
+		day: addDays(today, 2),
+		time: '10:00',
+		at: at(-4, '16:10')
+	});
+	await add({
+		kind: 'todo',
+		title: 'Renew passport photos',
+		tags: ['home'],
+		durationMin: 30,
+		day: addDays(today, 3),
+		at: at(-12, '09:00')
+	});
+	for (const title of [
+		'Learn to bake sourdough',
+		'Sort the photo archive',
+		'Plan a week of hiking'
+	]) {
+		await add({ kind: 'todo', title, day: null, at: at(-20, '20:00') });
+	}
+
+	// ---- To-dos done on the last six days, for the "done" chart ----
+	const past: [number, string, string, string][] = [
+		[-6, 'Make quick capture open instantly', 'dua-cerbo', '11:40'],
+		[-6, 'Pay the electricity bill', 'home', '13:05'],
+		[-6, 'Send the invoice for October', 'work', '16:30'],
+		[-5, 'Write first sketch of the data model', 'dua-cerbo', '10:55'],
+		[-5, 'Sketch the today view', 'dua-cerbo', '14:51'],
+		[-5, 'Reply to Marta about planning', 'work', '15:20'],
+		[-5, 'Order printer paper', 'home', '17:02'],
+		[-5, 'Back up the laptop', 'home', '21:15'],
+		[-4, 'Read the sync engine design notes', 'sync', '09:50'],
+		[-4, 'Fix the tag colour contrast', 'dua-cerbo', '12:10'],
+		[-4, 'Book train tickets', 'home', '13:30'],
+		[-4, 'Draft the weekly review template', 'writing', '16:45'],
+		[-3, 'Buy a birthday card', 'home', '11:20'],
+		[-1, 'Tidy the inbox', 'dua-cerbo', '09:25'],
+		[-1, 'Name the seven areas', 'dua-cerbo', '10:40'],
+		[-1, 'Write up the capture rule', 'writing', '12:05'],
+		[-1, 'Call the bank', 'home', '14:15'],
+		[-1, 'Stretch goals for the quarter', 'work', '15:50'],
+		[-1, 'Water the plants', 'home', '18:40']
+	];
+	for (const [offset, title, tag, time] of past) {
+		const id = await add({
+			kind: 'todo',
+			title,
+			tags: [tag],
+			durationMin: 30,
+			day: addDays(today, offset),
+			at: at(offset, '08:00')
+		});
+		await done(id, at(offset, time));
+	}
+
+	// ---- Habits, with five weeks of history ----
+	// Each pattern is read backwards from yesterday, one letter for each due day:
+	// x done, o missed, s skipped.
+	const start = addDays(today, -34);
+	const habits: { item: NewItem; pattern: string; today?: boolean }[] = [
+		{
+			item: { kind: 'todo', title: 'Stretch', tags: ['health'], durationMin: 10, repeat: 'daily' },
+			pattern: 'xxxxxxxxxxxoxxxxxxxxxxxxxoxxxxxxxox',
+			today: true
+		},
+		{
+			item: {
+				kind: 'todo',
+				title: 'Write the journal',
+				tags: ['writing'],
+				durationMin: 10,
+				repeat: 'daily',
+				time: '21:30'
+			},
+			pattern: 'xxxoxxxxxxoxxxxxxxxoxxxxoxxxxxxxxxx'
+		},
+		{
+			item: {
+				kind: 'todo',
+				title: 'Walk 30 min',
+				tags: ['health'],
+				durationMin: 30,
+				repeat: 'daily'
+			},
+			pattern: 'xxxxxxsxoxoxxxxxoxxxxxxosxxxxxxxxxx'
+		},
+		{
+			item: {
+				kind: 'todo',
+				title: 'Read 20 min',
+				tags: ['reading'],
+				durationMin: 20,
+				repeat: 'daily',
+				time: '21:00'
+			},
+			pattern: 'xxoxxxoxxxxxoxxoxxxoxxxoxxoxxxxxoxx'
+		},
+		{
+			item: {
+				kind: 'todo',
+				title: 'Gym',
+				tags: ['health'],
+				durationMin: 60,
+				repeat: 'weekly:2,4,6',
+				time: '18:30'
+			},
+			pattern: 'xxxxxxxoxxoxxxx'
+		},
+		{
+			item: {
+				kind: 'todo',
+				title: 'Weekly review',
+				tags: ['review'],
+				durationMin: 45,
+				repeat: 'weekly:5',
+				time: '16:00'
+			},
+			pattern: 'xoxxx'
+		}
+	];
+	for (const h of habits) {
+		const id = await add({ ...h.item, day: start, at: at(-34, '07:00') });
+		const tx = new Tx(deviceId);
+		let k = 0;
+		for (let offset = -1; offset >= -34; offset--) {
+			const day: Day = addDays(today, offset);
+			if (!isDue(h.item.repeat!, day, start)) continue;
+			const letter = h.pattern[k++ % h.pattern.length];
+			if (letter === 'o') continue;
+			tx.at = at(offset, '19:00');
+			tx.upsert(
+				'habit_days',
+				{ item_id: id, day },
+				{ state: letter === 's' ? 'skipped' : 'done', at: tx.at },
+				id
+			);
+		}
+		if (h.today) {
+			tx.at = at(0, '07:05');
+			tx.upsert('habit_days', { item_id: id, day: today }, { state: 'done', at: tx.at }, id);
+		}
+		await tx.commit(db);
+	}
+
+	// ---- Events ----
+	for (let offset = -2; offset <= 4; offset++) {
+		if (fromDay(addDays(today, offset)).getDay() % 6 === 0) continue; // no standup at the weekend
+		await add({
+			kind: 'event',
+			title: 'Standup',
+			day: addDays(today, offset),
+			time: '09:00',
+			durationMin: 15,
+			at: at(-30, '09:00')
+		});
+	}
+	await add({
+		kind: 'event',
+		title: 'Lunch with Priya',
+		people: ['priya'],
+		day: today,
+		time: '13:00',
+		durationMin: 60,
+		at: at(-3, '11:00')
+	});
+	await add({
+		kind: 'event',
+		title: 'Design review',
+		day: today,
+		time: '15:00',
+		durationMin: 60,
+		at: at(-7, '10:00')
+	});
+	await add({
+		kind: 'event',
+		title: 'Gym',
+		tags: ['health'],
+		day: today,
+		time: '18:30',
+		durationMin: 30,
+		at: at(-30, '09:00')
+	});
+	await add({
+		kind: 'event',
+		title: '1:1 with Marta',
+		people: ['marta'],
+		day: addDays(today, 1),
+		time: '11:00',
+		durationMin: 30,
+		at: at(-7, '10:05')
+	});
+
+	// ---- Notes ----
+	await add({
+		kind: 'note',
+		title: 'Reading: How to Take Smart Notes',
+		tags: ['writing', 'reading'],
+		body: 'A note is only useful if it connects to another note.',
+		at: at(-11, '20:30')
+	});
+	await add({
+		kind: 'note',
+		title: 'Weekly review template',
+		tags: ['writing', 'review'],
+		body: '1. What got done?\n2. What slipped, and why?\n3. What matters next week?',
+		at: at(-5, '19:30')
+	});
+	await add({
+		kind: 'note',
+		title: 'Task data model sketch',
+		tags: ['dua-cerbo', 'sync'],
+		body: 'Store what happened to a task, not only its current state.',
+		at: at(-5, '09:10')
+	});
+	await add({
+		kind: 'note',
+		title: 'Editor: TipTap or Lexical',
+		tags: ['dua-cerbo', 'editor'],
+		body: 'TipTap has the better schema for custom blocks. Lexical is lighter.',
+		at: at(-4, '15:00')
+	});
+	await add({
+		kind: 'note',
+		title: 'Local-first sync options',
+		tags: ['dua-cerbo', 'sync'],
+		body: 'A change log on each device, pushed to the server. Last write wins for each field.',
+		at: at(0, '07:24')
+	});
+
+	// ---- Journal: one entry for each day, written in the evening ----
+	const entries: [number, string, string[]][] = [
+		[-6, 'Slow day. Paid bills, cleared the desk, and felt better for it.', []],
+		[-5, 'First sketch of the data model. It is simpler than I feared.', ['sync']],
+		[-4, 'Long walk at lunch. The afternoon went well because of it.', ['health']],
+		[-2, 'Store what happened to a task, not just the tick.', ['sync']],
+		[
+			-1,
+			'Quick capture finally feels instant. The trick was not asking what kind of thing it is until later.',
+			['dua-cerbo']
+		]
+	];
+	for (const [offset, text, tags] of entries) {
+		await add({
+			kind: 'journal',
+			title: text,
+			tags,
+			day: addDays(today, offset),
+			at: at(offset, '21:20')
+		});
+	}
+
+	// ---- Saved media ----
+	await add({
+		kind: 'saved',
+		title: 'How to Take Smart Notes',
+		mediaKind: 'book',
+		lengthText: '14 marks',
+		status: 'done',
+		tags: ['writing', 'reading'],
+		at: at(-11, '20:00')
+	});
+	await add({
+		kind: 'saved',
+		title: 'Interview on calm software',
+		mediaKind: 'podcast',
+		lengthText: '55 min',
+		url: 'https://example.com/calm-software',
+		tags: ['ideas'],
+		at: at(-12, '08:30')
+	});
+	await add({
+		kind: 'saved',
+		title: 'Talk: local-first software',
+		mediaKind: 'video',
+		lengthText: '20 min left',
+		url: 'https://example.com/local-first-talk',
+		status: 'going',
+		tags: ['sync'],
+		at: at(-5, '16:00')
+	});
+	await add({
+		kind: 'saved',
+		title: 'A plain-language CRDT explainer',
+		mediaKind: 'article',
+		lengthText: '12 min',
+		url: 'https://example.com/crdt-explainer',
+		tags: ['sync', 'reading'],
+		at: at(-1, '13:30')
+	});
+
+	// ---- Inbox ----
+	for (const text of [
+		'Idea: a "why did this slip" note on moved to-dos',
+		'Ask Priya about her review habit',
+		'Passport office opening hours?'
+	]) {
+		await add({ kind: 'capture', title: text, at: at(-1, '22:10') });
+	}
+}

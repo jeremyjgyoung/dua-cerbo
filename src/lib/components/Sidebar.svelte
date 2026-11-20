@@ -1,0 +1,263 @@
+<script lang="ts">
+	// The sidebar: the areas, the most used tags, and the state of the stored data.
+	// On a narrow screen it becomes a bar at the bottom.
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { AREAS, type AreaId } from '#lib/design/kinds.js';
+	import { liveQuery } from '#lib/db/live.svelte.js';
+	import { NAV_COUNTS_SQL, type NavCounts } from '#lib/data/overview.js';
+	import { TAGS_FIND_SQL, TAG_TOTAL_SQL, type TagHit } from '#lib/data/search.js';
+	import { clock } from '#lib/utils/clock.svelte.js';
+	import { clockTime } from '#lib/utils/dates.js';
+
+	let {
+		persistent,
+		sample,
+		onclear
+	}: {
+		persistent: boolean;
+		/** True while the sample data is loaded. */
+		sample: boolean;
+		onclear: () => void;
+	} = $props();
+
+	const counts = liveQuery<NavCounts>(NAV_COUNTS_SQL, () => [], ['items', 'todos']);
+	const topTags = liveQuery<TagHit>(TAGS_FIND_SQL, () => ['%', 5], ['tags', 'item_tags', 'items']);
+	const tagTotal = liveQuery<{ n: number }>(TAG_TOTAL_SQL, () => [], ['tags']);
+	const lastSave = liveQuery<{ at: number | null }>(
+		'SELECT MAX(at) AS at FROM change_log',
+		() => [],
+		['change_log']
+	);
+
+	const path = $derived(page.url.pathname);
+	const current = (route: string) =>
+		route === '/' ? path === '/' : path === route || path.startsWith(route + '/');
+	const countFor = (id: AreaId): number | null => {
+		const c = counts.rows[0];
+		if (!c) return null;
+		if (id === 'inbox') return c.inbox;
+		if (id === 'tasks') return c.tasks;
+		if (id === 'notes') return c.notes;
+		if (id === 'saved') return c.saved;
+		return null;
+	};
+	const lensTag = $derived(page.url.searchParams.get('tag'));
+	const savedAt = $derived.by(() => {
+		const at = lastSave.rows[0]?.at;
+		// Reading the clock keeps "today" correct after midnight.
+		void clock.today;
+		return at ? clockTime(at) : null;
+	});
+</script>
+
+<aside>
+	<a class="brand serif" href={resolve('/')}>
+		<svg
+			aria-hidden="true"
+			width="18"
+			height="18"
+			viewBox="0 0 16 16"
+			fill="none"
+			stroke="var(--tasks)"
+			stroke-width="1.6"
+			stroke-linecap="round"
+			stroke-linejoin="round"
+		>
+			<path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5" />
+		</svg>
+		Dua Cerbo
+	</a>
+
+	<nav aria-label="Areas" class="areas">
+		{#each AREAS.filter((a) => a.inNav) as a (a.id)}
+			{@const n = countFor(a.id)}
+			<a
+				href={resolve(a.route as '/')}
+				data-area={a.id}
+				aria-current={current(a.route) ? 'page' : undefined}
+			>
+				<span class="square" class:hollow={a.id === 'inbox'} aria-hidden="true"></span>
+				<span class="label">{a.label}</span>
+				{#if n !== null}<span class="count mono">{n}</span>{/if}
+			</a>
+		{/each}
+	</nav>
+
+	<nav aria-label="Top tags" class="tags mono">
+		<div class="heading">TOP TAGS</div>
+		{#each topTags.rows as t (t.name)}
+			<a
+				href={resolve('/') + `?tag=${encodeURIComponent(t.name)}`}
+				aria-current={path === '/' && lensTag === t.name ? 'true' : undefined}
+			>
+				<span><span class="hash">#</span>{t.name}</span>
+				<span class="count">{t.n}</span>
+			</a>
+		{/each}
+		{#if tagTotal.rows[0]}
+			<div class="hint">type # to find all {tagTotal.rows[0].n}</div>
+		{/if}
+	</nav>
+
+	<div class="foot mono">
+		{#if persistent}
+			{#if savedAt}saved on this device {savedAt}{:else}saved on this device{/if}<br />
+			not backed up yet
+		{:else}
+			<strong>not saved</strong><br />
+			this browser gave no storage
+		{/if}
+		{#if sample}
+			<br /><button type="button" class="link" onclick={onclear}>clear sample data</button>
+		{/if}
+	</div>
+</aside>
+
+<style>
+	aside {
+		display: flex;
+		flex-direction: column;
+		gap: 22px;
+		padding: 24px 14px 18px;
+		background: var(--side);
+		border-right: 1px solid var(--line-2);
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0 10px;
+		color: var(--ink);
+		font-size: 20px;
+		font-weight: 600;
+		text-decoration: none;
+	}
+	nav {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.areas a {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 40px;
+		padding: 0 10px;
+		border-radius: var(--radius-s);
+		color: var(--ink-2);
+		text-decoration: none;
+	}
+	.areas a[aria-current='page'] {
+		background: var(--panel);
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.areas a:hover {
+		color: var(--ink);
+	}
+	.square {
+		width: 10px;
+		height: 10px;
+		border: 2px solid var(--a);
+		border-radius: 3px;
+		background: var(--a);
+	}
+	.square.hollow {
+		background: transparent;
+	}
+	.count {
+		margin-left: auto;
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--muted);
+	}
+	.tags {
+		font-size: 13px;
+	}
+	.heading {
+		padding: 0 10px 6px;
+		font-size: 11px;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+	.tags a {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		min-height: 34px;
+		padding: 0 10px;
+		border-radius: var(--radius-s);
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.tags a[aria-current='true'] {
+		background: var(--tags-tint);
+		color: var(--tags-dark);
+		font-weight: 500;
+	}
+	.tags a[aria-current='true'] .count,
+	.tags a[aria-current='true'] .hash {
+		color: inherit;
+	}
+	.hash {
+		color: var(--tags);
+	}
+	.hint {
+		padding: 8px 10px 0;
+		font-size: 12px;
+		color: var(--tags-mid);
+	}
+	.foot {
+		margin-top: auto;
+		padding: 0 10px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.link {
+		padding: 6px 0;
+		border: 0;
+		background: none;
+		color: var(--ink-2);
+		font: inherit;
+		text-decoration: underline;
+	}
+
+	/* Narrow screens: a bar at the bottom with the areas only. */
+	@media (max-width: 720px) {
+		aside {
+			position: fixed;
+			z-index: 10;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			flex-direction: row;
+			gap: 0;
+			padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+			border-right: 0;
+			border-top: 1px solid var(--line-2);
+		}
+		.brand,
+		.tags,
+		.foot {
+			display: none;
+		}
+		.areas {
+			flex: 1;
+			flex-direction: row;
+			gap: 0;
+		}
+		.areas a {
+			flex: 1;
+			flex-direction: column;
+			justify-content: center;
+			gap: 4px;
+			min-height: 48px;
+			padding: 4px 0;
+			font-size: 11px;
+		}
+		.areas .count {
+			display: none;
+		}
+	}
+</style>

@@ -1,0 +1,36 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-18T12:00:00Z"},
+  "title": "Daybook Dashboard Iterations",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1200, "title": "1 · Field notes", "expand": "fill", "is_interactive": true},
+    "Almanac.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1340, "title": "2 · Almanac", "expand": "fill", "is_interactive": true},
+    "Workbench.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 1200, "title": "3 · Workbench", "expand": "fill", "is_interactive": true},
+    "Workbench-Revised.dc.html": {"x": 4560, "y": 0, "w": 1440, "h": 1490, "title": "3b · Workbench, revised", "expand": "fill", "is_interactive": true},
+    "Workbench-Focus.dc.html": {"x": 0, "y": 1760, "w": 1440, "h": 1200, "title": "Workbench A · Focus", "expand": "fill", "is_interactive": true},
+    "Workbench-Tags.dc.html": {"x": 1520, "y": 1760, "w": 1440, "h": 1200, "title": "Workbench B · Tag filter", "expand": "fill", "is_interactive": true},
+    "Workbench-Quiet.dc.html": {"x": 3040, "y": 1760, "w": 1440, "h": 1200, "title": "Workbench C · Quiet", "expand": "fill", "is_interactive": true},
+    "Area-Tasks.dc.html": {"x": 0, "y": 3380, "w": 1440, "h": 1200, "title": "Area · Tasks", "expand": "fill", "is_interactive": true},
+    "Area-Habits.dc.html": {"x": 1520, "y": 3380, "w": 1440, "h": 1300, "title": "Area · Habits", "expand": "fill", "is_interactive": true},
+    "Area-Calendar.dc.html": {"x": 3040, "y": 3380, "w": 1440, "h": 1290, "title": "Area · Calendar", "expand": "fill", "is_interactive": true},
+    "Area-Calendar-Activity.dc.html": {"x": 4560, "y": 3380, "w": 1440, "h": 1390, "title": "Area · Calendar, activity", "expand": "fill", "is_interactive": true},
+    "Area-Journal.dc.html": {"x": 6080, "y": 3380, "w": 1440, "h": 1200, "title": "Area · Journal", "expand": "fill", "is_interactive": true},
+    "Area-Notes.dc.html": {"x": 7600, "y": 3380, "w": 1440, "h": 1200, "title": "Area · Notes", "expand": "fill", "is_interactive": true},
+    "Area-Saved.dc.html": {"x": 9120, "y": 3380, "w": 1440, "h": 1200, "title": "Area · Saved media", "expand": "fill", "is_interactive": true},
+    "Area-Tags.dc.html": {"x": 10640, "y": 3380, "w": 1440, "h": 1200, "title": "Area · Tags", "expand": "fill", "is_interactive": true},
+    "Area-Inbox.dc.html": {"x": 12160, "y": 3380, "w": 1440, "h": 1200, "title": "Area · Inbox", "expand": "fill", "is_interactive": true},
+    "New-Task.dc.html": {"x": 0, "y": 5100, "w": 1440, "h": 900, "title": "New · To-do", "expand": "fill", "is_interactive": true},
+    "New-Entry.dc.html": {"x": 1520, "y": 5100, "w": 1440, "h": 900, "title": "New · Journal entry", "expand": "fill", "is_interactive": true},
+    "New-Note.dc.html": {"x": 3040, "y": 5100, "w": 1440, "h": 900, "title": "New · Note", "expand": "fill", "is_interactive": true}
+  },
+  "order": ["Main.dc.html", "Almanac.dc.html", "Workbench.dc.html", "Workbench-Focus.dc.html", "Workbench-Tags.dc.html", "Workbench-Quiet.dc.html", "Workbench-Revised.dc.html", "Area-Tasks.dc.html", "Area-Habits.dc.html", "Area-Calendar.dc.html", "Area-Calendar-Activity.dc.html", "Area-Journal.dc.html", "Area-Notes.dc.html", "Area-Saved.dc.html", "Area-Tags.dc.html", "Area-Inbox.dc.html", "New-Task.dc.html", "New-Entry.dc.html", "New-Note.dc.html"],
+  "notes": {
+    "titleNew": {"x": 0, "y": 4800, "text": "Workbench: the screens for adding", "kind": "title1", "maxW": 4480},
+    "titleAreas": {"x": 0, "y": 3080, "text": "Workbench: the area screens", "kind": "title1", "maxW": 13600},
+    "titleWorkbench": {"x": 0, "y": 1460, "text": "Workbench: three versions", "kind": "title1", "maxW": 4480},
+    "titleRow": {"x": 0, "y": -300, "text": "Daybook dashboard: three iterations", "kind": "title1", "maxW": 4480}
+  },
+  "designSystems": []
+}
