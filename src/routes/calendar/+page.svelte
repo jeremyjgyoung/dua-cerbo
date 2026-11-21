@@ -101,7 +101,7 @@
 					<span><span class="sw done" aria-hidden="true"></span>done</span>
 				</span>
 			{/snippet}
-			<div class="scroll">
+			<div class="scroll-x">
 				<div class="grid">
 					<div class="head mono">
 						<span class="gutter"></span>
@@ -237,7 +237,9 @@
 		gap: var(--gap);
 	}
 	.main {
-		flex: 2.6 1 600px;
+		/* The week needs 640px. A narrower column would make it scroll sideways while the
+		   side column sits next to it, so the side column moves below instead. */
+		flex: 2.6 1 642px;
 	}
 	.side {
 		flex: 1 1 260px;
@@ -269,11 +271,8 @@
 		background: var(--panel);
 	}
 
-	.scroll {
-		overflow-x: auto;
-	}
 	.grid {
-		min-width: 720px;
+		min-width: 640px;
 		padding: 0 12px 12px;
 	}
 	.head,

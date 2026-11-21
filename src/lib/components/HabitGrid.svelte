@@ -67,7 +67,7 @@
 	}
 </script>
 
-<div class="scroll">
+<div class="scroll-x">
 	<div class="grid">
 		<div class="line head mono" aria-hidden="true">
 			<span class="name">HABIT</span>
@@ -140,9 +140,6 @@
 </div>
 
 <style>
-	.scroll {
-		overflow-x: auto;
-	}
 	.grid {
 		min-width: 720px;
 	}

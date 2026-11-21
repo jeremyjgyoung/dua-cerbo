@@ -177,7 +177,7 @@
 				</button>
 			</span>
 		{/snippet}
-		<div class="scroll">
+		<div class="scroll-x">
 			<div class="grid">
 				<div class="head mono" role="group" aria-label="Day">
 					<span class="gutter"></span>
@@ -313,9 +313,6 @@
 		background: var(--panel);
 	}
 
-	.scroll {
-		overflow-x: auto;
-	}
 	.grid {
 		min-width: 760px;
 		padding: 0 12px 12px;

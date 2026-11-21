@@ -127,6 +127,8 @@
 
 html {
 	-webkit-text-size-adjust: 100%;
+	/* Keeps the page the same width whether or not a screen is long enough to scroll. */
+	scrollbar-gutter: stable;
 }
 
 body {
@@ -184,6 +186,14 @@ button {
 	overflow: hidden;
 	clip-path: inset(50%);
 	white-space: nowrap;
+}
+
+/* A wide grid that scrolls sideways on a narrow screen. It never scrolls up and down itself,
+   so the wheel always moves the page, and reaching its end does not go back in history. */
+.scroll-x {
+	overflow-x: auto;
+	overflow-y: hidden;
+	overscroll-behavior-x: contain;
 }
 
 /* Shared button shapes. Colours come from the nearest data-area. */
