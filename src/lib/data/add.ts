@@ -23,6 +23,8 @@ export interface NewItem {
 	mediaKind?: 'link' | 'article' | 'video' | 'podcast' | 'book' | 'image' | 'file';
 	lengthText?: string | null;
 	status?: 'todo' | 'going' | 'done';
+	/** The item this one was written inside, for a to-do in a note. */
+	parentId?: string | null;
 	/** When it was made. Defaults to now; the sample data sets the past. */
 	at?: number;
 }
@@ -68,7 +70,15 @@ export async function addItem(db: Db, deviceId: string, item: NewItem): Promise<
 		}
 		tx.insert(
 			'items',
-			{ id, kind: item.kind, title, body: item.body ?? '', created_at: at, updated_at: at },
+			{
+				id,
+				kind: item.kind,
+				title,
+				body: item.body ?? '',
+				parent_id: item.parentId ?? undefined,
+				created_at: at,
+				updated_at: at
+			},
 			id
 		);
 		if (item.kind === 'todo') {

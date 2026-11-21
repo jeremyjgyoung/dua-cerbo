@@ -6,13 +6,7 @@
 	import { resolve } from '$app/paths';
 	import { actions } from '#lib/actions.js';
 	import { db } from '#lib/db/index.js';
-	import {
-		COMMAND_KINDS,
-		areaById,
-		kindOf,
-		type AreaId,
-		type ItemKind
-	} from '#lib/design/kinds.js';
+	import { COMMAND_KINDS, kindOf, type AreaId, type ItemKind } from '#lib/design/kinds.js';
 	import {
 		PEOPLE_FIND_SQL,
 		SEARCH_COUNT_SQL,
@@ -28,6 +22,7 @@
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { durationText, shortDay } from '#lib/utils/dates.js';
 	import PersonChip from '#lib/components/PersonChip.svelte';
+	import { itemHref } from '#lib/design/links.js';
 	import { bar } from './state.svelte.js';
 	import { parseBar } from './parse';
 
@@ -38,7 +33,7 @@
 		/** The dashboard version: mode buttons on top and the preview row always shown. */
 		full?: boolean;
 		/** What the bar is set to on this screen while it is empty. */
-		home?: ItemKind | 'search' | 'person';
+		home?: ItemKind | 'search' | 'person' | 'tag';
 	} = $props();
 
 	type ModeId = ItemKind | 'search' | 'tag' | 'person';
@@ -81,6 +76,7 @@
 			? 'Search everything, or type / to add'
 			: {
 					person: '@name finds a person',
+					tag: '#name finds a tag',
 					todo: '/to-do buy milk #grocery',
 					note: '/note Title of the note #tag',
 					journal: '/journal A line about today',
@@ -142,11 +138,6 @@
 	const noTime = $derived(
 		parsed.mode === 'add' && parsed.kind!.timed && !parsed.time && !parsed.isHabit
 	);
-
-	const hitHref = (h: Hit) =>
-		h.kind === 'todo'
-			? resolve('/tasks') + `?item=${h.id}`
-			: resolve(areaById(kindOf(h.kind).area).route as '/');
 
 	function set(text: string) {
 		bar.text = text;
@@ -325,7 +316,7 @@
 					<a class="chip tag" href={resolve('/tags/[name]', { name: t.name })}>#{t.name} {t.n}</a>
 				{/each}
 				{#each hits as h (h.id)}
-					<a class="chip hit" data-area={kindOf(h.kind).area} href={hitHref(h)}>
+					<a class="chip hit" data-area={kindOf(h.kind).area} href={itemHref(h)}>
 						<span class="square" aria-hidden="true"></span>{hitLabel(h)}<span class="where">
 							{kindOf(h.kind).noun}
 						</span>

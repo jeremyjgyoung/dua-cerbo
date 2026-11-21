@@ -41,6 +41,7 @@
 	} from '#lib/data/tasks.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
+	import { itemHref } from '#lib/design/links.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import {
 		addDays,
@@ -304,7 +305,10 @@
 	</Panel>
 
 	<Panel area="calendar" title="calendar / today" id="calendar">
-		{#snippet meta()}<span>{durationText(dayPlan.freeMin)} free</span>{/snippet}
+		{#snippet meta()}
+			<span>{durationText(dayPlan.freeMin)} free</span>
+			<a href={resolve('/calendar')}>week</a>
+		{/snippet}
 		<div class="pad">
 			<div
 				class="load"
@@ -337,7 +341,10 @@
 
 <div class="row">
 	<Panel area="journal" title="journal / today" id="journal">
-		{#snippet meta()}<span>{written.rows[0]?.n ?? 0} of 7 days</span>{/snippet}
+		{#snippet meta()}
+			<span>{written.rows[0]?.n ?? 0} of 7 days</span>
+			<a href={resolve('/journal')}>open</a>
+		{/snippet}
 		<div class="journal">
 			<label for="journal-entry" class="serif">How was today?</label>
 			<textarea
@@ -360,10 +367,13 @@
 	</Panel>
 
 	<Panel area="notes" title="notes / recent" id="notes">
-		{#snippet meta()}<span>{counts.rows[0]?.notes ?? 0}</span>{/snippet}
+		{#snippet meta()}
+			<span>{counts.rows[0]?.notes ?? 0}</span>
+			<a href={resolve('/notes/new')}>+ new</a>
+		{/snippet}
 		<div class="notes">
 			{#each notes.rows as n (n.id)}
-				<a href={resolve('/notes')}>
+				<a href={itemHref({ kind: 'note', id: n.id })}>
 					<span class="top">
 						<strong>{n.title}</strong><span class="mono when">
 							{ago(n.updated_at, clock.now, shortOf)}
@@ -400,10 +410,10 @@
 							.length}
 					</div>
 					{#each g.items.slice(0, 3) as it (it.id)}
-						<div class="item" class:serif={g.kind === 'journal'}>
+						<a class="item" class:serif={g.kind === 'journal'} href={itemHref(it)}>
 							{g.kind === 'journal' && it.day ? `${shortDay(it.day)}: ` : ''}{it.title ||
 								it.body.split('\n')[0]}
-						</div>
+						</a>
 					{/each}
 					{#if g.items.length > 3}<div class="item more">and {g.items.length - 3} more</div>{/if}
 				</div>
@@ -426,7 +436,7 @@
 		{/snippet}
 		<div class="saved">
 			{#each saved.rows as s (s.id)}
-				<div class="card">
+				<a class="card" href={itemHref({ kind: 'saved', id: s.id })}>
 					<span class="thumb mono">
 						{s.media_kind.toUpperCase()}{#if s.length_text}<span>{s.length_text}</span>{/if}
 					</span>
@@ -439,7 +449,7 @@
 						</span>
 						<span class="mono status {s.status}">{statusText[s.status]}</span>
 					</div>
-				</div>
+				</a>
 			{:else}
 				{#if saved.ready}<p class="empty">
 						Nothing is waiting. Save a link with <span class="mono">/save</span> in the bar.
@@ -679,7 +689,13 @@
 		background: var(--a);
 	}
 	.item {
+		display: block;
 		padding: 3px 0 0 16px;
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.item:hover {
+		text-decoration: underline;
 	}
 	.item.serif {
 		font-style: italic;
@@ -703,6 +719,8 @@
 		padding: 14px;
 	}
 	.card {
+		color: var(--ink);
+		text-decoration: none;
 		flex: 1 1 280px;
 		min-width: 0;
 		display: flex;

@@ -147,6 +147,7 @@
 			<strong>not saved</strong><br />
 			this browser gave no storage
 		{/if}
+		<br /><a class="link" href={resolve('/export')}>export your data</a>
 		{#if sample}
 			<br /><button type="button" class="link" onclick={onclear}>clear sample data</button>
 		{/if}

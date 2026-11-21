@@ -1,0 +1,102 @@
+// Tags: one tag joins items from every area.
+
+import type { Db } from '#lib/db/driver.js';
+import { Tx } from '#lib/db/tx.js';
+
+export interface TagRow {
+	name: string;
+	total: number;
+	todo: number;
+	note: number;
+	journal: number;
+	saved: number;
+	event: number;
+}
+
+/** Every tag with how many items it has in each area, most used first. */
+export const TAGS_ALL_SQL = `
+SELECT g.name,
+	COUNT(i.id) AS total,
+	COALESCE(SUM(i.kind = 'todo'), 0) AS todo,
+	COALESCE(SUM(i.kind = 'note'), 0) AS note,
+	COALESCE(SUM(i.kind = 'journal'), 0) AS journal,
+	COALESCE(SUM(i.kind = 'saved'), 0) AS saved,
+	COALESCE(SUM(i.kind = 'event'), 0) AS event
+FROM tags g
+LEFT JOIN item_tags it ON it.tag_id = g.id AND it.deleted_at IS NULL
+LEFT JOIN items i ON i.id = it.item_id AND i.deleted_at IS NULL
+GROUP BY g.id
+ORDER BY total DESC, g.name`;
+
+/** The tags most often on the same items as one tag. */
+export const TAGS_WITH_SQL = `
+SELECT g2.name, COUNT(*) AS n
+FROM tags g
+JOIN item_tags a ON a.tag_id = g.id AND a.deleted_at IS NULL
+JOIN items i ON i.id = a.item_id AND i.deleted_at IS NULL
+JOIN item_tags b ON b.item_id = a.item_id AND b.deleted_at IS NULL AND b.tag_id <> g.id
+JOIN tags g2 ON g2.id = b.tag_id
+WHERE g.name = ?
+GROUP BY g2.id
+ORDER BY n DESC, g2.name
+LIMIT 6`;
+
+export const TAG_TABLES = ['tags', 'item_tags', 'items'] as const;
+
+/** A tag name as it is stored: lower case, no "#", no spaces. */
+export function cleanTagName(text: string): string {
+	return text
+		.trim()
+		.replace(/^#/, '')
+		.toLowerCase()
+		.replace(/\s+/g, '-')
+		.replace(/[^\p{L}\p{N}_-]/gu, '');
+}
+
+/**
+ * Gives a tag a new name. If a tag with the new name exists, the two become one:
+ * every item of the old tag gets the other tag.
+ * Returns the name the tag has afterwards, or null if nothing changed.
+ */
+export async function renameTag(
+	db: Db,
+	deviceId: string,
+	oldName: string,
+	newName: string
+): Promise<string | null> {
+	const name = cleanTagName(newName);
+	if (!name || name === oldName.toLowerCase()) return null;
+	const found = await db.query<{ id: string; name: string }>(
+		'SELECT id, name FROM tags WHERE name IN (?, ?)',
+		[oldName, name]
+	);
+	const from = found.find((t) => t.name.toLowerCase() === oldName.toLowerCase());
+	const into = found.find((t) => t.name.toLowerCase() === name);
+	if (!from) return null;
+
+	const tx = new Tx(deviceId);
+	if (!into) {
+		tx.update('tags', { id: from.id }, { name }, null, from.id);
+	} else {
+		const links = await db.query<{ item_id: string }>(
+			'SELECT item_id FROM item_tags WHERE tag_id = ? AND deleted_at IS NULL',
+			[from.id]
+		);
+		for (const l of links) {
+			tx.upsert(
+				'item_tags',
+				{ item_id: l.item_id, tag_id: into.id },
+				{ deleted_at: null },
+				l.item_id
+			);
+			tx.update(
+				'item_tags',
+				{ item_id: l.item_id, tag_id: from.id },
+				{ deleted_at: tx.at },
+				l.item_id
+			);
+		}
+	}
+	await tx.commit(db);
+	return name;
+}

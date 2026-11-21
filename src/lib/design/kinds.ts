@@ -19,13 +19,13 @@ export interface Area {
 
 export const AREAS: Area[] = [
 	{ id: 'today', label: 'Today', route: '/', inNav: true, built: true },
-	{ id: 'inbox', label: 'Inbox', route: '/inbox', inNav: true, built: false },
+	{ id: 'inbox', label: 'Inbox', route: '/inbox', inNav: true, built: true },
 	{ id: 'tasks', label: 'Tasks', route: '/tasks', inNav: true, built: true },
-	{ id: 'calendar', label: 'Calendar', route: '/calendar', inNav: true, built: false },
-	{ id: 'journal', label: 'Journal', route: '/journal', inNav: true, built: false },
-	{ id: 'notes', label: 'Notes', route: '/notes', inNav: true, built: false },
-	{ id: 'saved', label: 'Saved', route: '/saved', inNav: true, built: false },
-	{ id: 'tags', label: 'Tags', route: '/tags', inNav: false, built: false },
+	{ id: 'calendar', label: 'Calendar', route: '/calendar', inNav: true, built: true },
+	{ id: 'journal', label: 'Journal', route: '/journal', inNav: true, built: true },
+	{ id: 'notes', label: 'Notes', route: '/notes', inNav: true, built: true },
+	{ id: 'saved', label: 'Saved', route: '/saved', inNav: true, built: true },
+	{ id: 'tags', label: 'Tags', route: '/tags', inNav: false, built: true },
 	// People are not an area of items. They are listed here so their screens get colours.
 	{ id: 'people', label: 'People', route: '/shared', inNav: false, built: true }
 ];

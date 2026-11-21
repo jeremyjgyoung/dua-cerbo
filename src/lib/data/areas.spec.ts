@@ -1,0 +1,363 @@
+// Tests for the areas built after the first slice: inbox, journal, notes, saved, tags, calendar, export.
+
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Db } from '#lib/db/driver.js';
+import { seed } from '#lib/db/seed.js';
+import { openTestDb } from '#lib/db/test-db.js';
+import { Tx } from '#lib/db/tx.js';
+import { addDays } from '#lib/utils/dates.js';
+import { addItem } from './add';
+import {
+	ACTIVITY_SQL,
+	PLAN_EVENTS_SQL,
+	PLAN_TODOS_SQL,
+	activityMarks,
+	buildPlan,
+	type ChangeLogRow,
+	type PlanEventRow,
+	type PlanTodoRow
+} from './calendar';
+import { buildExport, slug, zipFiles } from './export';
+import { INBOX_SQL, sortCapture, suggestKind, type CaptureRow } from './inbox';
+import {
+	LINKS_FROM_SQL,
+	LINKS_TO_SQL,
+	addLink,
+	parseTags,
+	removeLink,
+	updateItem,
+	type LinkedRow
+} from './items';
+import {
+	DAY_SUMMARY_SQL,
+	ENTRIES_SQL,
+	ENTRY_DAYS_SQL,
+	ENTRY_SQL,
+	daySummaryParams,
+	saveJournal,
+	yearBefore,
+	type DaySummary,
+	type EntryRow
+} from './journal';
+import { NOTES_SQL, NOTE_SQL, previewText, type NoteListRow, type NoteRow } from './notes';
+import {
+	SAVED_KINDS_SQL,
+	SAVED_ONE_SQL,
+	SAVED_SQL,
+	hostOf,
+	updateMedia,
+	type SavedItemRow
+} from './saved';
+import { TAGS_ALL_SQL, TAGS_WITH_SQL, cleanTagName, renameTag, type TagRow } from './tags';
+import { ONE_SQL, TODAY_SQL, todayParams, type TodoRow } from './tasks';
+
+const NOW = new Date(2026, 10, 20, 9, 24); // Friday 20 November 2026, 09:24
+const TODAY = '2026-11-20';
+const DEVICE = 'test-device';
+
+describe('inbox', () => {
+	it('guesses what a capture is', () => {
+		expect(suggestKind('https://example.com/a good read')).toBe('saved');
+		expect(suggestKind('Dinner with Priya 19:00')).toBe('event');
+		expect(suggestKind('Ask Priya about her review habit')).toBe('todo');
+		expect(suggestKind('Passport office opening hours?')).toBe('todo');
+		expect(suggestKind('A "why did this slip" note on moved to-dos')).toBe('note');
+	});
+
+	it('turns a capture into a to-do for today, and it leaves the inbox', async () => {
+		const db = await openTestDb();
+		const id = await addItem(db, DEVICE, { kind: 'capture', title: 'Ask about the lease' });
+		await sortCapture(db, DEVICE, id, 'todo', TODAY);
+		expect(await db.query<CaptureRow>(INBOX_SQL)).toEqual([]);
+		const [todo] = await db.query<TodoRow>(ONE_SQL, [id]);
+		expect(todo).toMatchObject({ title: 'Ask about the lease', due_day: TODAY, done_at: null });
+	});
+
+	it('turns a capture with a link into a saved item', async () => {
+		const db = await openTestDb();
+		const id = await addItem(db, DEVICE, {
+			kind: 'capture',
+			title: 'https://example.com/x Calm tools'
+		});
+		await sortCapture(db, DEVICE, id, 'saved', TODAY);
+		const [saved] = await db.query<SavedItemRow>(SAVED_ONE_SQL, [id]);
+		expect(saved).toMatchObject({
+			title: 'Calm tools',
+			url: 'https://example.com/x',
+			status: 'todo'
+		});
+	});
+
+	it('puts a capture into the journal entry for today', async () => {
+		const db = await openTestDb();
+		await saveJournal(db, DEVICE, TODAY, 'A good day.');
+		const id = await addItem(db, DEVICE, { kind: 'capture', title: 'The walk helped.' });
+		await sortCapture(db, DEVICE, id, 'journal', TODAY);
+		const [entry] = await db.query<EntryRow>(ENTRY_SQL, [TODAY]);
+		expect(entry.body).toBe('A good day.\n\nThe walk helped.');
+		expect(await db.query<CaptureRow>(INBOX_SQL)).toEqual([]);
+	});
+});
+
+describe('journal', () => {
+	let db: Db;
+	beforeAll(async () => {
+		db = await openTestDb();
+		await seed(db, DEVICE, NOW);
+	});
+
+	it('lists the newest entries and the days of a month that have one', async () => {
+		const entries = await db.query<EntryRow>(ENTRIES_SQL, [3]);
+		expect(entries.map((e) => e.day)).toEqual(['2026-11-19', '2026-11-18', '2026-11-16']);
+		const days = await db.query<{ day: string }>(ENTRY_DAYS_SQL, ['2026-11-01', '2026-11-30']);
+		expect(days).toHaveLength(5);
+	});
+
+	it('counts what happened on a day from the other areas', async () => {
+		const [yesterday] = await db.query<DaySummary>(DAY_SUMMARY_SQL, daySummaryParams('2026-11-19'));
+		expect(yesterday).toMatchObject({ todos_done: 6, events: 1, saved: 1 });
+		expect(yesterday.habits_done).toBeGreaterThan(2);
+	});
+
+	it('finds the same day a year before', () => {
+		expect(yearBefore('2026-11-20')).toBe('2025-11-20');
+		expect(yearBefore('2028-02-29')).toBe('2027-02-28');
+	});
+
+	it('does not make an entry from empty text, and does not log an unchanged save', async () => {
+		const empty = await openTestDb();
+		await saveJournal(empty, DEVICE, TODAY, '   ');
+		expect(await empty.query(ENTRY_SQL, [TODAY])).toEqual([]);
+		await saveJournal(empty, DEVICE, TODAY, 'One line.');
+		await saveJournal(empty, DEVICE, TODAY, 'One line.');
+		const log = await empty.query("SELECT seq FROM change_log WHERE tbl = 'items'");
+		expect(log).toHaveLength(1);
+	});
+});
+
+describe('notes and links', () => {
+	it('lists notes, newest change first, with a plain preview', async () => {
+		const db = await openTestDb();
+		const a = await addItem(db, DEVICE, {
+			kind: 'note',
+			title: 'First',
+			body: '# Head\n\n- [ ] one\n- two',
+			at: 1000
+		});
+		await addItem(db, DEVICE, { kind: 'note', title: 'Second', tags: ['x'], at: 2000 });
+		await updateItem(db, DEVICE, a, { body: 'Changed **text**.' });
+		const list = await db.query<NoteListRow>(NOTES_SQL);
+		expect(list.map((n) => n.title)).toEqual(['First', 'Second']);
+		expect(previewText(list[0].preview)).toBe('Changed text.');
+		expect(previewText('# Head\n\n- [ ] one\n- two [link](http://x)')).toBe('Head one two link');
+	});
+
+	it('replaces tags and reads them from typed text', async () => {
+		const db = await openTestDb();
+		const id = await addItem(db, DEVICE, { kind: 'note', title: 'N', tags: ['a', 'b'] });
+		await updateItem(db, DEVICE, id, { tags: parseTags('#b, #C  c') });
+		const [note] = await db.query<NoteRow>(NOTE_SQL, [id]);
+		expect(note.tags).toBe('b c');
+	});
+
+	it('links two items both ways round, once, and can take the link away', async () => {
+		const db = await openTestDb();
+		const note = await addItem(db, DEVICE, { kind: 'note', title: 'Plan' });
+		const todo = await addItem(db, DEVICE, { kind: 'todo', title: 'Do the plan' });
+		await addLink(db, DEVICE, note, todo);
+		await addLink(db, DEVICE, note, todo);
+		await addLink(db, DEVICE, note, note);
+		const from = await db.query<LinkedRow>(LINKS_FROM_SQL, [note]);
+		expect(from.map((l) => l.title)).toEqual(['Do the plan']);
+		expect((await db.query<LinkedRow>(LINKS_TO_SQL, [todo])).map((l) => l.title)).toEqual(['Plan']);
+		expect((await db.query<NoteListRow>(NOTES_SQL))[0].links).toBe(1);
+
+		await removeLink(db, DEVICE, from[0].link_id, note);
+		expect(await db.query<LinkedRow>(LINKS_FROM_SQL, [note])).toEqual([]);
+		await addLink(db, DEVICE, note, todo);
+		expect(await db.query<LinkedRow>(LINKS_FROM_SQL, [note])).toHaveLength(1);
+	});
+
+	it('a to-do written in a note is a real to-do that knows its note', async () => {
+		const db = await openTestDb();
+		const note = await addItem(db, DEVICE, { kind: 'note', title: 'Trip', at: NOW.getTime() });
+		await addItem(db, DEVICE, {
+			kind: 'todo',
+			title: 'Book the train',
+			parentId: note,
+			at: NOW.getTime()
+		});
+		const today = await db.query<TodoRow>(TODAY_SQL, todayParams(TODAY));
+		expect(today.map((t) => t.title)).toEqual(['Book the train']);
+		const kids = await db.query<{ title: string }>(
+			"SELECT title FROM items WHERE parent_id = ? AND kind = 'todo'",
+			[note]
+		);
+		expect(kids).toEqual([{ title: 'Book the train' }]);
+	});
+});
+
+describe('saved', () => {
+	it('filters by type, counts each type, and changes the status', async () => {
+		const db = await openTestDb();
+		await seed(db, DEVICE, NOW);
+		expect(await db.query<SavedItemRow>(SAVED_SQL, ['', ''])).toHaveLength(4);
+		const videos = await db.query<SavedItemRow>(SAVED_SQL, ['video', 'video']);
+		expect(videos.map((v) => v.title)).toEqual(['Talk: local-first software']);
+		const kinds = await db.query<{ media_kind: string; n: number }>(SAVED_KINDS_SQL);
+		expect(Object.fromEntries(kinds.map((k) => [k.media_kind, k.n]))).toEqual({
+			article: 1,
+			book: 1,
+			podcast: 1,
+			video: 1
+		});
+		await updateMedia(db, DEVICE, videos[0].id, { status: 'done', length_text: ' 48 min ' });
+		const [after] = await db.query<SavedItemRow>(SAVED_ONE_SQL, [videos[0].id]);
+		expect(after).toMatchObject({ status: 'done', length_text: '48 min' });
+		expect(hostOf('https://www.example.com/a')).toBe('example.com');
+		expect(hostOf('not a link')).toBe('');
+	});
+});
+
+describe('tags', () => {
+	it('counts each tag by area and finds the tags used with it', async () => {
+		const db = await openTestDb();
+		await seed(db, DEVICE, NOW);
+		const all = await db.query<TagRow>(TAGS_ALL_SQL);
+		const sync = all.find((t) => t.name === 'sync')!;
+		expect(sync.total).toBe(sync.todo + sync.note + sync.journal + sync.saved + sync.event);
+		expect(sync.note).toBe(2);
+		expect(sync.saved).toBe(2);
+		const withSync = await db.query<{ name: string }>(TAGS_WITH_SQL, ['sync']);
+		expect(withSync[0].name).toBe('dua-cerbo');
+	});
+
+	it('renames a tag, and joins two tags when the new name exists', async () => {
+		const db = await openTestDb();
+		const a = await addItem(db, DEVICE, { kind: 'note', title: 'A', tags: ['food'] });
+		const b = await addItem(db, DEVICE, { kind: 'note', title: 'B', tags: ['grocery', 'food'] });
+		expect(await renameTag(db, DEVICE, 'food', ' #Meals ')).toBe('meals');
+		expect((await db.query<NoteRow>(NOTE_SQL, [a]))[0].tags).toBe('meals');
+
+		expect(await renameTag(db, DEVICE, 'grocery', 'meals')).toBe('meals');
+		expect((await db.query<NoteRow>(NOTE_SQL, [b]))[0].tags).toBe('meals');
+		const all = await db.query<TagRow>(TAGS_ALL_SQL);
+		expect(all.find((t) => t.name === 'meals')!.total).toBe(2);
+		expect(all.find((t) => t.name === 'grocery')!.total).toBe(0);
+
+		expect(await renameTag(db, DEVICE, 'meals', 'meals')).toBeNull();
+		expect(cleanTagName(' #Deep Work! ')).toBe('deep-work');
+	});
+});
+
+describe('calendar plan', () => {
+	it('puts events and timed to-dos on their days', async () => {
+		const db = await openTestDb();
+		await seed(db, DEVICE, NOW);
+		const days = [TODAY, addDays(TODAY, 1)];
+		const events = await db.query<PlanEventRow>(PLAN_EVENTS_SQL, [days[0], days[1]]);
+		const todos = await db.query<PlanTodoRow>(PLAN_TODOS_SQL, [days[0], days[1]]);
+		const [today, tomorrow] = buildPlan(days, events, todos);
+		expect(today.blocks.map((b) => `${b.type} ${b.title}`)).toEqual([
+			'event Standup',
+			'task Draft the task data model',
+			'event Lunch with Priya',
+			'task Review sync engine pull request',
+			'event Design review',
+			'event Gym'
+		]);
+		expect(today.eventMin).toBe(165);
+		expect(today.taskMin).toBe(135);
+		expect(today.loose.map((t) => t.title)).toEqual([
+			'Outline post on medium-level primitives',
+			'Book dentist appointment'
+		]);
+		expect(tomorrow.blocks.map((b) => b.title)).toContain('Call Sam about the weekend trip');
+	});
+});
+
+describe('calendar activity', () => {
+	it('shows one "new" mark when an item is made, and joins close edits into one', async () => {
+		const db = await openTestDb();
+		const t0 = NOW.getTime();
+		const id = await addItem(db, DEVICE, {
+			kind: 'note',
+			title: 'Sync options',
+			tags: ['sync'],
+			at: t0
+		});
+		const edit = async (minutes: number, body: string) => {
+			const tx = new Tx(DEVICE, t0 + minutes * 60_000);
+			tx.update('items', { id }, { body }, id);
+			await tx.commit(db);
+		};
+		await edit(60, 'a');
+		await edit(70, 'ab');
+		await edit(85, 'abc');
+		await edit(300, 'abcd');
+
+		const rows = await db.query<ChangeLogRow>(ACTIVITY_SQL, [t0 - 1, t0 + 86_400_000]);
+		const marks = activityMarks(rows);
+		expect(
+			marks.map((m) => [m.act, Math.round((m.at - t0) / 60_000), m.minutes, m.detail])
+		).toEqual([
+			['new', 0, 0, ''],
+			['edit', 60, 25, 'text'],
+			['edit', 300, 0, 'text']
+		]);
+		expect(marks[0].title).toBe('Sync options');
+	});
+
+	it('does not count ticking a to-do or a habit as an edit', async () => {
+		const db = await openTestDb();
+		const t0 = NOW.getTime();
+		const id = await addItem(db, DEVICE, { kind: 'todo', title: 'Tick me', at: t0 });
+		const tx = new Tx(DEVICE, t0 + 3_600_000);
+		tx.update('todos', { item_id: id }, { done_at: t0 + 3_600_000 }, id);
+		await tx.commit(db);
+		const marks = activityMarks(
+			await db.query<ChangeLogRow>(ACTIVITY_SQL, [t0 - 1, t0 + 86_400_000])
+		);
+		expect(marks.map((m) => m.act)).toEqual(['new']);
+	});
+});
+
+describe('export', () => {
+	it('writes one Markdown file for each item, in a folder for its area', async () => {
+		const db = await openTestDb();
+		await addItem(db, DEVICE, {
+			kind: 'todo',
+			title: 'Buy milk',
+			tags: ['grocery'],
+			at: NOW.getTime()
+		});
+		await addItem(db, DEVICE, {
+			kind: 'note',
+			title: 'Sync: options & ideas',
+			body: 'Text.',
+			at: NOW.getTime()
+		});
+		await addItem(db, DEVICE, {
+			kind: 'note',
+			title: 'Sync: options & ideas',
+			at: NOW.getTime() + 1
+		});
+		await saveJournal(db, DEVICE, TODAY, 'A good day.');
+		const files = await buildExport(db);
+		const paths = files.map((f) => f.path);
+		expect(paths[0]).toBe('tasks/buy-milk.md');
+		expect(paths[1]).toBe('notes/sync-options-ideas.md');
+		expect(paths[2]).toMatch(/^notes\/sync-options-ideas-[0-9a-f]{6}\.md$/);
+		expect(paths[3]).toBe(`journal/${TODAY}.md`);
+		expect(files[0].text).toContain('- [ ] Buy milk');
+		expect(files[0].text).toContain('tags: [grocery]');
+		expect(files[3].text).toContain('A good day.');
+		expect(slug('  Ünïcode & more!  ')).toBe('unicode-more');
+	});
+
+	it('packs the files into a zip', async () => {
+		const zip = await zipFiles([{ path: 'notes/a.md', text: '# A\n' }]);
+		// A zip file starts with the letters "PK".
+		expect([zip[0], zip[1]]).toEqual([0x50, 0x4b]);
+	});
+});

@@ -20,18 +20,27 @@ pnpm dev
 - **The bar.** Plain words search. `#` finds a tag. `@` finds a person. A slash command adds:
   `/to-do buy milk #grocery`, `/to-do call @sam tomorrow 12:30`, `/to-do stretch 10m every day`
   (a to-do that repeats is a habit), `/note`, `/journal`, `/event`, `/save`.
-  `⌘K` or `/` focuses it from anywhere.
+  Shift+Enter saves plain text to the inbox. `⌘K` or `/` focuses the bar from anywhere.
 - **Today.** To-dos, habits, the day's calendar, the journal entry, recent notes, one tag across
   all areas, and saved items.
+- **Inbox.** Captures with no kind yet. Each has one suggestion, and you decide what it is.
 - **Tasks.** Today, later this week, someday, and the selected to-do with its history.
 - **Habits.** A five-week tracker. A skipped day keeps a streak; a missed day ends it.
-- **New to-do.** A minimal form.
+- **Calendar.** Plan mode shows a week of events and the times given to to-dos. Activity mode
+  shows when you made and changed things in the last 7 days, read from the change log.
+- **Journal.** One entry for each day, written as a reflection. The app shows what happened that
+  day (to-dos done, habits, events), so you do not have to list it.
+- **Notes.** A Markdown editor. A note can hold to-dos (real to-dos, which also show in Tasks)
+  and link to any other item.
+- **Saved.** Links, articles, videos and other media, with a status and your own notes.
+- **Tags.** Every tag with its items in each area. A tag can be renamed or joined with another.
 - **People.** `@sam` in anything you add is a mention. Each person has a page that lists every
   item that mentions them. A mention is not a share: every item shows one label, "Private, only
   you", and the Shared screen lists what is shared (nothing, until accounts exist).
+- **Export.** Every item as a Markdown file in one zip, or the whole database as one file.
 
-The other areas (Inbox, Calendar, Journal, Notes, Saved, Tags) have a placeholder screen.
-The bar already saves items for them.
+Not built yet: editing an event after it is added, photos in the journal, an installable offline
+app, accounts, sync and real sharing.
 
 ## Commands
 

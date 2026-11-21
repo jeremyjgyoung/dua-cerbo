@@ -1,0 +1,19 @@
+// Where an item opens. One place decides it, so every list links the same way.
+
+import { resolve } from '$app/paths';
+import { areaById, kindOf, type ItemKind } from './kinds';
+
+export function itemHref(item: { kind: ItemKind; id: string; day?: string | null }): string {
+	switch (item.kind) {
+		case 'todo':
+			return resolve('/tasks') + `?item=${item.id}`;
+		case 'note':
+			return resolve('/notes') + `?note=${item.id}`;
+		case 'saved':
+			return resolve('/saved') + `?item=${item.id}`;
+		case 'journal':
+			return resolve('/journal') + (item.day ? `?day=${item.day}` : '');
+		default:
+			return resolve(areaById(kindOf(item.kind).area).route as '/');
+	}
+}

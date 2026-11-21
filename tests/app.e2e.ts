@@ -112,6 +112,147 @@ test('the new to-do screen adds a to-do', async ({ page }) => {
 	await expect(page.locator('#d-title')).toHaveValue('Water the fern');
 });
 
+test('a capture goes to the inbox and is sorted into a to-do', async ({ page }) => {
+	await open(page);
+	await bar(page).fill('Ask Dana about the lease');
+	await bar(page).press('Shift+Enter');
+	await expect(page.getByText('saved to the inbox: Ask Dana about the lease')).toBeVisible();
+
+	await page
+		.getByRole('navigation', { name: 'Areas' })
+		.getByRole('link', { name: /Inbox/ })
+		.click();
+	const choices = page.getByRole('group', { name: 'What is "Ask Dana about the lease"?' });
+	await expect(choices.getByRole('button', { name: /To-do.*suggested/ })).toBeVisible();
+	await choices.getByRole('button', { name: /To-do/ }).click();
+	await expect(
+		page.getByText('"Ask Dana about the lease" is now a to-do for today.')
+	).toBeVisible();
+
+	await page
+		.getByRole('navigation', { name: 'Areas' })
+		.getByRole('link', { name: /Tasks/ })
+		.click();
+	await expect(page.getByRole('link', { name: 'Ask Dana about the lease' })).toBeVisible();
+});
+
+test('a journal entry is saved as you type and marks the day', async ({ page }) => {
+	await open(page, '/journal');
+	const text = page.getByLabel(/How was today\?/);
+	await text.fill('A good day. The tracker works.');
+	await text.blur();
+	await expect(page.getByText('6 words')).toBeVisible();
+
+	await page.reload();
+	await expect(page.getByLabel(/How was today\?/)).toHaveValue('A good day. The tracker works.', {
+		timeout: 20_000
+	});
+	await expect(page.getByRole('link', { name: /has an entry/ }).last()).toBeVisible();
+	await expect(page.getByText('6 of the last 7 days have an entry')).toBeVisible();
+});
+
+test('a note is written, holds a to-do, links to another item, and keeps its text', async ({
+	page
+}) => {
+	await open(page, '/notes/new');
+	await page.getByLabel('Title').fill('Trip plan');
+	await page.getByRole('textbox', { name: 'Note text' }).click();
+	await page.keyboard.type('Leave on Friday. Pack the tent.');
+	await page.getByRole('button', { name: 'Create note' }).click();
+
+	await expect(page.getByRole('heading', { level: 1, name: 'Notes' })).toBeVisible();
+	await expect(page.locator('#note-title')).toHaveValue('Trip plan');
+	const editor = page.getByRole('textbox', { name: 'Note text' });
+	await expect(editor).toContainText('Leave on Friday. Pack the tent.');
+
+	// A to-do in the note is a real to-do.
+	await page.getByLabel('Add a to-do to this note').fill('Book the train');
+	await page.getByLabel('Add a to-do to this note').press('Enter');
+	await expect(page.getByRole('checkbox', { name: 'Done: Book the train' })).toBeVisible();
+
+	// Link the note to another item.
+	await page.getByLabel('Find an item to link').fill('weekend trip');
+	await page.getByRole('button', { name: /Call Sam about the weekend trip/ }).click();
+	await expect(page.getByText('LINKS TO')).toBeVisible();
+
+	// More text, then a reload: the text is still there.
+	await editor.click();
+	await page.keyboard.press('End');
+	await page.keyboard.type(' Bring a map.');
+	await expect(page.getByText(/9 words/)).toBeVisible();
+	await page.waitForTimeout(900);
+	await page.reload();
+	await expect(page.getByRole('textbox', { name: 'Note text' })).toContainText('Bring a map.', {
+		timeout: 20_000
+	});
+
+	await page
+		.getByRole('navigation', { name: 'Areas' })
+		.getByRole('link', { name: /Tasks/ })
+		.click();
+	await expect(page.getByRole('link', { name: 'Book the train' })).toBeVisible();
+});
+
+test('saved items are filtered by type and change status', async ({ page }) => {
+	await open(page, '/saved');
+	await page
+		.getByRole('group', { name: 'Type' })
+		.getByRole('link', { name: /Videos/ })
+		.click();
+	await expect(page.locator('.card')).toHaveCount(1);
+	await expect(page.locator('#s-title')).toHaveValue('Talk: local-first software');
+	await page
+		.getByRole('group', { name: 'Status' })
+		.getByRole('button', { name: 'Finished' })
+		.click();
+	await expect(page.locator('.card .status')).toHaveText('finished');
+});
+
+test('a tag shows its items by area and can be renamed', async ({ page }) => {
+	await open(page, '/tags/sync');
+	await expect(page.getByRole('heading', { level: 2, name: 'tag / #sync' })).toBeVisible();
+	await expect(page.getByText(/NOTES · 2/)).toBeVisible();
+	await page.getByRole('button', { name: 'Rename' }).click();
+	await page.getByLabel('New name for #sync').fill('syncing');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page).toHaveURL(/\/tags\/syncing$/);
+	await expect(page.getByRole('heading', { level: 2, name: 'tag / #syncing' })).toBeVisible();
+});
+
+test('the calendar has a plan and an activity mode', async ({ page }) => {
+	await open(page, '/calendar');
+	await expect(page.getByText('SHOWING')).toBeVisible();
+	await expect(page.getByText('Lunch with Priya').first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Draft the task data model' })).toBeVisible();
+
+	await page
+		.getByRole('navigation', { name: 'Calendar mode' })
+		.getByRole('link', { name: /Activity/ })
+		.click();
+	await expect(page.getByRole('heading', { level: 2, name: 'calendar / activity' })).toBeVisible();
+	const marks = page.locator('.mark');
+	const all = await marks.count();
+	expect(all).toBeGreaterThan(10);
+	await page.getByRole('group', { name: 'Show' }).getByRole('button', { name: 'to-dos' }).click();
+	expect(await marks.count()).toBeLessThan(all);
+});
+
+test('the export gives a zip of Markdown files and a database file', async ({ page }) => {
+	await open(page, '/export');
+	const [zip] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download the Markdown files' }).click()
+	]);
+	expect(zip.suggestedFilename()).toMatch(/^dua-cerbo-\d{4}-\d{2}-\d{2}\.zip$/);
+	await expect(page.getByText(/Markdown files were put in/)).toBeVisible();
+
+	const [file] = await Promise.all([
+		page.waitForEvent('download'),
+		page.getByRole('button', { name: 'Download the database file' }).click()
+	]);
+	expect(file.suggestedFilename()).toMatch(/\.sqlite$/);
+});
+
 test('screens for the eye', async ({ page }, info) => {
 	await open(page);
 	await page.screenshot({ path: info.outputPath('today.png'), fullPage: true });
@@ -136,6 +277,44 @@ test('screens for the eye', async ({ page }, info) => {
 		timeout: 20_000
 	});
 	await page.screenshot({ path: info.outputPath('shared.png'), fullPage: true });
+	await page.goto('/inbox');
+	await expect(page.getByRole('heading', { level: 1, name: 'Inbox' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('inbox.png'), fullPage: true });
+	await page.goto('/journal');
+	await expect(page.getByRole('heading', { level: 1, name: 'Journal' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('journal.png'), fullPage: true });
+	await page.goto('/journal/new');
+	await expect(page.getByLabel(/How was today/)).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('journal-new.png'), fullPage: true });
+	await page.goto('/notes');
+	await expect(page.getByRole('textbox', { name: 'Note text' })).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('notes.png'), fullPage: true });
+	await page.goto('/notes/new');
+	await expect(page.getByRole('textbox', { name: 'Note text' })).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('notes-new.png'), fullPage: true });
+	await page.goto('/saved');
+	await expect(page.locator('#s-title')).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('saved.png'), fullPage: true });
+	await page.goto('/tags');
+	await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('tags.png'), fullPage: true });
+	await page.goto('/calendar');
+	await expect(page.getByText('SHOWING')).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('calendar.png'), fullPage: true });
+	await page.goto('/calendar/activity');
+	await expect(page.locator('.mark').first()).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('activity.png'), fullPage: true });
+	await page.goto('/export');
+	await expect(page.getByRole('button', { name: 'Download the Markdown files' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('export.png'), fullPage: true });
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/');
 	await expect(page.getByRole('navigation', { name: 'Areas' })).toBeVisible({ timeout: 20_000 });

@@ -59,6 +59,9 @@ ORDER BY i.created_at, i.n`;
 
 export const ONE_SQL = `${SELECT} AND i.id = ?`;
 
+/** The to-dos written inside one note. */
+export const CHILD_TODOS_SQL = `${SELECT} AND i.parent_id = ? ORDER BY i.created_at, i.n`;
+
 /** When each to-do of the last days was done, for the "done" chart. */
 export const DONE_SINCE_SQL = `
 SELECT t.done_at FROM todos t JOIN items i ON i.id = t.item_id

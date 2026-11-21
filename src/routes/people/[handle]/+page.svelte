@@ -1,7 +1,6 @@
 <script lang="ts">
 	// A person: everything that mentions them, what is shared with them, and their details.
 	// A mention is not a share. This screen says so in plain words.
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
 	import Bar from '#lib/bar/Bar.svelte';
@@ -21,6 +20,7 @@
 	} from '#lib/data/people.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
+	import { itemHref } from '#lib/design/links.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { longDay, shortDay, toDay } from '#lib/utils/dates.js';
 
@@ -43,10 +43,7 @@
 		})).filter((g) => g.items.length > 0)
 	);
 
-	const mentionHref = (m: MentionRow) =>
-		m.kind === 'todo'
-			? resolve('/tasks') + `?item=${m.id}`
-			: resolve(areaById(kindOf(m.kind).area).route as '/');
+	const mentionHref = (m: MentionRow) => itemHref({ kind: m.kind, id: m.id, day: m.journal_day });
 	const mentionText = (m: MentionRow) => {
 		const text = m.title || m.body.split('\n')[0];
 		return m.kind === 'journal' && m.journal_day ? `${shortDay(m.journal_day)}: ${text}` : text;
