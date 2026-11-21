@@ -27,6 +27,7 @@
 	} from '#lib/data/search.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { durationText, shortDay } from '#lib/utils/dates.js';
+	import PersonChip from '#lib/components/PersonChip.svelte';
 	import { bar } from './state.svelte.js';
 	import { parseBar } from './parse';
 
@@ -37,7 +38,7 @@
 		/** The dashboard version: mode buttons on top and the preview row always shown. */
 		full?: boolean;
 		/** What the bar is set to on this screen while it is empty. */
-		home?: ItemKind | 'search';
+		home?: ItemKind | 'search' | 'person';
 	} = $props();
 
 	type ModeId = ItemKind | 'search' | 'tag' | 'person';
@@ -45,7 +46,7 @@
 		{ id: 'search', label: 'search', area: 'today' },
 		...COMMAND_KINDS.map((k) => ({ id: k.kind, label: k.command!, area: k.area })),
 		{ id: 'tag', label: '#tag', area: 'tags' },
-		{ id: 'person', label: '@person', area: 'today' }
+		{ id: 'person', label: '@person', area: 'people' }
 	];
 
 	const parsed = $derived(parseBar(bar.text, clock.today, bar.ignored));
@@ -79,6 +80,7 @@
 		home === 'search'
 			? 'Search everything, or type / to add'
 			: {
+					person: '@name finds a person',
 					todo: '/to-do buy milk #grocery',
 					note: '/note Title of the note #tag',
 					journal: '/journal A line about today',
@@ -241,7 +243,7 @@
 						type what it is
 					</span>{/if}
 				{#each parsed.tags as t (t)}<span class="chip tag">#{t}</span>{/each}
-				{#each parsed.people as p (p)}<span class="chip person">@{p}</span>{/each}
+				{#each parsed.people as p (p)}<PersonChip handle={p} link={false} />{/each}
 				{#if parsed.durationMin}
 					<button
 						type="button"
@@ -311,10 +313,7 @@
 					{personHits.length ? `${personHits.length} found` : 'no person has this name'}
 				</span>
 				{#each personHits as p (p.handle)}
-					<a class="chip person" href={resolve('/people/[handle]', { handle: p.handle })}>
-						@{p.handle}
-						{p.n}
-					</a>
+					<PersonChip handle={p.handle} count={p.n} />
 				{/each}
 				<span class="end quiet">↵ opens the first person</span>
 			{:else if parsed.mode === 'search'}
@@ -515,6 +514,7 @@
 		color: var(--tags-dark);
 	}
 	.chip.person {
+		border-radius: 15px;
 		background: var(--panel);
 		box-shadow: inset 0 0 0 1px var(--ink-2);
 	}

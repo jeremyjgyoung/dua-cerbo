@@ -7,6 +7,8 @@
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { addDays, shortDay, toDay } from '#lib/utils/dates.js';
 	import Panel from './Panel.svelte';
+	import PersonChip from './PersonChip.svelte';
+	import ShareLabel from './ShareLabel.svelte';
 
 	let { todo, ondeleted }: { todo: TodoRow; ondeleted: () => void } = $props();
 
@@ -154,12 +156,14 @@
 				{#if people.length}
 					<div class="field">
 						<span class="name mono">MENTIONS</span>
-						<span class="mono">{people.map((p) => '@' + p).join(' ')}</span>
+						<span class="chips">
+							{#each people as p (p)}<PersonChip handle={p} small />{/each}
+						</span>
 					</div>
 				{/if}
 				<div class="field">
 					<span class="name mono">SHARED</span>
-					<span>Private, only you</span>
+					<ShareLabel itemId={todo.id} />
 				</div>
 			</div>
 		{/key}
@@ -249,6 +253,11 @@
 		min-width: 0;
 		font-size: 13px;
 		color: var(--tags-mid);
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
 	}
 	.note {
 		padding: 2px 6px;

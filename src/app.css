@@ -68,7 +68,8 @@
 
 /* An element with data-area gets that area's colours as --a, --a-tint, --a-dark. */
 [data-area='today'],
-[data-area='inbox'] {
+[data-area='inbox'],
+[data-area='people'] {
 	--a: var(--ink);
 	--a-tint: var(--neutral-tint);
 	--a-dark: var(--ink);

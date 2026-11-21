@@ -9,6 +9,7 @@
 	import HabitGrid from '#lib/components/HabitGrid.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
+	import ShareLabel from '#lib/components/ShareLabel.svelte';
 	import { habitView, shareDone, windowStates } from '#lib/data/habit-view.js';
 	import {
 		HABIT_DAYS_SQL,
@@ -250,7 +251,9 @@
 										{selected.tags.map((t) => '#' + t).join(' ')}
 									</span>
 								</div>{/if}
-							<div><span class="name mono">SHARED</span><span>Private, only you</span></div>
+							<div class="mid">
+								<span class="name mono">SHARED</span><ShareLabel itemId={selected.id} />
+							</div>
 						</div>
 
 						<div class="sub mono">BY WEEKDAY</div>
@@ -471,6 +474,12 @@
 	.fields > div {
 		display: flex;
 		gap: 12px;
+	}
+	.fields > .mid {
+		align-items: center;
+	}
+	.mid .name {
+		padding-top: 0;
 	}
 	.name {
 		flex: 0 0 82px;

@@ -6,6 +6,14 @@
 	import { AREAS, type AreaId } from '#lib/design/kinds.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { NAV_COUNTS_SQL, type NavCounts } from '#lib/data/overview.js';
+	import {
+		PEOPLE_TABLES,
+		PEOPLE_TOP_SQL,
+		SHARE_COUNT_SQL,
+		SHARE_TABLES,
+		initial,
+		type PersonRow
+	} from '#lib/data/people.js';
 	import { TAGS_FIND_SQL, TAG_TOTAL_SQL, type TagHit } from '#lib/data/search.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { clockTime } from '#lib/utils/dates.js';
@@ -24,6 +32,8 @@
 	const counts = liveQuery<NavCounts>(NAV_COUNTS_SQL, () => [], ['items', 'todos']);
 	const topTags = liveQuery<TagHit>(TAGS_FIND_SQL, () => ['%', 5], ['tags', 'item_tags', 'items']);
 	const tagTotal = liveQuery<{ n: number }>(TAG_TOTAL_SQL, () => [], ['tags']);
+	const people = liveQuery<PersonRow>(PEOPLE_TOP_SQL, () => [5], PEOPLE_TABLES);
+	const shareCount = liveQuery<{ n: number }>(SHARE_COUNT_SQL, () => [], SHARE_TABLES);
 	const lastSave = liveQuery<{ at: number | null }>(
 		'SELECT MAX(at) AS at FROM change_log',
 		() => [],
@@ -98,6 +108,35 @@
 		{#if tagTotal.rows[0]}
 			<div class="hint">type # to find all {tagTotal.rows[0].n}</div>
 		{/if}
+	</nav>
+
+	<nav aria-label="People" class="people">
+		<div class="heading mono">PEOPLE</div>
+		{#each people.rows as p (p.id)}
+			<a
+				href={resolve('/people/[handle]', { handle: p.handle })}
+				aria-current={path === `/people/${p.handle}` ? 'page' : undefined}
+			>
+				<span class="mark" aria-hidden="true">{initial(p.name)}</span>
+				<span class="label">{p.name}</span>
+				<span class="count mono">{p.n}</span>
+			</a>
+		{/each}
+		<a href={resolve('/shared')} aria-current={path === '/shared' ? 'page' : undefined}>
+			<svg
+				aria-hidden="true"
+				width="20"
+				height="16"
+				viewBox="0 0 16 16"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.4"
+			>
+				<circle cx="6" cy="8" r="3.5" /><circle cx="10.5" cy="8" r="3.5" />
+			</svg>
+			<span class="label">Shared</span>
+			<span class="count mono">{shareCount.rows[0]?.n ?? 0}</span>
+		</a>
 	</nav>
 
 	<div class="foot mono">
@@ -208,6 +247,40 @@
 		font-size: 12px;
 		color: var(--tags-mid);
 	}
+	.people a {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 36px;
+		padding: 0 10px;
+		border-radius: var(--radius-s);
+		color: var(--ink-2);
+		text-decoration: none;
+	}
+	.people a:hover {
+		color: var(--ink);
+	}
+	.people a[aria-current='page'] {
+		background: var(--panel);
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.mark {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 20px;
+		height: 20px;
+		border: 1.5px solid var(--ink);
+		border-radius: 50%;
+		color: var(--ink);
+		font-size: 11px;
+		font-weight: 600;
+	}
+	a[aria-current='page'] .mark {
+		background: var(--ink);
+		color: #fff;
+	}
 	.foot {
 		margin-top: auto;
 		padding: 0 10px;
@@ -239,6 +312,7 @@
 		}
 		.brand,
 		.tags,
+		.people,
 		.foot {
 			display: none;
 		}

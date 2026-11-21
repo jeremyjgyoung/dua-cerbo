@@ -37,26 +37,49 @@ test('a to-do with a repeat rule becomes a habit in the strip and in the tracker
 	await expect(page.getByRole('link', { name: /floss.*every day/ })).toBeVisible();
 });
 
-test('a mention is saved, is searchable, and the to-do stays private', async ({ page }) => {
+test('a mention is saved and searchable, has a page, and shares nothing', async ({ page }) => {
 	await open(page);
 	await bar(page).fill('/to-do ask @dana about the lease tomorrow');
 	await bar(page).press('Enter');
 	await expect(page.getByText('added to Tasks: ask about the lease @dana')).toBeVisible();
 
+	// The bar finds the person, and Enter opens the person's page.
 	await bar(page).fill('@da');
 	await expect(page.getByText('finding a person')).toBeVisible();
-	await expect(page.getByRole('link', { name: '@dana 1' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Person dana, 1 mention' })).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Dana');
+	await expect(page.getByText('person · 1 mention · nothing shared')).toBeVisible();
+	await expect(page.getByText('Nothing is shared with Dana.')).toBeVisible();
+	await expect(page.getByText('Dana cannot see them.')).toBeVisible();
 
-	await bar(page).fill('');
+	// The person is in the sidebar, and the Shared screen says everything is private.
+	await expect(
+		page.getByRole('navigation', { name: 'People' }).getByRole('link', { name: /Dana/ })
+	).toBeVisible();
 	await page
-		.getByRole('navigation', { name: 'Areas' })
-		.getByRole('link', { name: /Tasks/ })
+		.getByRole('navigation', { name: 'People' })
+		.getByRole('link', { name: /Shared/ })
 		.click();
-	const row = page.getByRole('link', { name: 'ask about the lease' });
-	await expect(row).toBeVisible();
-	await row.click();
+	await expect(page.getByText('Nothing is shared.', { exact: true })).toBeVisible();
+	await page.goBack();
+
+	// From the person's page to the to-do: it shows the mention and the sharing label.
+	await bar(page).fill('');
+	await page.getByRole('link', { name: /ask about the lease/ }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Tasks' })).toBeVisible();
+	await expect(page.locator('#d-title')).toHaveValue('ask about the lease');
 	await expect(page.getByText('Private, only you')).toBeVisible();
-	await expect(page.getByText('@dana').first()).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Person dana' }).first()).toBeVisible();
+});
+
+test('a person can be renamed', async ({ page }) => {
+	await open(page, '/people/sam');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam');
+	await page.getByLabel('NAME').fill('Samira');
+	await page.getByLabel('NAME').press('Enter');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Samira');
+	await expect(page.getByText('Nothing is shared with Samira.')).toBeVisible();
 });
 
 test('ticking a habit fills today in the tracker and raises the streak', async ({ page }) => {
@@ -105,6 +128,14 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/tasks/new');
 	await expect(page.getByLabel('What needs doing?')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('new.png'), fullPage: true });
+	await page.goto('/people/sam');
+	await expect(page.getByText('Nothing is shared with Sam.')).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('person.png'), fullPage: true });
+	await page.goto('/shared');
+	await expect(page.getByText('Nothing is shared.', { exact: true })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('shared.png'), fullPage: true });
 	await page.setViewportSize({ width: 375, height: 812 });
 	await page.goto('/');
 	await expect(page.getByRole('navigation', { name: 'Areas' })).toBeVisible({ timeout: 20_000 });

@@ -5,6 +5,7 @@
 	import { splitWords } from '#lib/data/refs.js';
 	import { clockTime, durationText, shortDay } from '#lib/utils/dates.js';
 	import Check from './Check.svelte';
+	import PersonChip from './PersonChip.svelte';
 
 	let {
 		todo,
@@ -49,7 +50,7 @@
 	{#if tags.length || people.length}
 		<span class="tags mono">
 			{#each tags as t (t)}<span>#{t}</span>{/each}
-			{#each people as p (p)}<span class="person">@{p}</span>{/each}
+			{#each people as p (p)}<PersonChip handle={p} small />{/each}
 		</span>
 	{/if}
 	<span class="est mono">{todo.duration_min ? durationText(todo.duration_min) : ''}</span>
@@ -90,6 +91,7 @@
 	.tags {
 		display: inline-flex;
 		flex-wrap: wrap;
+		align-items: center;
 		justify-content: flex-end;
 		gap: 0 8px;
 		font-size: 12px;
@@ -97,9 +99,6 @@
 	}
 	.done .tags {
 		color: inherit;
-	}
-	.person {
-		color: var(--ink-2);
 	}
 	.est {
 		flex: 0 0 40px;

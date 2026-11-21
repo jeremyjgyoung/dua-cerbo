@@ -26,8 +26,11 @@ pnpm dev
 - **Tasks.** Today, later this week, someday, and the selected to-do with its history.
 - **Habits.** A five-week tracker. A skipped day keeps a streak; a missed day ends it.
 - **New to-do.** A minimal form.
+- **People.** `@sam` in anything you add is a mention. Each person has a page that lists every
+  item that mentions them. A mention is not a share: every item shows one label, "Private, only
+  you", and the Shared screen lists what is shared (nothing, until accounts exist).
 
-The other areas (Inbox, Calendar, Journal, Notes, Saved, Tags, people) have a placeholder screen.
+The other areas (Inbox, Calendar, Journal, Notes, Saved, Tags) have a placeholder screen.
 The bar already saves items for them.
 
 ## Commands

@@ -3,7 +3,7 @@
 // so a new kind is one new entry, not an edit in ten places.
 
 export type AreaId =
-	'today' | 'inbox' | 'tasks' | 'calendar' | 'journal' | 'notes' | 'saved' | 'tags';
+	'today' | 'inbox' | 'tasks' | 'calendar' | 'journal' | 'notes' | 'saved' | 'tags' | 'people';
 
 export type ItemKind = 'todo' | 'event' | 'journal' | 'note' | 'saved' | 'capture';
 
@@ -25,7 +25,9 @@ export const AREAS: Area[] = [
 	{ id: 'journal', label: 'Journal', route: '/journal', inNav: true, built: false },
 	{ id: 'notes', label: 'Notes', route: '/notes', inNav: true, built: false },
 	{ id: 'saved', label: 'Saved', route: '/saved', inNav: true, built: false },
-	{ id: 'tags', label: 'Tags', route: '/tags', inNav: false, built: false }
+	{ id: 'tags', label: 'Tags', route: '/tags', inNav: false, built: false },
+	// People are not an area of items. They are listed here so their screens get colours.
+	{ id: 'people', label: 'People', route: '/shared', inNav: false, built: true }
 ];
 
 export const areaById = (id: AreaId): Area => AREAS.find((a) => a.id === id)!;
