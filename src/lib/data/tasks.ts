@@ -82,19 +82,31 @@ export const TODO_TABLES = [
 	'item_people',
 	'people',
 	'project_sections',
+	'projects',
 	'checklist_uses'
 ] as const;
 
-/** Open to-dos due today or earlier, plus the ones done today. Habits are not in this list. */
+/**
+ * False for a to-do of a project that is done or put off to someday: its to-dos wait with it,
+ * and stay out of the lists of days. Use with the alias `t` (todos).
+ */
+const PROJECT_GOES_ON = `NOT EXISTS (SELECT 1 FROM projects pp
+	WHERE pp.item_id = t.project_id AND (pp.status <> 'active' OR pp.done_at IS NOT NULL))`;
+
+/**
+ * Open to-dos due today or earlier, plus the ones done today. Habits are not in this list,
+ * and neither are the open to-dos of a project that is done or put off to someday.
+ */
 export const TODAY_SQL = `${SELECT_DAY}
 	AND t.repeat IS NULL AND ${OWN_ROW}
-	AND ((t.done_at IS NULL AND t.due_day <= ?) OR (t.done_at >= ? AND t.done_at < ?))
+	AND ((t.done_at IS NULL AND t.due_day <= ? AND ${PROJECT_GOES_ON}) OR (t.done_at >= ? AND t.done_at < ?))
 ORDER BY (t.done_at IS NULL), t.done_at, (t.due_time IS NULL), t.due_time, i.created_at, i.n`;
 export const todayParams = (today: Day): SqlValue[] => [today, ...dayRange(today)];
 
 /** Open to-dos in the days after today, up to `last`. */
 export const UPCOMING_SQL = `${SELECT_DAY}
 	AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day > ? AND t.due_day <= ?
+	AND ${PROJECT_GOES_ON}
 ORDER BY t.due_day, (t.due_time IS NULL), t.due_time, i.created_at, i.n`;
 
 export const SOMEDAY_SQL = `${SELECT}
@@ -416,7 +428,15 @@ export async function nestUnder(
 	tx.update(
 		'todos',
 		{ item_id: id },
-		{ due_day: null, due_time: null, position: await nextPosition(db, parentId) },
+		{
+			due_day: null,
+			due_time: null,
+			// A step belongs to the to-do above it. It is in a project only through that to-do,
+			// so it is not counted as a to-do of the project a second time.
+			project_id: null,
+			section_id: null,
+			position: await nextPosition(db, parentId)
+		},
 		id
 	);
 	if (down[0].done_at === null) {
@@ -431,7 +451,8 @@ export async function nestUnder(
 
 /**
  * Moves a step one level out: it comes to stand beside the to-do it was a step of.
- * At the top level it takes that to-do's day, so it stays in the same list.
+ * At the top level it takes that to-do's day, project and section, so it stays in the same
+ * list, right where it was seen. (Not its time: two to-dos at the same time is not what is meant.)
  */
 export async function nestOut(db: Db, deviceId: string, id: string): Promise<boolean> {
 	const up = await db.query<Knot>(UP_SQL, [id]);
@@ -442,14 +463,84 @@ export async function nestOut(db: Db, deviceId: string, id: string): Promise<boo
 	tx.update('items', { id }, { parent_id: parent.parent_id }, id);
 	if (up.length === 2) {
 		// It is a top-level to-do now, and needs a day of its own to be seen.
-		const rows = await db.query<{ due_day: Day | null; due_time: string | null }>(
-			'SELECT due_day, due_time FROM todos WHERE item_id = ?',
-			[parent.id]
+		const rows = await db.query<{
+			due_day: Day | null;
+			project_id: string | null;
+			section_id: string | null;
+		}>('SELECT due_day, project_id, section_id FROM todos WHERE item_id = ?', [parent.id]);
+		const above = rows[0];
+		const last = above?.project_id
+			? await db.query<{ p: number | null }>(
+					'SELECT MAX(position) AS p FROM todos WHERE project_id = ?',
+					[above.project_id]
+				)
+			: [];
+		tx.update(
+			'todos',
+			{ item_id: id },
+			{
+				due_day: above?.due_day ?? null,
+				project_id: above?.project_id ?? null,
+				section_id: above?.section_id ?? null,
+				position: above?.project_id ? (last[0]?.p ?? 0) + 1 : undefined
+			},
+			id
 		);
-		tx.update('todos', { item_id: id }, { due_day: rows[0]?.due_day ?? null }, id);
 	} else {
 		tx.update('todos', { item_id: id }, { position: await nextPosition(db, up[2].id) }, id);
 	}
+	await tx.commit(db);
+	return true;
+}
+
+const BESIDE_ORDER = 'ORDER BY t.position, i.created_at, i.n';
+
+/**
+ * Moves a to-do one place earlier (-1) or later (1) among the to-dos beside it: the steps of
+ * the same to-do, or the to-dos of the same section of a project. These are the lists that
+ * keep the order the person gives them. Returns false, and changes nothing, anywhere else:
+ * the lists of days are in the order of time, and the steps of a checklist in use are in the
+ * order of the checklist.
+ */
+export async function moveTodo(db: Db, deviceId: string, id: string, by: -1 | 1): Promise<boolean> {
+	const me = (
+		await db.query<{
+			parent_id: string | null;
+			parent_kind: string | null;
+			project_id: string | null;
+			section_id: string | null;
+		}>(
+			`SELECT i.parent_id, (SELECT p.kind FROM items p WHERE p.id = i.parent_id) AS parent_kind,
+				t.project_id, t.section_id
+			FROM items i JOIN todos t ON t.item_id = i.id
+			WHERE i.id = ? AND i.kind = 'todo' AND i.deleted_at IS NULL`,
+			[id]
+		)
+	)[0];
+	if (!me) return false;
+	let beside: { id: string }[];
+	if (me.parent_kind === 'todo') {
+		if (await isStepOfUse(db, id)) return false;
+		beside = await db.query(
+			`SELECT i.id FROM items i JOIN todos t ON t.item_id = i.id
+			WHERE i.parent_id = ? AND i.kind = 'todo' AND i.deleted_at IS NULL ${BESIDE_ORDER}`,
+			[me.parent_id]
+		);
+	} else if (me.project_id) {
+		beside = await db.query(
+			`SELECT i.id FROM items i JOIN todos t ON t.item_id = i.id
+			WHERE t.project_id = ? AND t.section_id IS ? AND i.kind = 'todo' AND i.deleted_at IS NULL
+				AND NOT ${IS_STEP} ${BESIDE_ORDER}`,
+			[me.project_id, me.section_id]
+		);
+	} else return false;
+	const from = beside.findIndex((b) => b.id === id);
+	const to = from + by;
+	if (from < 0 || to < 0 || to >= beside.length) return false;
+	[beside[from], beside[to]] = [beside[to], beside[from]];
+	const tx = new Tx(deviceId);
+	// The order is not an edit of the to-dos, so it is logged without an item.
+	beside.forEach((b, i) => tx.update('todos', { item_id: b.id }, { position: i + 1 }, null, b.id));
 	await tx.commit(db);
 	return true;
 }

@@ -51,6 +51,15 @@
 	// Its steps, at every level, in the order to show them.
 	const below = liveQuery<TodoRow>(STEPS_SQL, () => stepsParams([todo.id]), TODO_TABLES);
 	const stepRows = $derived(flatten(buildTree([todo], below.rows)).slice(1));
+	// The steps of a checklist in use keep the order of the checklist, and are left out, not deleted.
+	const isUse = $derived(todo.checklist_id !== null);
+	const besideOf = (step: TodoRow) =>
+		stepRows.filter((x) => x.todo.parent_id === step.parent_id).map((x) => x.todo.id);
+	async function removeStep(step: TodoRow) {
+		if (isUse && step.parent_id === todo.id) return actions.leaveOut(step.id);
+		if (step.steps > 0 && !confirm(`Delete "${step.title}" and its steps?`)) return;
+		await actions.deleteItem(step.id);
+	}
 	// The projects it can go into, and the sections of the one it is in.
 	const projects = liveQuery<{ id: string; title: string }>(
 		PROJECT_CHOICES_SQL,
@@ -184,10 +193,77 @@
 							onchange={(c: boolean) => void actions.setDone(r.todo.id, c)}
 						/>
 						{#if linkTo}
-							<a href={linkTo(r.todo.id)}>{r.todo.title}</a>
+							<a class="step-name" href={linkTo(r.todo.id)}>{r.todo.title}</a>
 						{:else}
-							<span>{r.todo.title}</span>
+							<span class="step-name">{r.todo.title}</span>
 						{/if}
+						{#if !(isUse && r.depth === 1)}
+							{@const beside = besideOf(r.todo)}
+							<button
+								type="button"
+								class="step-btn"
+								aria-label={`Move ${r.todo.title} earlier`}
+								disabled={beside[0] === r.todo.id}
+								onclick={() => actions.moveTodo(r.todo.id, -1)}
+							>
+								<svg
+									aria-hidden="true"
+									width="12"
+									height="12"
+									viewBox="0 0 12 12"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
+									<path d="M2 8l4-4 4 4" />
+								</svg>
+							</button>
+							<button
+								type="button"
+								class="step-btn"
+								aria-label={`Move ${r.todo.title} later`}
+								disabled={beside[beside.length - 1] === r.todo.id}
+								onclick={() => actions.moveTodo(r.todo.id, 1)}
+							>
+								<svg
+									aria-hidden="true"
+									width="12"
+									height="12"
+									viewBox="0 0 12 12"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.8"
+									stroke-linecap="round"
+									stroke-linejoin="round"
+								>
+									<path d="M2 4l4 4 4-4" />
+								</svg>
+							</button>
+						{/if}
+						<button
+							type="button"
+							class="step-btn"
+							aria-label={isUse && r.depth === 1
+								? `Leave out ${r.todo.title} this time`
+								: `Delete the step ${r.todo.title}`}
+							onclick={() => removeStep(r.todo)}
+						>
+							<svg
+								aria-hidden="true"
+								width="10"
+								height="10"
+								viewBox="0 0 10 10"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.6"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<path d="M2 2l6 6M8 2l-6 6" />
+							</svg>
+						</button>
 					</div>
 				{/each}
 				<form class="step-add" onsubmit={addStep}>
@@ -501,11 +577,32 @@
 		gap: 10px;
 		min-height: 38px;
 	}
-	.step a,
-	.step span {
+	.step-name {
+		flex: 1;
 		min-width: 0;
 		color: inherit;
 		text-decoration: none;
+	}
+	.step-btn {
+		flex: 0 0 28px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 28px;
+		margin-left: -6px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-s);
+		background: none;
+		color: var(--muted);
+	}
+	.step-btn:hover:not(:disabled),
+	.step-btn:focus-visible {
+		color: var(--ink);
+		background: var(--line-3);
+	}
+	.step-btn:disabled {
+		opacity: 0.3;
 	}
 	.step a:hover {
 		text-decoration: underline;
@@ -513,8 +610,7 @@
 	.step.done {
 		color: var(--muted);
 	}
-	.step.done a,
-	.step.done span {
+	.step.done .step-name {
 		text-decoration: line-through;
 	}
 	.step-add input {

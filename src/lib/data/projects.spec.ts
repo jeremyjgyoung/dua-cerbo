@@ -29,9 +29,15 @@ import {
 	SOMEDAY_SQL,
 	TODAY_SQL,
 	UPCOMING_SQL,
+	ONE_SQL,
+	STEPS_SQL,
 	addStep,
 	historyLines,
+	moveTodo,
+	nestOut,
+	nestUnder,
 	setDone,
+	stepsParams,
 	todayParams,
 	updateTodo,
 	type ChangeRow,
@@ -157,6 +163,99 @@ describe('a project', () => {
 		await updateTodo(db, DEVICE, loose, { project_id: null });
 		const row = (await db.query<TodoRow>(TODAY_SQL, todayParams(TODAY)))[0];
 		expect([row.title, row.project_id, row.section_id]).toEqual(['Buy a guide book', null, null]);
+	});
+});
+
+describe('nesting and order in a project', () => {
+	const project = async (db: Db, id: string) => (await db.query<ProjectRow>(PROJECT_SQL, [id]))[0];
+	const todosOf = async (db: Db, id: string) =>
+		titles(await db.query<TodoRow>(PROJECT_TODOS_SQL, [id]));
+	const one = async (db: Db, id: string) => (await db.query<TodoRow>(ONE_SQL, [id]))[0];
+
+	it('a to-do put under another is its step, and is counted once', async () => {
+		const db = await openTestDb();
+		const { id, flights, car, book } = await trip(db);
+		expect(await nestUnder(db, DEVICE, car, flights)).toBe(true);
+		expect((await project(db, id)).todos).toBe(3);
+		expect(await todosOf(db, id)).toEqual(['Pick the dates', 'Book flights', 'Pack']);
+		expect(sectionsLine(await sectionsOf(db, id))).toBe(
+			'Decide 0/1 · Book 0/1 · Before leaving 0/1'
+		);
+		expect([(await one(db, car)).project_id, (await one(db, car)).section_id]).toEqual([
+			null,
+			null
+		]);
+
+		// Moved out again, it is back in the project, in the section of the to-do it was under.
+		expect(await nestOut(db, DEVICE, car)).toBe(true);
+		const back = await one(db, car);
+		expect([back.project_id, back.section_id, back.due_day]).toEqual([id, book.id, '2026-11-22']);
+		expect((await project(db, id)).todos).toBe(4);
+		// It is in its section again, last there.
+		expect(await todosOf(db, id)).toEqual(['Pick the dates', 'Book flights', 'Rent a car', 'Pack']);
+	});
+
+	it('a step made in a project comes out into the project, not out of it', async () => {
+		const db = await openTestDb();
+		const { id, pack, before } = await trip(db);
+		const step = (await addStep(db, DEVICE, pack, 'Find the adapter', NOW))!;
+		await nestOut(db, DEVICE, step);
+		const out = await one(db, step);
+		expect([out.project_id, out.section_id, out.parent_id]).toEqual([id, before.id, null]);
+		// It has no day, like the to-do it was under, and it is not lost to Someday.
+		expect(await db.query(SOMEDAY_SQL)).toEqual([]);
+		expect(await todosOf(db, id)).toContain('Find the adapter');
+	});
+
+	it('keeps the order that is given to the to-dos of a section and to steps', async () => {
+		const db = await openTestDb();
+		const { id, flights, car, dates } = await trip(db);
+		expect(await moveTodo(db, DEVICE, car, -1)).toBe(true);
+		expect(await todosOf(db, id)).toEqual(['Pick the dates', 'Rent a car', 'Book flights', 'Pack']);
+		// It is first in its section now. The section before it is another list.
+		expect(await moveTodo(db, DEVICE, car, -1)).toBe(false);
+		expect(await moveTodo(db, DEVICE, dates, 1)).toBe(false);
+		expect(await moveTodo(db, DEVICE, car, 1)).toBe(true);
+		expect(await todosOf(db, id)).toEqual(['Pick the dates', 'Book flights', 'Rent a car', 'Pack']);
+
+		const a = (await addStep(db, DEVICE, flights, 'Compare prices', NOW))!;
+		const b = (await addStep(db, DEVICE, flights, 'Check bag fees', NOW + 1))!;
+		await addStep(db, DEVICE, flights, 'Pay', NOW + 2);
+		expect(await moveTodo(db, DEVICE, b, -1)).toBe(true);
+		const steps = await db.query<TodoRow>(STEPS_SQL, stepsParams([flights]));
+		expect(titles(steps)).toEqual(['Check bag fees', 'Compare prices', 'Pay']);
+		expect(await moveTodo(db, DEVICE, a, 1)).toBe(true);
+		expect(titles(await db.query<TodoRow>(STEPS_SQL, stepsParams([flights])))).toEqual([
+			'Check bag fees',
+			'Pay',
+			'Compare prices'
+		]);
+		// Moving is not an edit of the to-do.
+		const log = await db.query<ChangeRow>(HISTORY_SQL, [b]);
+		expect(log.some((c) => c.col === 'position')).toBe(false);
+
+		// A to-do in no project and under no to-do is in a list of days: time gives its order.
+		const loose = await addItem(db, DEVICE, { kind: 'todo', title: 'Loose', day: TODAY, at: NOW });
+		expect(await moveTodo(db, DEVICE, loose, 1)).toBe(false);
+	});
+
+	it('keeps its to-dos out of the lists of days while it is put off or done', async () => {
+		const db = await openTestDb();
+		const { id, pack } = await trip(db);
+		await updateTodo(db, DEVICE, pack, { due_day: TODAY });
+		const today = async () => titles(await db.query<TodoRow>(TODAY_SQL, todayParams(TODAY)));
+		const week = async () => titles(await db.query<TodoRow>(UPCOMING_SQL, [TODAY, '2026-11-26']));
+		expect([await today(), await week()]).toEqual([['Pack'], ['Book flights']]);
+
+		await updateProject(db, DEVICE, id, { status: 'someday' });
+		expect([await today(), await week()]).toEqual([[], []]);
+		await updateProject(db, DEVICE, id, { status: 'active' });
+		expect([await today(), await week()]).toEqual([['Pack'], ['Book flights']]);
+
+		// What was done today still shows as done today, whatever the project is now.
+		await setDone(db, DEVICE, pack, true, new Date(2026, 10, 20, 10, 0).getTime());
+		await updateProject(db, DEVICE, id, { done: true });
+		expect([await today(), await week()]).toEqual([['Pack'], []]);
 	});
 });
 

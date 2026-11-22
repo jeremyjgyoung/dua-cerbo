@@ -61,6 +61,7 @@ import {
 	addStep,
 	canHoldSteps,
 	deleteItem,
+	moveTodo,
 	nestOut,
 	nestUnder,
 	setDone,
@@ -84,6 +85,8 @@ export const actions = {
 	addStep: (parentId: string, title: string) => addStep(db(), device(), parentId, title),
 	nestUnder: (id: string, parentId: string) => nestUnder(db(), device(), id, parentId),
 	nestOut: (id: string) => nestOut(db(), device(), id),
+	/** Moves a to-do earlier (-1) or later (1) among its steps or in its section of a project. */
+	moveTodo: (id: string, by: -1 | 1) => moveTodo(db(), device(), id, by),
 	/**
 	 * Adds a to-do as a step of another, with all the fields a to-do can have.
 	 * Without a day word it has no day and follows the to-do above it.

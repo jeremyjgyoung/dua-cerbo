@@ -164,6 +164,24 @@ test('a project keeps to-dos in sections, and the bar adds to it', async ({ page
 	await expect(book.getByRole('link', { name: 'Reserve a board bag' })).toBeVisible();
 	await expect(book.getByText('0 of 5')).toBeVisible();
 
+	// It is last in its section. Alt and the up arrow move it one place earlier, and it keeps the cursor.
+	const rows = book.locator('[data-todo]');
+	await expect(rows.last()).toContainText('Reserve a board bag');
+	await book.getByRole('link', { name: 'Reserve a board bag' }).focus();
+	await page.keyboard.press('Alt+ArrowUp');
+	await expect(rows.last()).not.toContainText('Reserve a board bag');
+	await expect(book.getByRole('link', { name: 'Reserve a board bag' })).toBeFocused();
+	await page.keyboard.press('Alt+ArrowDown');
+	await expect(rows.last()).toContainText('Reserve a board bag');
+
+	// A project with sections still takes a to-do that is in none of them.
+	const loose = page.locator('section', {
+		has: page.getByRole('heading', { name: 'lisbon trip / no section' })
+	});
+	await loose.getByLabel('Add a to-do to Lisbon trip, January').fill('Tell the neighbours');
+	await loose.getByLabel('Add a to-do to Lisbon trip, January').press('Enter');
+	await expect(loose.getByRole('link', { name: 'Tell the neighbours' })).toBeVisible();
+
 	// On a project's screen the bar adds to that project. "+name" picks another one.
 	await bar(page).fill('/to-do buy a travel adapter');
 	await expect(page.getByText('adding to lisbon trip, january')).toBeVisible();

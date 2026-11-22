@@ -92,7 +92,12 @@
 		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
 	};
 	async function remove() {
-		if (!confirm(`Delete "${project.title}" and the to-dos in it?`)) return;
+		if (
+			!confirm(
+				`Delete "${project.title}" and everything in it? Its to-dos go, with their steps, and so do checklists in use inside it.`
+			)
+		)
+			return;
 		await actions.deleteProject(id);
 		await goto(resolve('/tasks/projects'));
 	}
@@ -135,8 +140,12 @@
 
 	<div class="cols" data-sveltekit-reset="false">
 		<div class="col main">
-			{#if loose.length || sections.rows.length === 0}
-				<Panel area="tasks" title={`${short} / to-dos`}>
+			<!-- Always there, so a to-do with no section can be added to a project that has sections. -->
+			{#if todos.ready}
+				<Panel
+					area="tasks"
+					title={sections.rows.length ? `${short} / no section` : `${short} / to-dos`}
+				>
 					{#snippet meta()}<span>
 							{loose.filter((t) => t.done_at !== null).length} of {loose.length}
 						</span>{/snippet}
