@@ -145,7 +145,7 @@ test('a project keeps to-dos in sections, and the bar adds to it', async ({ page
 	await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible({
 		timeout: 20_000
 	});
-	await expect(page.getByText('Decide 3/3 · Book 0/4 · Before leaving 0/2')).toBeVisible();
+	await expect(page.getByText('Decide 3/3 · Book 0/4 · Before leaving 0/3')).toBeVisible();
 	await page.getByRole('link', { name: 'Lisbon trip, January', exact: true }).click();
 	await expect(page.getByRole('heading', { level: 1, name: 'Lisbon trip, January' })).toBeVisible();
 
@@ -199,6 +199,66 @@ test('a to-do with steps can become a project', async ({ page }) => {
 	await expect(todos.getByRole('link', { name: 'Sketch the tables' })).toBeVisible();
 	await expect(todos.getByRole('link', { name: 'Decide how nesting is stored' })).toBeVisible();
 	await expect(todos.getByText('1 of 3')).toBeVisible();
+});
+
+test('a checklist is used, changed for this time, and the change can go back to it', async ({
+	page
+}) => {
+	await open(page, '/tasks/checklists');
+	await expect(page.getByRole('heading', { level: 1, name: 'Checklists' })).toBeVisible({
+		timeout: 20_000
+	});
+	// The sample surf day is in use. It was packed half way, with one thing added and one left out.
+	await page
+		.locator('section', { has: page.getByRole('heading', { name: 'checklists / in use now' }) })
+		.getByRole('link', { name: /Surf day/ })
+		.click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Surf day' })).toBeVisible();
+	await expect(page.getByText(/5 of 11 done/)).toBeVisible();
+
+	await page.getByRole('checkbox', { name: 'Done: Dry clothes' }).click();
+	await expect(page.getByText(/6 of 11 done/)).toBeVisible();
+	await page.getByRole('button', { name: 'Leave out Sunscreen' }).click();
+	await expect(page.getByText(/6 of 10 done/)).toBeVisible();
+
+	// Each change asks what it means for the checklist.
+	const changes = page.locator('section', {
+		has: page.getByRole('heading', { name: 'this time / what you changed' })
+	});
+	await changes.getByRole('button', { name: 'Add to the checklist: Reef booties' }).click();
+	await expect(changes.getByText('On the checklist from now on.')).toBeVisible();
+	await changes.getByRole('button', { name: 'Only this time: Sunscreen' }).click();
+	await expect(changes.getByText('Only this time. The checklist stays as it was.')).toBeVisible();
+
+	await page.getByLabel('Add a thing for this time').fill('Thermos');
+	await page.getByLabel('Add a thing for this time').press('Enter');
+	await expect(page.getByText(/6 of 11 done/)).toBeVisible();
+
+	// The checklist has the booties now, and not the thermos. A new use starts from there.
+	await page.getByRole('link', { name: 'Open the checklist itself' }).click();
+	await expect(page.getByLabel('Name of the checklist')).toHaveValue('Surf day');
+	await expect(page.getByText('12 things', { exact: true })).toBeVisible();
+	await page.getByRole('button', { name: 'Use it today', exact: true }).click();
+	await expect(page.getByText(/0 of 12 done/)).toBeVisible();
+
+	// A use is a to-do of its day, with the things as its steps.
+	await page.goto('/tasks');
+	const today = page.locator('section', {
+		has: page.getByRole('heading', { name: 'tasks / today' })
+	});
+	await expect(today.getByRole('link', { name: 'Surf day', exact: true })).toBeVisible({
+		timeout: 20_000
+	});
+	await expect(today.getByText('0 of 12')).toBeVisible();
+
+	// The bar uses a checklist by name, on the day that is typed.
+	await bar(page).fill('/checklist leaving the house fri');
+	await expect(page.getByText('uses the checklist')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Leaving the house for a week' })
+	).toBeVisible();
+	await expect(page.getByText(/0 of 9 done/)).toBeVisible();
 });
 
 test('the new to-do screen adds a to-do', async ({ page }) => {
@@ -378,6 +438,15 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/tasks/projects/new');
 	await expect(page.getByLabel('Name of the project')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('project-new.png'), fullPage: true });
+	await page.goto('/tasks/checklists');
+	await expect(page.getByLabel('Name of the checklist')).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('checklists.png'), fullPage: true });
+	await page
+		.locator('section', { has: page.getByRole('heading', { name: 'checklists / in use now' }) })
+		.getByRole('link', { name: /Surf day/ })
+		.click();
+	await expect(page.getByRole('heading', { name: 'this time / about' })).toBeVisible();
+	await page.screenshot({ path: info.outputPath('checklist-use.png'), fullPage: true });
 	await page.goto('/people/sam');
 	await expect(page.getByText('Nothing is shared with Sam.')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('person.png'), fullPage: true });

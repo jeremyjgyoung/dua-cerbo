@@ -135,8 +135,13 @@ export const KINDS: Kind[] = [
 		kind: 'checklist',
 		area: 'tasks',
 		noun: 'checklist',
+		// The command uses a checklist: it makes a to-do from it, on the day that is typed.
+		command: '/checklist',
+		aliases: ['/c'],
+		modeLabel: 'using a checklist',
 		where: 'Checklists',
-		timed: false,
+		timed: true,
+		button: false,
 		table: null
 	}
 ];
@@ -159,6 +164,7 @@ export interface TaskView {
 export const TASK_VIEWS: TaskView[] = [
 	{ id: 'week', label: 'Today and week', route: '/tasks', inSidebar: false },
 	{ id: 'projects', label: 'Projects', route: '/tasks/projects', inSidebar: true },
+	{ id: 'checklists', label: 'Checklists', route: '/tasks/checklists', inSidebar: true },
 	{ id: 'habits', label: 'Habits', route: '/tasks/habits', inSidebar: true }
 ];
 

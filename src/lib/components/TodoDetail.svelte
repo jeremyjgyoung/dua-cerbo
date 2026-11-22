@@ -59,6 +59,10 @@
 		() => [todo.project_id ?? ''],
 		PROJECT_TABLES
 	);
+	async function saveAsChecklist() {
+		const id = await actions.saveAsChecklist(todo.id);
+		if (id) await goto(resolve('/tasks/checklists') + `?list=${id}`);
+	}
 	async function makeProject() {
 		if (await actions.todoToProject(todo.id)) {
 			await goto(resolve('/tasks/projects/[id]', { id: todo.id }));
@@ -327,8 +331,15 @@
 					Move to {shortDay(addDays(today, 1))}
 				</button>
 			{/if}
-			{#if !todo.step_of && !todo.repeat && todo.steps > 0}
-				<button type="button" class="btn" onclick={makeProject}>Make it a project</button>
+			{#if todo.checklist_id}
+				<a class="btn" href={resolve('/tasks/checklists/use/[id]', { id: todo.id })}>
+					Open as a checklist
+				</a>
+			{:else if !todo.repeat && todo.steps > 0}
+				{#if !todo.step_of}
+					<button type="button" class="btn" onclick={makeProject}>Make it a project</button>
+				{/if}
+				<button type="button" class="btn" onclick={saveAsChecklist}>Save as a checklist</button>
 			{/if}
 			<button type="button" class="btn quiet" onclick={remove}>Delete</button>
 		</div>

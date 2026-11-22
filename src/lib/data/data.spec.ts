@@ -67,19 +67,23 @@ describe('with the sample data', () => {
 	it('later this week and someday are separate lists', async () => {
 		const later = await db.query<TodoRow>(UPCOMING_SQL, [TODAY, addDays(TODAY, 6)]);
 		expect(later.map((r) => r.title)).toEqual([
+			'Surf day',
 			'Call Sam about the weekend trip',
 			'Compare TipTap and Lexical',
 			'Book flights',
 			'Renew passport photos'
 		]);
+		// The first is a checklist in use: one to-do, with the things as its steps.
+		expect([later[0].checklist, later[0].steps, later[0].steps_done]).toEqual(['Surf day', 11, 5]);
 		// The last two are to-dos of a project that have a day. The rest of the project waits in it.
 		expect(later.map((r) => r.project)).toEqual([
+			null,
 			null,
 			null,
 			'Lisbon trip, January',
 			'Lisbon trip, January'
 		]);
-		expect(later[0].people).toBe('sam');
+		expect(later[1].people).toBe('sam');
 		expect(await db.query<TodoRow>(SOMEDAY_SQL)).toHaveLength(3);
 	});
 
@@ -154,7 +158,7 @@ describe('with the sample data', () => {
 
 	it('the sidebar counts are right', async () => {
 		const [counts] = await db.query<NavCounts>(NAV_COUNTS_SQL);
-		expect(counts).toEqual({ inbox: 3, tasks: 8, notes: 5, saved: 4 });
+		expect(counts).toEqual({ inbox: 3, tasks: 9, notes: 5, saved: 4 });
 	});
 });
 

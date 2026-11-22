@@ -17,7 +17,8 @@ SELECT
 export const TASK_VIEW_COUNTS_SQL = `
 SELECT
 	(SELECT COUNT(*) FROM projects p JOIN items i ON i.id = p.item_id
-		WHERE i.deleted_at IS NULL AND i.kind = 'project' AND p.status = 'active' AND p.done_at IS NULL) AS projects`;
+		WHERE i.deleted_at IS NULL AND i.kind = 'project' AND p.status = 'active' AND p.done_at IS NULL) AS projects,
+	(SELECT COUNT(*) FROM items WHERE kind = 'checklist' AND deleted_at IS NULL) AS checklists`;
 export const TASK_VIEW_TABLES = ['items', 'projects'] as const;
 
 export interface NavCounts {

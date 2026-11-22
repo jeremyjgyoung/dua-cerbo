@@ -4,6 +4,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
+	import {
+		CHECKLISTS_SQL,
+		CHECKLIST_TABLES,
+		THINGS_SQL,
+		type ChecklistRow,
+		type ThingRow
+	} from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, PROJECT_TABLES, projectSlug } from '#lib/data/projects.js';
 	import { TODAY_SQL, TODO_TABLES, todayParams, type TodoRow } from '#lib/data/tasks.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
@@ -29,6 +36,16 @@
 	let tagText = $state('');
 	let repeat = $state(page.url.searchParams.get('repeat') ?? '');
 	let saving = $state(false);
+	// A checklist can give the steps. The to-do is then a use of that checklist.
+	const checklists = liveQuery<ChecklistRow>(CHECKLISTS_SQL, () => [], CHECKLIST_TABLES);
+	let listId = $state('');
+	const fromList = $derived(checklists.rows.find((c) => c.id === listId));
+	const listThings = liveQuery<ThingRow>(THINGS_SQL, () => [listId], CHECKLIST_TABLES);
+	function pickList(id: string) {
+		listId = listId === id ? '' : id;
+		if (listId && !title.trim()) title = checklists.rows.find((c) => c.id === id)?.title ?? '';
+	}
+
 	// Steps typed here are added under the new to-do.
 	let steps = $state<string[]>([]);
 	let draft = $state('');
@@ -75,11 +92,13 @@
 		}
 		return `Goes to ${longDay(day)}${time ? ' at ' + time : ''}. Today does not change.`;
 	});
-	const stepLine = $derived(
-		isHabit || steps.length === 0
-			? ''
-			: ` It is done when its ${steps.length === 1 ? 'step is' : `${steps.length} steps are`} done.`
-	);
+	const stepLine = $derived.by(() => {
+		if (isHabit) return '';
+		if (fromList)
+			return ` Its steps are a copy of ${fromList.title}. Changing them does not change the checklist.`;
+		if (steps.length === 0) return '';
+		return ` It is done when its ${steps.length === 1 ? 'step is' : `${steps.length} steps are`} done.`;
+	});
 
 	const command = $derived.by(() => {
 		const parts = ['/to-do', title.trim().toLowerCase() || 'what needs doing'];
@@ -101,6 +120,26 @@
 		const name = title.trim();
 		if (!name || saving) return;
 		saving = true;
+		if (fromList && !isHabit) {
+			// A to-do made from a checklist: its steps are the things, and typed steps are added for this time.
+			const useId = await actions.useChecklist(fromList.id, {
+				title: name,
+				day,
+				time: time || null,
+				projectId: project?.id
+			});
+			if (!useId) return;
+			if (tags.length || estimate) {
+				await actions.updateTodo(useId, {
+					duration_min: Number(estimate) || undefined,
+					tags: tags.length ? tags : undefined
+				});
+			}
+			const extra = draft.trim() ? [...steps, draft.trim()] : steps;
+			for (const s of extra) await actions.addForThisTime(useId, s, '');
+			await goto(resolve('/tasks/checklists/use/[id]', { id: useId }));
+			return;
+		}
 		const id = await actions.add({
 			kind: 'todo',
 			title: name,
@@ -203,7 +242,9 @@
 			{#if !isHabit}
 				<div class="steps">
 					<div class="steps-k mono" id="n-steps">
-						STEPS{steps.length ? ` · ${steps.length}` : ''}
+						STEPS{steps.length + (fromList?.things ?? 0)
+							? ` · ${steps.length + (fromList?.things ?? 0)}`
+							: ''}
 					</div>
 					{#if steps.length}
 						<ul aria-labelledby="n-steps">
@@ -234,6 +275,17 @@
 							{/each}
 						</ul>
 					{/if}
+					{#if fromList}
+						<ul class="from-list" aria-label={`The things of ${fromList.title}`}>
+							{#each listThings.rows as t (t.id)}
+								<li>
+									<span class="box" aria-hidden="true"></span><span class="step-name">
+										{t.name}
+									</span>
+								</li>
+							{/each}
+						</ul>
+					{/if}
 					<label class="sr-only" for="n-step">Add a step</label>
 					<input
 						id="n-step"
@@ -244,6 +296,25 @@
 						bind:value={draft}
 						onkeydown={stepKey}
 					/>
+					{#if checklists.rows.length}
+						<div class="lists">
+							<span id="n-lists">Or fill the steps from a checklist:</span>
+							<div role="group" aria-labelledby="n-lists">
+								{#each checklists.rows as c (c.id)}
+									<button
+										type="button"
+										class="btn small"
+										class:solid={c.id === listId}
+										class:quiet={c.id !== listId}
+										aria-pressed={c.id === listId}
+										onclick={() => pickList(c.id)}
+									>
+										{c.title} · {c.things}
+									</button>
+								{/each}
+							</div>
+						</div>
+					{/if}
 				</div>
 			{/if}
 
@@ -307,6 +378,22 @@
 		border-radius: var(--radius-xs);
 		background: none;
 		color: var(--ink-2);
+	}
+	.steps .from-list li {
+		color: var(--ink-2);
+	}
+	.lists {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 12px;
+		margin-top: 14px;
+		color: var(--ink-2);
+	}
+	.lists div {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
 	}
 	.step-add {
 		display: block;

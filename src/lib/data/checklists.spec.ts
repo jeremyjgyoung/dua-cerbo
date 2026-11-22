@@ -1,0 +1,290 @@
+import { describe, expect, it } from 'vitest';
+import type { Db } from '#lib/db/driver.js';
+import { openTestDb } from '#lib/db/test-db.js';
+import { addItem } from './add';
+import {
+	CHECKLISTS_SQL,
+	CHECKLIST_SQL,
+	GROUPS_SQL,
+	RUN_SQL,
+	THINGS_SQL,
+	addChecklist,
+	addForThisTime,
+	addGroup,
+	addThing,
+	copyChecklist,
+	decide,
+	inGroups,
+	leaveOut,
+	moveThing,
+	oftenLeftOut,
+	putBack,
+	removeGroup,
+	runChanges,
+	runGroups,
+	saveAsChecklist,
+	updateThing,
+	useChecklist,
+	type ChecklistRow,
+	type GroupRow,
+	type RunStep,
+	type ThingRow
+} from './checklists';
+import { SEARCH_SQL, ftsQuery, type Hit } from './search';
+import {
+	ONE_SQL,
+	STEPS_SQL,
+	TODAY_SQL,
+	USES_OPEN_SQL,
+	addStep,
+	setDone,
+	stepsParams,
+	todayParams,
+	type TodoRow
+} from './tasks';
+
+const DEVICE = 'test-device';
+const NOW = new Date(2026, 10, 20, 9, 24).getTime();
+const TODAY = '2026-11-20';
+
+const one = async (db: Db, id: string) => (await db.query<TodoRow>(ONE_SQL, [id]))[0];
+const list = async (db: Db, id: string) => (await db.query<ChecklistRow>(CHECKLIST_SQL, [id]))[0];
+const thingsOf = (db: Db, id: string) => db.query<ThingRow>(THINGS_SQL, [id]);
+const run = (db: Db, useId: string) => db.query<RunStep>(RUN_SQL, [useId]);
+const names = (rows: { name: string }[]) => rows.map((r) => r.name);
+
+const surfDay = (db: Db) =>
+	addChecklist(db, DEVICE, {
+		title: 'Surf day',
+		tags: ['surf'],
+		groups: [
+			{
+				name: 'Board and gear',
+				things: ['Board', 'Leash', { name: 'Wetsuit', note: 'when the water is cold' }]
+			},
+			{ name: 'Car', things: ['Roof straps', 'Key lock box'] }
+		],
+		at: NOW
+	});
+
+describe('a checklist', () => {
+	it('holds things in groups, and its text lists them so search finds them', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const c = await list(db, id);
+		expect([c.title, c.tags, c.things, c.groups, c.uses]).toEqual(['Surf day', 'surf', 5, 2, 0]);
+		expect(c.body).toBe(
+			'## Board and gear\n\n- Board\n- Leash\n- Wetsuit (when the water is cold)\n\n## Car\n\n- Roof straps\n- Key lock box'
+		);
+		const hits = await db.query<Hit>(SEARCH_SQL, [ftsQuery('wetsuit')!, 5]);
+		expect(hits.map((h) => [h.kind, h.title])).toEqual([['checklist', 'Surf day']]);
+	});
+
+	it('can be changed: a thing added, moved, taken off, and a group taken away', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const [gear, car] = await db.query<GroupRow>(GROUPS_SQL, [id]);
+		await addThing(db, DEVICE, id, gear.id, 'Fins and fin key');
+		const fins = (await thingsOf(db, id)).find((t) => t.name === 'Fins and fin key')!;
+		await moveThing(db, DEVICE, id, fins.id, -1);
+		await moveThing(db, DEVICE, id, fins.id, -1);
+		const leash = (await thingsOf(db, id)).find((t) => t.name === 'Leash')!;
+		await updateThing(db, DEVICE, id, leash.id, { removed: true });
+		expect(names(await thingsOf(db, id))).toEqual([
+			'Board',
+			'Fins and fin key',
+			'Wetsuit',
+			'Roof straps',
+			'Key lock box'
+		]);
+
+		// A group that goes leaves its things on the checklist, first, in no group.
+		await removeGroup(db, DEVICE, id, car.id);
+		const towels = await addGroup(db, DEVICE, id, 'For after');
+		await addThing(db, DEVICE, id, towels, 'Towel');
+		const shaped = inGroups(await db.query<GroupRow>(GROUPS_SQL, [id]), await thingsOf(db, id));
+		expect(shaped.map((g) => [g.name, names(g.things)])).toEqual([
+			['', ['Roof straps', 'Key lock box']],
+			['Board and gear', ['Board', 'Fins and fin key', 'Wetsuit']],
+			['For after', ['Towel']]
+		]);
+		expect((await list(db, id)).body).toContain('## For after\n\n- Towel');
+	});
+
+	it('can be copied to a new checklist', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const copy = await copyChecklist(db, DEVICE, id, 'Surf trip, a week');
+		const c = await list(db, copy);
+		expect([c.title, c.tags, c.things, c.groups]).toEqual(['Surf trip, a week', 'surf', 5, 2]);
+		expect(await db.query<ChecklistRow>(CHECKLISTS_SQL)).toHaveLength(2);
+	});
+});
+
+describe('using a checklist', () => {
+	it('makes a to-do with one step for each thing, in the order of the checklist', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const use = (await useChecklist(db, DEVICE, id, { day: TODAY, time: '07:00', at: NOW }))!;
+
+		const todo = await one(db, use);
+		expect([todo.title, todo.tags, todo.due_time, todo.steps, todo.checklist]).toEqual([
+			'Surf day',
+			'surf',
+			'07:00',
+			5,
+			'Surf day'
+		]);
+		const steps = await db.query<TodoRow>(STEPS_SQL, stepsParams([use]));
+		expect(steps.map((s) => s.title)).toEqual([
+			'Board',
+			'Leash',
+			'Wetsuit',
+			'Roof straps',
+			'Key lock box'
+		]);
+		// The day shows one to-do, not six.
+		expect((await db.query<TodoRow>(TODAY_SQL, todayParams(TODAY))).map((t) => t.title)).toEqual([
+			'Surf day'
+		]);
+		expect((await db.query<TodoRow>(USES_OPEN_SQL)).map((t) => t.id)).toEqual([use]);
+		const c = await list(db, id);
+		expect([c.uses, c.last_use_day]).toEqual([1, TODAY]);
+		expect(runGroups(await run(db, use)).map((g) => [g.name, g.things.length])).toEqual([
+			['Board and gear', 3],
+			['Car', 2]
+		]);
+	});
+
+	it('lets a thing be left out and put back, without touching the checklist', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const use = (await useChecklist(db, DEVICE, id, { day: TODAY, at: NOW }))!;
+		const steps = await run(db, use);
+		const lock = steps.find((s) => s.title === 'Key lock box')!;
+
+		await leaveOut(db, DEVICE, lock.id);
+		expect((await one(db, use)).steps).toBe(4);
+		expect((await list(db, id)).things).toBe(5);
+
+		// When everything else is ticked, leaving out is what finishes it, and putting back opens it.
+		const suit = steps.find((s) => s.title === 'Wetsuit')!;
+		for (const s of steps) {
+			if (s.id !== lock.id && s.id !== suit.id) await setDone(db, DEVICE, s.id, true);
+		}
+		expect((await one(db, use)).done_at).toBeNull();
+		await leaveOut(db, DEVICE, suit.id);
+		expect((await one(db, use)).done_at).not.toBeNull();
+		await putBack(db, DEVICE, suit.id);
+		expect((await one(db, use)).done_at).toBeNull();
+		expect((await one(db, use)).steps).toBe(4);
+	});
+
+	it('asks what each change means, and changes the checklist only on "list"', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const use = (await useChecklist(db, DEVICE, id, { day: TODAY, at: NOW }))!;
+		const lock = (await run(db, use)).find((s) => s.title === 'Key lock box')!;
+		await leaveOut(db, DEVICE, lock.id);
+		const booties = (await addForThisTime(
+			db,
+			DEVICE,
+			use,
+			'Reef booties',
+			'Board and gear',
+			NOW + 5
+		))!;
+
+		// The added thing sits at the end of its group, before the next group.
+		expect((await run(db, use)).map((s) => s.title)).toEqual([
+			'Board',
+			'Leash',
+			'Wetsuit',
+			'Reef booties',
+			'Roof straps',
+			'Key lock box'
+		]);
+		expect(runChanges(await run(db, use)).map((c) => [c.kind, c.step.title])).toEqual([
+			['added', 'Reef booties'],
+			['left', 'Key lock box']
+		]);
+		expect((await list(db, id)).things).toBe(5);
+
+		await decide(db, DEVICE, booties, 'list');
+		await decide(db, DEVICE, lock.id, 'list');
+		expect(
+			inGroups(await db.query<GroupRow>(GROUPS_SQL, [id]), await thingsOf(db, id)).map((g) =>
+				names(g.things)
+			)
+		).toEqual([['Board', 'Leash', 'Wetsuit', 'Reef booties'], ['Roof straps']]);
+		// The use still shows both changes, with what was chosen.
+		expect(runChanges(await run(db, use)).map((c) => c.step.decision)).toEqual(['list', 'list']);
+
+		// Taking a choice back puts the checklist as it was. "Once" leaves it alone.
+		await decide(db, DEVICE, booties, null);
+		await decide(db, DEVICE, lock.id, 'once');
+		expect(names(await thingsOf(db, id))).toEqual([
+			'Board',
+			'Leash',
+			'Wetsuit',
+			'Roof straps',
+			'Key lock box'
+		]);
+
+		// The next use has the things of the checklist as it is then.
+		await decide(db, DEVICE, booties, 'list');
+		const next = (await useChecklist(db, DEVICE, id, { at: NOW + 60_000 }))!;
+		expect((await run(db, next)).map((s) => s.title)).toContain('Reef booties');
+		expect(runChanges(await run(db, next))).toEqual([]);
+	});
+
+	it('notices a thing that is left out more often than not', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		for (const [n, skip] of [true, true, false].entries()) {
+			const use = (await useChecklist(db, DEVICE, id, { at: NOW + n * 1000 }))!;
+			const lock = (await run(db, use)).find((s) => s.title === 'Key lock box')!;
+			if (skip) await leaveOut(db, DEVICE, lock.id);
+		}
+		const things = await thingsOf(db, id);
+		const lock = things.find((t) => t.name === 'Key lock box')!;
+		expect([lock.offered, lock.left_out]).toEqual([3, 2]);
+		expect(oftenLeftOut(things)?.name).toBe('Key lock box');
+		// "Keep it" stops the question.
+		await updateThing(db, DEVICE, id, lock.id, { kept: true });
+		expect(oftenLeftOut(await thingsOf(db, id))).toBeNull();
+	});
+});
+
+describe('a to-do with steps', () => {
+	it('can be kept as a checklist: a step with steps becomes a group', async () => {
+		const db = await openTestDb();
+		const todo = await addItem(db, DEVICE, {
+			kind: 'todo',
+			title: 'Close the cabin',
+			tags: ['home'],
+			at: NOW
+		});
+		await addStep(db, DEVICE, todo, 'Lock the shed', NOW + 1);
+		const inside = (await addStep(db, DEVICE, todo, 'Inside', NOW + 2))!;
+		await addStep(db, DEVICE, inside, 'Empty the fridge', NOW + 3);
+		await addStep(db, DEVICE, inside, 'Turn the water off', NOW + 4);
+
+		const id = (await saveAsChecklist(db, DEVICE, todo))!;
+		const c = await list(db, id);
+		expect([c.title, c.tags, c.things]).toEqual(['Close the cabin', 'home', 3]);
+		expect(
+			inGroups(await db.query<GroupRow>(GROUPS_SQL, [id]), await thingsOf(db, id)).map((g) => [
+				g.name,
+				names(g.things)
+			])
+		).toEqual([
+			['', ['Lock the shed']],
+			['Inside', ['Empty the fridge', 'Turn the water off']]
+		]);
+		// The to-do itself is as it was, and a to-do without steps makes no checklist.
+		expect((await one(db, todo)).steps).toBe(2);
+		const plain = await addItem(db, DEVICE, { kind: 'todo', title: 'Plain', at: NOW });
+		expect(await saveAsChecklist(db, DEVICE, plain)).toBeNull();
+	});
+});

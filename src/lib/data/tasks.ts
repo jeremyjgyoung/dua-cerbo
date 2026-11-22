@@ -32,6 +32,9 @@ export interface TodoRow {
 	project_id: string | null;
 	project: string | null;
 	section_id: string | null;
+	/** The checklist it was made from, with the checklist's name, when it is a use of one. */
+	checklist_id: string | null;
+	checklist: string | null;
 }
 
 /** A to-do can hold steps, and a step can hold steps: three levels and no more. */
@@ -59,7 +62,9 @@ SELECT i.id, i.title, i.body, i.created_at, i.updated_at,
 	(SELECT COUNT(*) ${LIVE_STEPS}) AS steps,
 	(SELECT COUNT(*) ${LIVE_STEPS} AND ct.done_at IS NOT NULL) AS steps_done,
 	t.project_id, t.section_id,
-	(SELECT pr.title FROM items pr WHERE pr.id = t.project_id AND pr.deleted_at IS NULL) AS project
+	(SELECT pr.title FROM items pr WHERE pr.id = t.project_id AND pr.deleted_at IS NULL) AS project,
+	(SELECT u.checklist_id FROM checklist_uses u WHERE u.todo_id = i.id) AS checklist_id,
+	(SELECT cl.title FROM checklist_uses u JOIN items cl ON cl.id = u.checklist_id WHERE u.todo_id = i.id) AS checklist
 FROM items i JOIN todos t ON t.item_id = i.id
 WHERE i.deleted_at IS NULL AND i.kind = 'todo'`;
 
@@ -70,7 +75,8 @@ export const TODO_TABLES = [
 	'tags',
 	'item_people',
 	'people',
-	'project_sections'
+	'project_sections',
+	'checklist_uses'
 ] as const;
 
 /** Open to-dos due today or earlier, plus the ones done today. Habits are not in this list. */
@@ -97,6 +103,11 @@ ORDER BY i.created_at DESC`;
 export const PROJECT_TODOS_SQL = `${SELECT} AND t.project_id = ?
 ORDER BY COALESCE((SELECT s.position FROM project_sections s WHERE s.id = t.section_id AND s.deleted_at IS NULL), -1),
 	t.position, i.created_at, i.n`;
+
+/** The checklists in use: the open to-dos that were made from one, the nearest day first. */
+export const USES_OPEN_SQL = `${SELECT}
+	AND i.id IN (SELECT todo_id FROM checklist_uses) AND t.done_at IS NULL
+ORDER BY (t.due_day IS NULL), t.due_day, (t.due_time IS NULL), t.due_time, i.created_at`;
 
 /** Every open to-do that is in a project, in the same order, for "next" and "on your week". */
 export const PROJECTS_OPEN_SQL = `${SELECT} AND t.project_id IS NOT NULL AND t.done_at IS NULL
@@ -181,6 +192,37 @@ async function reopenAbove(db: Db, tx: Tx, id: string): Promise<void> {
 	for (const a of up.slice(1)) {
 		if (a.done_at !== null) tx.update('todos', { item_id: a.id }, { done_at: null }, a.id);
 	}
+}
+
+/** Opens `id` again, and every done to-do above it. For a to-do that just got an open step. */
+export async function reopenFrom(db: Db, tx: Tx, id: string): Promise<void> {
+	const up = await db.query<Knot>(UP_SQL, [id]);
+	for (const a of up) {
+		if (a.done_at !== null) tx.update('todos', { item_id: a.id }, { done_at: null }, a.id);
+	}
+}
+
+/**
+ * Ticks a to-do whose steps are now all done, and so on up. For after a step was taken away:
+ * if it was the last open one, the to-do is done. A to-do with no steps left is not touched.
+ */
+export async function closeIfComplete(
+	db: Db,
+	deviceId: string,
+	id: string,
+	at: number = Date.now()
+): Promise<void> {
+	const tx = new Tx(deviceId, at);
+	const nowDone = new Set<string>();
+	const up = await db.query<Knot>(UP_SQL, [id]);
+	for (const a of up) {
+		const kids = await db.query<{ id: string; done_at: number | null }>(KIDS_SQL, [a.id]);
+		if (kids.length === 0) break;
+		if (!kids.every((k) => k.done_at !== null || nowDone.has(k.id))) break;
+		if (a.done_at === null) tx.update('todos', { item_id: a.id }, { done_at: tx.at }, a.id);
+		nowDone.add(a.id);
+	}
+	await tx.commit(db);
 }
 
 /**

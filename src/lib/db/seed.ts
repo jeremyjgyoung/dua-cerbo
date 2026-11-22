@@ -3,9 +3,17 @@
 // so the history and the search index are real.
 
 import { addItem, type NewItem } from '#lib/data/add.js';
+import {
+	RUN_SQL,
+	addChecklist,
+	addForThisTime,
+	leaveOut,
+	useChecklist,
+	type RunStep
+} from '#lib/data/checklists.js';
 import { isDue } from '#lib/data/habits.js';
 import { PROJECT_SECTIONS_SQL, addProject, type SectionRow } from '#lib/data/projects.js';
-import { addStep } from '#lib/data/tasks.js';
+import { addStep, setDone } from '#lib/data/tasks.js';
 import { addDays, fromDay, toDay, type Day } from '#lib/utils/dates.js';
 import type { Db } from './driver';
 import { Tx } from './tx';
@@ -37,6 +45,10 @@ export async function hasSample(db: Db): Promise<boolean> {
 /** The tables that hold items, in an order that lets each be emptied before the ones it points at. */
 const TABLES = [
 	'change_log',
+	'checklist_steps',
+	'checklist_uses',
+	'checklist_things',
+	'checklist_groups',
 	'links',
 	'shares',
 	'item_people',
@@ -161,6 +173,122 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 	await inProject(office, undefined, 'Measure the wall for shelves', -25);
 	await inProject(office, undefined, 'Order the shelves', -25);
 	await inProject(office, undefined, 'Tidy the cables', -25);
+
+	// ---- Checklists: lists that are used again and again ----
+	const CLOTHES = [
+		'T-shirts, 2',
+		'Jumper',
+		'Trousers',
+		'Underwear and socks, 3',
+		'Sleepwear',
+		'Rain jacket',
+		'Shoes for walking'
+	];
+	const WASH = ['Toothbrush and paste', 'Deodorant', 'Sunscreen', 'Any medicine'];
+	const TECH = ['Phone charger', 'Headphones', 'Power bank', 'Book or reader'];
+	const PAPERS = ['Wallet', 'Keys', 'Tickets'];
+	const surf = await addChecklist(db, deviceId, {
+		title: 'Surf day',
+		tags: ['surf'],
+		groups: [
+			{
+				name: 'Board and gear',
+				things: [
+					'Board',
+					'Leash',
+					'Fins and fin key',
+					'Wax and comb',
+					{ name: 'Wetsuit', note: 'when the water is cold' }
+				]
+			},
+			{
+				name: 'For after',
+				things: ['Towel or poncho', 'Dry clothes', 'Water, 2 litres', 'Sunscreen']
+			},
+			{ name: 'Car', things: ['Roof straps', 'Key lock box'] }
+		],
+		at: at(-60, '10:00')
+	});
+	await addChecklist(db, deviceId, {
+		title: 'Weekend packing',
+		tags: ['travel'],
+		groups: [
+			{ name: 'Clothes', things: CLOTHES },
+			{ name: 'Wash bag', things: WASH },
+			{ name: 'Tech', things: TECH },
+			{ name: 'Papers', things: PAPERS }
+		],
+		at: at(-50, '10:00')
+	});
+	const longTrip = await addChecklist(db, deviceId, {
+		title: 'Long trip packing',
+		tags: ['travel'],
+		groups: [
+			{ name: 'Clothes', things: [...CLOTHES, 'Laundry bag'] },
+			{ name: 'Wash bag', things: WASH },
+			{ name: 'Tech', things: [...TECH, 'Plug adapter'] },
+			{ name: 'Papers', things: [...PAPERS, 'Passport', 'Travel insurance papers'] }
+		],
+		at: at(-50, '10:10')
+	});
+	await addChecklist(db, deviceId, {
+		title: 'Leaving the house for a week',
+		tags: ['home'],
+		groups: [
+			{
+				name: 'Inside',
+				things: [
+					'Empty the fridge',
+					'Take out the bins',
+					'Water the plants',
+					'Close the windows',
+					'Turn the heating down',
+					'Unplug the chargers'
+				]
+			},
+			{
+				name: 'On the way out',
+				things: ['Hold the mail', 'Leave a key with Sam', 'Lock the back door']
+			}
+		],
+		at: at(-45, '10:00')
+	});
+	{
+		const stepOf = async (useId: string, title: string) =>
+			(await db.query<RunStep>(RUN_SQL, [useId])).find((s) => s.title === title)!.id;
+		// Three earlier surf days. Twice the key lock box stayed at home.
+		for (const [offset, noLock] of [
+			[-22, true],
+			[-15, true],
+			[-8, false]
+		] as const) {
+			const use = (await useChecklist(db, deviceId, surf, {
+				day: addDays(today, offset),
+				time: '07:00',
+				at: at(offset - 1, '20:00')
+			}))!;
+			if (noLock) await leaveOut(db, deviceId, await stepOf(use, 'Key lock box'));
+			await setDone(db, deviceId, use, true, at(offset, '06:50'));
+		}
+		// The surf day that is being packed now: tomorrow morning.
+		const next = (await useChecklist(db, deviceId, surf, {
+			day: addDays(today, 1),
+			time: '07:00',
+			at: at(-1, '19:00')
+		}))!;
+		await leaveOut(db, deviceId, await stepOf(next, 'Key lock box'));
+		await addForThisTime(db, deviceId, next, 'Reef booties', 'Board and gear', at(-1, '19:05'));
+		for (const title of ['Board', 'Leash', 'Fins and fin key', 'Wax and comb', 'Towel or poncho']) {
+			await done(await stepOf(next, title), at(0, '07:10'));
+		}
+		// Packing for the trip is a to-do of the project, made from the long packing list.
+		await useChecklist(db, deviceId, longTrip, {
+			title: 'Pack',
+			projectId: lisbon,
+			sectionId: lisbonIn['Before leaving'],
+			at: at(-7, '10:00')
+		});
+	}
 
 	// ---- To-dos for today ----
 	const landlord = await add({

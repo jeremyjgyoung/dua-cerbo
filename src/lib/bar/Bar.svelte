@@ -6,7 +6,13 @@
 	import { resolve } from '$app/paths';
 	import { actions } from '#lib/actions.js';
 	import { db } from '#lib/db/index.js';
-	import { COMMAND_KINDS, kindOf, type AreaId, type ItemKind } from '#lib/design/kinds.js';
+	import {
+		COMMAND_KINDS,
+		ITEM_KINDS,
+		kindOf,
+		type AreaId,
+		type ItemKind
+	} from '#lib/design/kinds.js';
 	import {
 		PEOPLE_FIND_SQL,
 		SEARCH_COUNT_SQL,
@@ -19,6 +25,7 @@
 		type PersonHit,
 		type TagHit
 	} from '#lib/data/search.js';
+	import { CHECKLISTS_SQL } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
 	import { FIND_TODO_SQL } from '#lib/data/tasks.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
@@ -71,9 +78,12 @@
 				return home;
 		}
 	});
+	// A command without a button, such as /project, still colours the bar with its area.
 	const area = $derived<AreaId>(
 		MODES.find((m) => m.id === active)?.area ??
-			(parsed.mode === 'add' ? parsed.kind!.area : 'today')
+			(active && ITEM_KINDS.includes(active as ItemKind)
+				? kindOf(active as ItemKind).area
+				: 'today')
 	);
 	const modeLabel = $derived.by(() => {
 		if (parsed.mode === 'menu') return 'add to…';
@@ -111,6 +121,8 @@
 	let parent = $state.raw<{ id: string; title: string } | null>(null);
 	/** The project that the word after "+" points at, or null when none matches. */
 	let project = $state.raw<{ id: string; title: string } | null>(null);
+	/** The checklist that the words after "/checklist" point at, or null when none matches. */
+	let checklist = $state.raw<{ id: string; title: string } | null>(null);
 
 	$effect(() => {
 		const p = parsed;
@@ -135,6 +147,13 @@
 					await db().query<{ id: string; title: string }>(PROJECT_CHOICES_SQL)
 				);
 			}
+			let list: { id: string; title: string } | null = null;
+			if (p.mode === 'add' && p.kind!.kind === 'checklist' && p.title) {
+				list = matchProject(
+					p.title,
+					await db().query<{ id: string; title: string }>(CHECKLISTS_SQL)
+				);
+			}
 			if (p.mode === 'search') {
 				const q = ftsQuery(p.query);
 				if (q) {
@@ -155,6 +174,7 @@
 			personHits = pe;
 			parent = above;
 			project = named;
+			checklist = list;
 		})().catch(() => {});
 		return () => {
 			dead = true;
@@ -211,6 +231,21 @@
 				repeat: p.repeat
 			};
 			const extra = [...p.tags.map((t) => '#' + t), ...p.people.map((x) => '@' + x)].join(' ');
+			if (kind.kind === 'checklist') {
+				// A name that is known uses that checklist. A new name makes a new checklist.
+				bar.text = '';
+				if (checklist) {
+					const id = await actions.useChecklist(checklist.id, {
+						day: p.day === undefined ? clock.today : p.day,
+						time: p.time
+					});
+					if (id) await goto(resolve('/tasks/checklists/use/[id]', { id }));
+				} else {
+					const id = await actions.addChecklist({ title: p.title, tags: p.tags });
+					await goto(resolve('/tasks/checklists') + `?list=${id}`);
+				}
+				return;
+			}
 			if (kind.kind === 'project') {
 				const id = await actions.addProject({ title: p.title, tags: p.tags, people: p.people });
 				bar.text = '';
@@ -293,12 +328,24 @@
 		<div class="preview mono" aria-live="polite">
 			{#if parsed.mode === 'add'}
 				{@const kind = parsed.kind!}
-				<span class="quiet">adds a</span>
-				<span class="chip kind">{parsed.isHabit ? 'habit' : kind.noun}</span>
-				<span class="quiet">to {kind.where}:</span>
-				{#if parsed.title}<span class="chip">{parsed.title}</span>{:else}<span class="quiet">
-						type what it is
-					</span>{/if}
+				{#if kind.kind === 'checklist'}
+					{#if checklist}
+						<span class="quiet">uses the checklist</span>
+						<span class="chip tasks">{checklist.title}</span>
+					{:else if parsed.title}
+						<span class="quiet">makes a new checklist:</span>
+						<span class="chip">{parsed.title}</span>
+					{:else}
+						<span class="quiet">type the name of a checklist</span>
+					{/if}
+				{:else}
+					<span class="quiet">adds a</span>
+					<span class="chip kind">{parsed.isHabit ? 'habit' : kind.noun}</span>
+					<span class="quiet">to {kind.where}:</span>
+					{#if parsed.title}<span class="chip">{parsed.title}</span>{:else}<span class="quiet">
+							type what it is
+						</span>{/if}
+				{/if}
 				{#if parsed.under}
 					{#if parent}
 						<span class="quiet">as a step of</span><span class="chip tasks">{parent.title}</span>
@@ -372,7 +419,7 @@
 						{k.command}
 					</button>
 				{/each}
-				<span class="end quiet">short forms: /t /n /j /e /s /p</span>
+				<span class="end quiet">short forms: /t /n /j /e /s /p /c</span>
 			{:else if parsed.mode === 'tag'}
 				<span class="quiet">
 					{tagHits.length ? `${tagHits.length} found` : 'no tag has this name'}

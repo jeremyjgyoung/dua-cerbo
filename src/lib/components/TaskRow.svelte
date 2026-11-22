@@ -113,6 +113,24 @@
 			<span class="mark" aria-hidden="true"></span>{todo.project}
 		</a>
 	{/if}
+	{#if todo.checklist_id}
+		<a class="project" href={resolve('/tasks/checklists/use/[id]', { id: todo.id })}>
+			<svg
+				aria-hidden="true"
+				width="11"
+				height="11"
+				viewBox="0 0 12 12"
+				fill="none"
+				stroke="var(--tasks)"
+				stroke-width="1.6"
+				stroke-linecap="round"
+				stroke-linejoin="round"
+			>
+				<path d="M1.5 3l1 1 1.5-2M1.5 8.5l1 1 1.5-2M6.5 3.2h4M6.5 8.7h4" />
+			</svg>
+			checklist
+		</a>
+	{/if}
 	{#if tags.length || people.length}
 		<span class="tags mono">
 			{#each tags as t (t)}<span>#{t}</span>{/each}

@@ -4,6 +4,25 @@
 import { addItem, type NewItem } from './data/add';
 import { setHabitDay, type Record } from './data/habits';
 import { sortCapture, type SortKind } from './data/inbox';
+import {
+	addChecklist,
+	addForThisTime,
+	addGroup,
+	addThing,
+	copyChecklist,
+	decide,
+	leaveOut,
+	moveThing,
+	putBack,
+	removeGroup,
+	renameGroup,
+	saveAsChecklist,
+	updateThing,
+	useChecklist,
+	type NewChecklist,
+	type ThingPatch,
+	type UseOptions
+} from './data/checklists';
 import { addLink, removeLink, updateItem, type ItemPatch } from './data/items';
 import { saveJournal } from './data/journal';
 import { updatePerson, type PersonPatch } from './data/people';
@@ -80,5 +99,25 @@ export const actions = {
 	removeSection: (projectId: string, sectionId: string) =>
 		removeSection(db(), device(), projectId, sectionId),
 	moveSection: (projectId: string, sectionId: string, by: -1 | 1) =>
-		moveSection(db(), device(), projectId, sectionId, by)
+		moveSection(db(), device(), projectId, sectionId, by),
+	addChecklist: (c: NewChecklist) => addChecklist(db(), device(), c),
+	copyChecklist: (id: string, title: string) => copyChecklist(db(), device(), id, title),
+	addGroup: (listId: string, name: string) => addGroup(db(), device(), listId, name),
+	renameGroup: (listId: string, groupId: string, name: string) =>
+		renameGroup(db(), device(), listId, groupId, name),
+	removeGroup: (listId: string, groupId: string) => removeGroup(db(), device(), listId, groupId),
+	addThing: (listId: string, groupId: string | null, name: string) =>
+		addThing(db(), device(), listId, groupId, name),
+	updateThing: (listId: string, thingId: string, patch: ThingPatch) =>
+		updateThing(db(), device(), listId, thingId, patch),
+	moveThing: (listId: string, thingId: string, by: -1 | 1) =>
+		moveThing(db(), device(), listId, thingId, by),
+	useChecklist: (listId: string, opt: UseOptions) => useChecklist(db(), device(), listId, opt),
+	leaveOut: (stepId: string) => leaveOut(db(), device(), stepId),
+	putBack: (stepId: string) => putBack(db(), device(), stepId),
+	addForThisTime: (useId: string, name: string, group: string) =>
+		addForThisTime(db(), device(), useId, name, group),
+	decide: (stepId: string, choice: 'list' | 'once' | null) =>
+		decide(db(), device(), stepId, choice),
+	saveAsChecklist: (todoId: string) => saveAsChecklist(db(), device(), todoId)
 };
