@@ -4,7 +4,7 @@
 
 import type { Db, SqlValue } from '#lib/db/driver.js';
 import { Tx } from '#lib/db/tx.js';
-import { nameKey, type Ingredient } from '#lib/grocery/ingredients.js';
+import { amountText, amountsText, nameKey, type Ingredient } from '#lib/grocery/ingredients.js';
 import {
 	BUILT_IN_STORES,
 	SECTIONS,
@@ -24,13 +24,37 @@ export interface GroceryRow {
 	got_at: number | null;
 	/** The names of the recipes that need it, one on each line. Null when it was added by hand only. */
 	recipes: string | null;
+	/** The amounts it is on the list for, as JSON: one for what was typed, one for each recipe. */
+	parts: string | null;
+}
+
+/**
+ * The amount to show for a thing. When everything it is for is in one unit, that is the amount
+ * on the list. When the units differ ("1 head" for one recipe, "3 cloves" for another), they
+ * cannot be added up, so each is shown: "1 head + 3 clove".
+ */
+export function shownAmount(r: Pick<GroceryRow, 'amount' | 'unit' | 'parts'>): string {
+	const parts = readParts(r.parts);
+	const units = new Set(parts.filter((p) => p.amount !== null).map((p) => p.unit));
+	return units.size > 1 ? amountsText(parts) : amountText(r.amount, r.unit);
+}
+
+function readParts(json: string | null): { amount: number | null; unit: string }[] {
+	if (!json) return [];
+	try {
+		return JSON.parse(json) as { amount: number | null; unit: string }[];
+	} catch {
+		return [];
+	}
 }
 
 /** Everything on the list and in the basket. Things that were cleared away are not in it. */
 export const GROCERY_SQL = `
 SELECT i.id, i.title, g.amount, g.unit, g.section, g.got_at,
 	(SELECT group_concat(s.recipe_title, char(10) ORDER BY s.recipe_title) FROM grocery_sources s
-		WHERE s.item_id = i.id AND s.deleted_at IS NULL AND s.recipe_title <> '') AS recipes
+		WHERE s.item_id = i.id AND s.deleted_at IS NULL AND s.recipe_title <> '') AS recipes,
+	(SELECT json_group_array(json_object('amount', s.amount, 'unit', s.unit)) FROM grocery_sources s
+		WHERE s.item_id = i.id AND s.deleted_at IS NULL) AS parts
 FROM items i JOIN grocery_items g ON g.item_id = i.id
 WHERE i.deleted_at IS NULL AND i.kind = 'grocery' AND g.cleared_at IS NULL
 ORDER BY i.created_at, i.n`;
@@ -99,6 +123,35 @@ export interface Store {
 }
 
 export const OWN_STORES_SQL = `SELECT id, name FROM stores WHERE deleted_at IS NULL ORDER BY position, id`;
+
+/** Gives a store you added another name. */
+export async function renameStore(
+	db: Db,
+	deviceId: string,
+	storeId: string,
+	name: string
+): Promise<void> {
+	const n = name.trim();
+	if (!n) return;
+	const tx = new Tx(deviceId);
+	tx.update('stores', { id: storeId }, { name: n }, null);
+	await tx.commit(db);
+}
+
+/**
+ * Takes away a store you added. If it is the store you are in, the list goes back to the
+ * first of the stores that are always there.
+ */
+export async function removeStore(db: Db, deviceId: string, storeId: string): Promise<void> {
+	const tx = new Tx(deviceId);
+	tx.update('stores', { id: storeId }, { deleted_at: tx.at }, null);
+	tx.raw(
+		"UPDATE meta SET value = ? WHERE key = 'grocery_store' AND value = ?",
+		[BUILT_IN_STORES[0].id, storeId],
+		['meta']
+	);
+	await tx.commit(db);
+}
 export const STORE_ORDER_SQL = `SELECT section FROM store_sections WHERE store_id = ? ORDER BY position`;
 export const CURRENT_STORE_SQL = `SELECT value FROM meta WHERE key = 'grocery_store'`;
 
@@ -225,6 +278,7 @@ export interface NewGrocery {
 
 interface Found {
 	id: string;
+	title: string;
 	deleted_at: number | null;
 	got_at: number | null;
 	cleared_at: number | null;
@@ -257,7 +311,8 @@ function total(sources: readonly { amount: number | null; unit: string }[]): {
 
 /**
  * Puts a thing on the list. A thing with the same name that is already on it gets the amount added.
- * One that was bought before comes back, in the section it had then.
+ * That goes for one in the basket too: it comes back out, and keeps the recipes it is for.
+ * One that was cleared away before comes back, in the section it had then.
  */
 export async function addGrocery(db: Db, deviceId: string, g: NewGrocery): Promise<string | null> {
 	const name = g.name.replace(/\s+/g, ' ').trim();
@@ -272,14 +327,15 @@ export async function addGrocery(db: Db, deviceId: string, g: NewGrocery): Promi
 		amount: g.amount ?? null,
 		unit: g.unit ?? ''
 	};
+	// The names are compared here, not in SQL by the stored key: the rule for "one and many"
+	// has changed before ("apples" did not find "apple"), and stored keys keep the old rule.
 	const found = (
 		await db.query<Found>(
-			`SELECT i.id, i.deleted_at, g.got_at, g.cleared_at, g.unit
+			`SELECT i.id, i.title, i.deleted_at, g.got_at, g.cleared_at, g.unit
 			FROM grocery_items g JOIN items i ON i.id = g.item_id
-			WHERE g.name_key = ? ORDER BY (i.deleted_at IS NULL) DESC, i.created_at DESC LIMIT 1`,
-			[key]
+			ORDER BY (i.deleted_at IS NULL) DESC, i.created_at DESC`
 		)
-	)[0];
+	).find((r) => nameKey(r.title) === key);
 
 	if (!found) {
 		const id = newId(at);
@@ -316,12 +372,12 @@ export async function addGrocery(db: Db, deviceId: string, g: NewGrocery): Promi
 	}
 
 	const id = found.id;
-	const onList = found.deleted_at === null && found.cleared_at === null && found.got_at === null;
+	const onList = found.deleted_at === null && found.cleared_at === null;
 	let sources: SourceRow[] = [];
 	if (onList) {
 		sources = await db.query<SourceRow>(LIVE_SOURCES_SQL, [id]);
 	} else {
-		// It was bought, or cleared away: this is a new trip, so what it was for then is over.
+		// It was cleared away: this is a new trip, so what it was for then is over.
 		tx.raw(
 			'UPDATE grocery_sources SET deleted_at = ? WHERE item_id = ? AND deleted_at IS NULL',
 			[at, id],
@@ -350,7 +406,7 @@ export async function addGrocery(db: Db, deviceId: string, g: NewGrocery): Promi
 	tx.update(
 		'grocery_items',
 		{ item_id: id },
-		{ ...total(sources), got_at: null, cleared_at: null, section: g.section },
+		{ ...total(sources), name_key: key, got_at: null, cleared_at: null, section: g.section },
 		null,
 		id
 	);
@@ -374,6 +430,59 @@ export async function setSection(
 ): Promise<void> {
 	const tx = new Tx(deviceId);
 	tx.update('grocery_items', { item_id: id }, { section }, null, id);
+	await tx.commit(db);
+}
+
+export interface GroceryPatch {
+	name?: string;
+	/** The amount as it should read on the list. null: no amount. */
+	amount?: number | null;
+	unit?: string;
+	section?: string;
+}
+
+/**
+ * Changes a thing on the list: its name, its amount, or where it is in the store.
+ * The amount that is typed is what the list shows. What recipes need stays as it is, so
+ * taking a recipe off later still takes off the right amount.
+ */
+export async function updateGrocery(
+	db: Db,
+	deviceId: string,
+	id: string,
+	patch: GroceryPatch
+): Promise<void> {
+	const tx = new Tx(deviceId);
+	const name = patch.name?.replace(/\s+/g, ' ').trim();
+	if (name) tx.update('items', { id }, { title: name }, id);
+	const row: Record<string, string | number | null | undefined> = {
+		name_key: name ? nameKey(name) : undefined,
+		section: patch.section
+	};
+	if (patch.amount !== undefined) {
+		const unit = patch.amount === null ? '' : (patch.unit ?? '');
+		row.amount = patch.amount;
+		row.unit = unit;
+		// The part that was typed by hand is the amount less what the recipes need in that unit.
+		const sources = await db.query<SourceRow>(LIVE_SOURCES_SQL, [id]);
+		const fromRecipes = sources
+			.filter((s) => s.recipe_title !== '' && s.amount !== null && s.unit === unit)
+			.reduce((sum, s) => sum + s.amount!, 0);
+		const byHand = patch.amount === null ? null : Math.max(0, patch.amount - fromRecipes);
+		// A thing that was typed in twice has two such parts. The amount typed now replaces them all.
+		const [own, ...more] = sources.filter((s) => s.recipe_title === '');
+		for (const s of more) tx.update('grocery_sources', { id: s.id }, { deleted_at: tx.at }, null);
+		if (own) tx.update('grocery_sources', { id: own.id }, { amount: byHand, unit }, null);
+		else if (byHand) {
+			tx.insert(
+				'grocery_sources',
+				{ id: newId(tx.at), item_id: id, amount: byHand, unit, created_at: tx.at },
+				null
+			);
+		}
+	}
+	tx.update('grocery_items', { item_id: id }, row, null, id);
+	if (tx.stmts.length === 0) return;
 	await tx.commit(db);
 }
 
@@ -414,16 +523,32 @@ export interface NewRecipe {
 	things: Ingredient[];
 }
 
+/**
+ * A name for a pasted recipe that was given none: "Pasted recipe", then "Pasted recipe 2", and
+ * so on, the first that no recipe on the list has. Recipes are told apart by name, so two
+ * with the same name would be taken for one.
+ */
+async function freeRecipeName(db: Db): Promise<string> {
+	const taken = new Set(
+		(await db.query<{ title: string }>(LIST_RECIPES_SQL)).map((r) => r.title.toLowerCase())
+	);
+	for (let n = 1; ; n++) {
+		const name = n === 1 ? 'Pasted recipe' : `Pasted recipe ${n}`;
+		if (!taken.has(name.toLowerCase())) return name;
+	}
+}
+
 /** Puts the things of a recipe on the list. Returns how many things it put there. */
 export async function addRecipe(db: Db, deviceId: string, r: NewRecipe): Promise<number> {
 	let n = 0;
 	const at = Date.now();
+	const title = r.title.trim() || (await freeRecipeName(db));
 	for (const t of r.things) {
 		const id = await addGrocery(db, deviceId, {
 			name: t.name,
 			amount: t.amount,
 			unit: t.unit,
-			recipe: { itemId: r.itemId, title: r.title, serves: r.serves },
+			recipe: { itemId: r.itemId, title, serves: r.serves },
 			at: at + n
 		});
 		if (id) n++;

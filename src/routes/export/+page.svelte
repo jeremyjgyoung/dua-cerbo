@@ -18,6 +18,8 @@
 		'todo',
 		'project',
 		'checklist',
+		'grocery',
+		'buy',
 		'event',
 		'journal',
 		'note',

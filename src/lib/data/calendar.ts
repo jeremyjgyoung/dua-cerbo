@@ -24,6 +24,8 @@ ORDER BY e.day, e.time`;
 
 export interface PlanTodoRow {
 	id: string;
+	/** 'todo', or 'buy' for a thing to buy by that day. */
+	kind: 'todo' | 'buy';
 	title: string;
 	due_day: Day;
 	due_time: string | null;
@@ -31,11 +33,11 @@ export interface PlanTodoRow {
 	done_at: number | null;
 }
 
-/** To-dos planned for the days of a range. Habits are not on the plan. */
+/** To-dos planned for the days of a range, and things to buy by one of them. Habits are not on the plan. */
 export const PLAN_TODOS_SQL = `
-SELECT i.id, i.title, t.due_day, t.due_time, t.duration_min, t.done_at
+SELECT i.id, i.kind, i.title, t.due_day, t.due_time, t.duration_min, t.done_at
 FROM items i JOIN todos t ON t.item_id = i.id
-WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.due_day >= ? AND t.due_day <= ?
+WHERE i.deleted_at IS NULL AND i.kind IN ('todo', 'buy') AND t.repeat IS NULL AND t.due_day >= ? AND t.due_day <= ?
 ORDER BY t.due_day, t.due_time`;
 
 export const PLAN_TABLES = ['items', 'events', 'todos'] as const;

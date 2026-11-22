@@ -83,6 +83,47 @@ export const shortDay = (day: Day) => `${weekdayShort(day)} ${dayOfMonth(day)}`;
 export const dateText = (day: Day) => `${weekdayShort(day)} ${dayOfMonth(day)} ${monthShort(day)}`;
 
 /** "09:05" from a timestamp, in local time. */
+const MONTH_WORDS = [
+	'jan',
+	'feb',
+	'mar',
+	'apr',
+	'may',
+	'jun',
+	'jul',
+	'aug',
+	'sep',
+	'oct',
+	'nov',
+	'dec'
+];
+
+/**
+ * The day that "11 dec", "dec 11" or "11 december" means: the next such date, today or later.
+ * Returns null for words that are no date, and for a date that does not exist (31 feb).
+ */
+export function dayFromDateWords(words: string, today: Day): Day | null {
+	const m =
+		/^\s*(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,9})\.?\s*$/i.exec(words) ??
+		/^\s*([a-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*$/i.exec(words);
+	if (!m) return null;
+	const [dayText, monthText] = /^\d/.test(m[1]) ? [m[1], m[2]] : [m[2], m[1]];
+	const word = monthText.toLowerCase();
+	const month = MONTH_WORDS.findIndex(
+		(w, i) => word === w || word === MONTHS[i].toLowerCase() || (word === 'sept' && w === 'sep')
+	);
+	const date = Number(dayText);
+	if (month < 0 || date < 1) return null;
+	const year = fromDay(today).getFullYear();
+	for (const y of [year, year + 1]) {
+		const d = new Date(y, month, date);
+		if (d.getMonth() !== month) return null;
+		const day = toDay(d);
+		if (day >= today) return day;
+	}
+	return null;
+}
+
 export function clockTime(ms: number): string {
 	const d = new Date(ms);
 	return `${pad(d.getHours())}:${pad(d.getMinutes())}`;

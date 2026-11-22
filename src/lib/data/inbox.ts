@@ -74,8 +74,9 @@ export async function sortCapture(
 
 	if (kind === 'grocery') {
 		// The thing goes on the grocery list, where one of the same name may already be. The capture is put away.
+		// A capture that cannot be read as a thing to get stays in the inbox: nothing is lost.
 		const thing = parseIngredient(capture.title);
-		if (thing) await addGrocery(db, deviceId, thing);
+		if (!thing || !(await addGrocery(db, deviceId, thing))) return;
 		const away = new Tx(deviceId);
 		away.update('items', { id }, { deleted_at: away.at }, id);
 		await away.commit(db);

@@ -213,7 +213,17 @@
 		'journals'
 	]);
 	const lensGroups = $derived.by(() => {
-		const order: ItemKind[] = ['todo', 'note', 'journal', 'saved', 'event', 'capture'];
+		const order: ItemKind[] = [
+			'project',
+			'todo',
+			'checklist',
+			'buy',
+			'note',
+			'journal',
+			'saved',
+			'event',
+			'capture'
+		];
 		return order
 			.map((kind) => ({ kind, items: tagItems.rows.filter((r) => r.kind === kind) }))
 			.filter((g) => g.items.length > 0);

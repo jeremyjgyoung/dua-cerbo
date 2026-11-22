@@ -18,12 +18,13 @@
 		allStores,
 		bySection,
 		orderOf,
+		shownAmount,
 		type GroceryRow,
 		type ListRecipe
 	} from '#lib/data/grocery.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { itemHref } from '#lib/design/links.js';
-	import { amountText, parseIngredient } from '#lib/grocery/ingredients.js';
+	import { amountText, parseAmount, parseIngredient } from '#lib/grocery/ingredients.js';
 	import { SECTIONS, type Section } from '#lib/grocery/sections.js';
 
 	const items = liveQuery<GroceryRow>(GROCERY_SQL, () => [], GROCERY_TABLES);
@@ -60,6 +61,41 @@
 		draft = '';
 		await actions.addGrocery({ name: thing.name, amount: thing.amount, unit: thing.unit });
 	}
+	// One thing at a time can be opened to change its name, its amount and its section.
+	// On a phone this is also where a thing is taken off the list.
+	let editing = $state<string | null>(null);
+	let badAmount = $state(false);
+	async function saveEdit(e: SubmitEvent, it: GroceryRow) {
+		e.preventDefault();
+		const form = e.currentTarget as HTMLFormElement;
+		const field = (name: string) =>
+			(form.elements.namedItem(name) as HTMLInputElement | HTMLSelectElement).value;
+		const amount = parseAmount(field('amount'));
+		badAmount = amount === null;
+		if (!amount) return;
+		const name = field('name').trim();
+		const was = amountText(it.amount, it.unit);
+		await actions.updateGrocery(it.id, {
+			name: name && name !== it.title ? name : undefined,
+			// Only an amount that was changed is written: one that came from recipes stays theirs.
+			...(amountText(amount.amount, amount.unit) === was ? {} : amount),
+			section: field('section')
+		});
+		editing = null;
+	}
+	async function takeOff(id: string) {
+		editing = null;
+		await actions.removeGrocery(id);
+	}
+	function saveStoreName(e: Event) {
+		const value = (e.currentTarget as HTMLInputElement).value.trim();
+		if (value && value !== store.name) void actions.renameStore(store.id, value);
+	}
+	async function removeStore() {
+		if (!confirm(`Take away the store "${store.name}" and its order? The list stays.`)) return;
+		await actions.removeStore(store.id);
+	}
+
 	let newStore = $state('');
 	async function addStore(e: SubmitEvent) {
 		e.preventDefault();
@@ -130,7 +166,7 @@
 						/>
 						<span class="name">{it.title}</span>
 						{#if it.recipes}<span class="recipe">{recipeChip(it)}</span>{/if}
-						<span class="qty mono">{amountText(it.amount, it.unit)}</span>
+						<span class="qty mono">{shownAmount(it)}</span>
 						<label class="sr-only" for={`sec-${it.id}`}>Where {it.title} is in the store</label>
 						<select
 							id={`sec-${it.id}`}
@@ -142,9 +178,33 @@
 						</select>
 						<button
 							type="button"
+							class="pen"
+							aria-label={`Change ${it.title}`}
+							aria-expanded={editing === it.id}
+							onclick={() => {
+								badAmount = false;
+								editing = editing === it.id ? null : it.id;
+							}}
+						>
+							<svg
+								aria-hidden="true"
+								width="13"
+								height="13"
+								viewBox="0 0 13 13"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.4"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							>
+								<path d="M2 11l.6-2.6L9.2 1.8l2 2L4.6 10.4zM8 3l2 2" />
+							</svg>
+						</button>
+						<button
+							type="button"
 							class="x"
 							aria-label={`Take ${it.title} off the list`}
-							onclick={() => actions.removeGrocery(it.id)}
+							onclick={() => takeOff(it.id)}
 						>
 							<svg
 								aria-hidden="true"
@@ -160,6 +220,41 @@
 							</svg>
 						</button>
 					</div>
+					{#if editing === it.id}
+						<form class="edit" onsubmit={(e) => saveEdit(e, it)}>
+							<label class="sr-only" for={`en-${it.id}`}>Name</label>
+							<input id={`en-${it.id}`} class="e-name" name="name" type="text" value={it.title} />
+							<label class="sr-only" for={`ea-${it.id}`}>Amount of {it.title}</label>
+							<input
+								id={`ea-${it.id}`}
+								class="e-amount mono"
+								name="amount"
+								type="text"
+								placeholder="amount: 2, 500 g"
+								autocapitalize="off"
+								aria-invalid={badAmount}
+								value={amountText(it.amount, it.unit)}
+							/>
+							<label class="sr-only" for={`es-${it.id}`}>Where it is in the store</label>
+							<select id={`es-${it.id}`} class="mono" name="section" value={it.section}>
+								{#each SECTIONS as s (s)}<option value={s}>{s}</option>{/each}
+							</select>
+							<span class="e-buttons" data-area="tasks">
+								<button type="submit" class="btn small solid">Save</button>
+								<button type="button" class="btn small quiet" onclick={() => (editing = null)}>
+									Cancel
+								</button>
+								<button type="button" class="link" onclick={() => takeOff(it.id)}>
+									Take it off the list
+								</button>
+							</span>
+							{#if badAmount}
+								<p class="bad" role="alert">
+									Write the amount as a number, with a unit if it has one: 2, 500 g, 1 bag.
+								</p>
+							{/if}
+						</form>
+					{/if}
 				{/each}
 			{:else}
 				{#if items.ready}
@@ -186,7 +281,7 @@
 							onchange={() => void actions.setGot(it.id, false)}
 						/>
 						<span class="name">{it.title}</span>
-						<span class="qty mono">{amountText(it.amount, it.unit)}</span>
+						<span class="qty mono">{shownAmount(it)}</span>
 					</div>
 				{/each}
 			{/if}
@@ -309,6 +404,21 @@
 					Each store starts with its usual layout. Shops differ, so move a section until the order
 					matches yours. The list follows.
 				</p>
+				{#if store.own}
+					<div class="own-store">
+						{#key store.id}
+							<label for="g-store-name">Name of this store</label>
+							<input
+								id="g-store-name"
+								type="text"
+								value={store.name}
+								onblur={saveStoreName}
+								onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+							/>
+						{/key}
+						<button type="button" class="link" onclick={removeStore}>Take this store away</button>
+					</div>
+				{/if}
 				<div class="row-buttons">
 					{#if changed}
 						<button
@@ -482,6 +592,66 @@
 	.sec:focus {
 		border-color: var(--line);
 	}
+	.edit {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 14px 12px 44px;
+		border-top: 1px dashed var(--dash);
+		background: var(--tasks-wash);
+	}
+	.edit input,
+	.edit select {
+		min-width: 0;
+		min-height: 40px;
+		padding: 0 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-s);
+		background: var(--panel);
+	}
+	.e-name {
+		flex: 2 1 160px;
+	}
+	.e-amount {
+		flex: 1 1 110px;
+		font-size: 13px;
+	}
+	.e-amount[aria-invalid='true'] {
+		border-color: var(--journal-dark);
+	}
+	.edit select {
+		flex: 1 1 130px;
+		font-size: 12px;
+	}
+	.e-buttons {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		flex-basis: 100%;
+	}
+	.bad {
+		flex-basis: 100%;
+		font-size: 13px;
+		color: var(--journal-dark);
+	}
+	.own-store {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+	}
+	.own-store input {
+		flex: 1 1 140px;
+		min-width: 0;
+		min-height: 36px;
+		padding: 0 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-s);
+		background: var(--panel);
+	}
+	.pen,
 	.x,
 	.icon {
 		flex: 0 0 34px;
@@ -493,9 +663,15 @@
 		border-radius: var(--radius-s);
 		color: var(--ink-2);
 	}
+	.pen,
 	.x {
 		border: 0;
 		background: none;
+	}
+	.pen:hover,
+	.pen[aria-expanded='true'] {
+		color: var(--tasks-dark);
+		background: var(--tasks-tint);
 	}
 	.icon {
 		border: 1px solid var(--line);
@@ -626,8 +802,16 @@
 		.recipe {
 			display: none;
 		}
+		/* The pen stays: it opens the name, the amount, the section, and "take it off the list". */
 		.row {
-			padding-right: 14px;
+			padding-right: 6px;
+		}
+		.pen {
+			flex-basis: 44px;
+			height: 44px;
+		}
+		.edit {
+			padding-left: 14px;
 		}
 		.qty {
 			flex-basis: auto;

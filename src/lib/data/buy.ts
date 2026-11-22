@@ -4,7 +4,7 @@
 
 import type { Db } from '#lib/db/driver.js';
 import { Tx, type Row } from '#lib/db/tx.js';
-import { addDays, isoWeekday, type Day } from '#lib/utils/dates.js';
+import { addDays, dayFromDateWords, isoWeekday, type Day } from '#lib/utils/dates.js';
 import { newId } from '#lib/utils/ids.js';
 import { PEOPLE_COL, TAGS_COL, mentionPeople, tagItem } from './refs';
 import { hostOf } from './saved';
@@ -97,6 +97,9 @@ const URL_RE = /(^|\s)(https?:\/\/\S+)/i;
 const PRICE_RE = /(^|\s)([$€£]\d{1,7}(?:[.,]\d{1,2})?|\d{1,7}(?:[.,]\d{1,2})?[$€£])(?=\s|$)/;
 const BY_RE =
 	/(^|\s)by\s+(today|tomorrow|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)(?=\s|$)/i;
+// "by 11 dec", "by dec 11", "by 3rd of march"
+const BY_DATE_RE =
+	/(^|\s)by\s+(\d{1,2}(?:st|nd|rd|th)?\s+(?:of\s+)?[a-z]{3,9}|[a-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?)(?=\s|$)/i;
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
 /**
@@ -112,6 +115,20 @@ export function parseClip(text: string, today: Day): Clip {
 	};
 	const url = take(URL_RE);
 	const price = take(PRICE_RE);
+	// A date first ("by 11 dec"), then a day word ("by fri"). Words after "by" that are neither
+	// stay in the name: "a book by Dec Smith" is not a date unless a number follows.
+	const dateWords = BY_DATE_RE.exec(rest);
+	const date = dateWords ? dayFromDateWords(dateWords[2].replace(/\s+of\s+/i, ' '), today) : null;
+	if (dateWords && date) {
+		rest = rest.slice(0, dateWords.index) + ' ' + rest.slice(dateWords.index + dateWords[0].length);
+		return {
+			name: rest.replace(/\s+/g, ' ').trim(),
+			url: url ? url[2] : null,
+			price: price ? parsePrice(price[2]) : null,
+			dueDay: date,
+			dueWord: dateWords[2].toLowerCase().replace(/\s+/g, ' ')
+		};
+	}
 	const by = take(BY_RE);
 	let dueDay: Day | undefined;
 	if (by) {
@@ -188,7 +205,21 @@ export interface BuyPatch {
 	state?: BuyState;
 	due_day?: Day | null;
 	tags?: string[];
+	/** The handles of the people it is for. An empty list takes them all off. */
+	people?: string[];
 }
+
+/**
+ * Clips that a search for some text should also find: by the shop and by the link, which are
+ * not in the text that the search index holds. The parameter is a LIKE pattern, twice.
+ */
+export const BUY_FIND_SQL = `
+SELECT i.id, i.kind, i.title, substr(i.body, 1, 140) AS body, NULL AS day
+FROM items i JOIN buys b ON b.item_id = i.id
+WHERE i.deleted_at IS NULL AND i.kind = 'buy'
+	AND (b.shop LIKE ? ESCAPE '\\' OR b.url LIKE ? ESCAPE '\\')
+ORDER BY i.created_at DESC
+LIMIT 4`;
 
 export async function updateBuy(
 	db: Db,
@@ -216,5 +247,14 @@ export async function updateBuy(
 		);
 		await tagItem(db, tx, id, patch.tags);
 	}
+	if (patch.people) {
+		tx.raw(
+			'UPDATE item_people SET deleted_at = ? WHERE item_id = ? AND deleted_at IS NULL',
+			[tx.at, id],
+			['item_people']
+		);
+		await mentionPeople(db, tx, id, patch.people);
+	}
+	if (tx.stmts.length === 0) return;
 	await tx.commit(db);
 }

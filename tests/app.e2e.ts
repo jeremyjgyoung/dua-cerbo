@@ -388,6 +388,44 @@ test('the grocery list follows the store, has a basket, and takes a recipe', asy
 	await expect(page.getByText('added to Grocery: oat milk 2, in Dairy and eggs')).toBeVisible();
 	await expect(list.locator('.row', { hasText: 'Oat milk' }).locator('.qty')).toHaveText('4');
 
+	// One or many is the same thing: "apples" adds to "apple".
+	await page.getByLabel('Add to the grocery list').fill('apple x2');
+	await page.getByLabel('Add to the grocery list').press('Enter');
+	await page.getByLabel('Add to the grocery list').fill('apples x3');
+	await page.getByLabel('Add to the grocery list').press('Enter');
+	await expect(list.locator('.row', { hasText: 'Apple' })).toHaveCount(1);
+	await expect(list.locator('.row', { hasText: 'Apple' }).locator('.qty')).toHaveText('5');
+
+	// A thing can get another name and amount. An amount that cannot be read is said so.
+	await list.getByRole('button', { name: 'Change Apple' }).click();
+	await page.getByLabel('Amount of Apple').fill('lots');
+	await list.getByRole('button', { name: 'Save' }).click();
+	await expect(list.getByText('Write the amount as a number')).toBeVisible();
+	await page.getByLabel('Amount of Apple').fill('1 bag');
+	await list.getByLabel('Name', { exact: true }).fill('Green apples');
+	await list.getByRole('button', { name: 'Save' }).click();
+	await expect(list.locator('.row', { hasText: 'Green apples' }).locator('.qty')).toHaveText(
+		'1 bag'
+	);
+	await list.getByRole('button', { name: 'Change Green apples' }).click();
+	await list.getByRole('button', { name: 'Take it off the list' }).click();
+	await expect(list.locator('.row', { hasText: 'Green apples' })).toHaveCount(0);
+
+	// A store of your own can get another name, and be taken away.
+	await page.getByLabel('Name of a new store').fill('Corner shop');
+	await page.getByLabel('Name of a new store').press('Enter');
+	await expect(page.getByRole('button', { name: 'Corner shop' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await page.getByLabel('Name of this store').fill('Market hall');
+	await page.getByLabel('Name of this store').press('Enter');
+	await expect(page.getByRole('button', { name: 'Market hall' })).toBeVisible();
+	page.once('dialog', (d) => d.accept());
+	await page.getByRole('button', { name: 'Take this store away' }).click();
+	await expect(page.getByRole('button', { name: 'Market hall' })).toHaveCount(0);
+	await page.getByRole('button', { name: 'Costco' }).click();
+
 	// A tick puts a thing in the basket, and the basket can be cleared.
 	await list.getByRole('checkbox', { name: 'Got: Oat milk' }).click();
 	await expect(list.getByText('in the basket · 3')).toBeVisible();
@@ -466,6 +504,25 @@ test('a clip to buy keeps its price and link, and is ticked when bought', async 
 	await page.getByRole('button', { name: /Clip it/ }).click();
 	await expect(page.locator('#b-title')).toHaveValue('Bike lights');
 	await expect(page.locator('#b-price')).toHaveValue('€35');
+
+	// A price that cannot be read is said so, and the old one stays. Who it is for can be set.
+	await page.locator('#b-price').fill('about forty');
+	await page.locator('#b-price').press('Enter');
+	await expect(page.getByText('Not a price.')).toBeVisible();
+	await page.reload();
+	await expect(page.locator('#b-price')).toHaveValue('€35', { timeout: 20_000 });
+	await page.locator('#b-for').fill('@sam');
+	await page.locator('#b-for').press('Enter');
+	await expect(page.getByText('a mention. They cannot see this.')).toBeVisible();
+
+	// The bar reads a date after "by", and search finds a clip by its shop.
+	await bar(page).fill('/buy ski gloves $40 https://snowshop.example/gloves by 11 dec #gift');
+	await bar(page).press('Enter');
+	await expect(page.getByRole('link', { name: 'ski gloves' })).toBeVisible();
+	await bar(page).fill('snowshop');
+	await expect(page.getByRole('link', { name: /ski gloves/ }).first()).toBeVisible();
+	await page.goto('/tags/gift');
+	await expect(page.getByRole('link', { name: 'ski gloves' })).toBeVisible({ timeout: 20_000 });
 });
 
 test('the timer tracks time on a to-do, stays on every screen, and survives a reload', async ({

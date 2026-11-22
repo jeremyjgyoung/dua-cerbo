@@ -31,9 +31,8 @@
 	let pastedName = $state('');
 
 	const recipe = $derived(parseRecipeText(from === 'mine' ? (picked?.body ?? '') : pasted));
-	const title = $derived(
-		from === 'mine' ? (picked?.title ?? '') : pastedName.trim() || 'A pasted recipe'
-	);
+	// A pasted recipe with no name gets one when it is added: "Pasted recipe", "Pasted recipe 2".
+	const title = $derived(from === 'mine' ? (picked?.title ?? '') : pastedName.trim());
 
 	// How many you cook for. Until you change it, it is what the recipe is written for.
 	let people = $state<number | null>(null);

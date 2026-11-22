@@ -172,13 +172,16 @@
 			<div class="loose">
 				{#each loose as t (t.id)}
 					<div class="item">
-						<a href={resolve('/tasks') + `?item=${t.id}`}>{t.title}</a>
+						<a href={resolve(t.kind === 'buy' ? '/tasks/buy' : '/tasks') + `?item=${t.id}`}>
+							{t.title}
+						</a>
 						<span class="sub mono">
-							{t.due_day === today ? 'today' : shortDay(t.due_day)}{t.duration_min
-								? ' · ' + durationText(t.duration_min)
-								: ''}
+							{t.kind === 'buy' ? 'to buy by ' : ''}{t.due_day === today
+								? 'today'
+								: shortDay(t.due_day)}{t.duration_min ? ' · ' + durationText(t.duration_min) : ''}
 						</span>
-						<label class="place">
+						<!-- A thing to buy has a day and no hour, so it is not placed on the grid. -->
+						<label class="place" hidden={t.kind === 'buy'}>
 							<span class="mono">set a time</span>
 							<input
 								type="time"

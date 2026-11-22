@@ -20,6 +20,14 @@ describe('a capture in the inbox', () => {
 		expect(await db.query(INBOX_SQL)).toEqual([]);
 	});
 
+	it('stays in the inbox when it cannot be read as a thing to get', async () => {
+		const db = await openTestDb();
+		const id = await addItem(db, DEVICE, { kind: 'capture', title: '500 g' });
+		await sortCapture(db, DEVICE, id, 'grocery', TODAY);
+		expect(await db.query<GroceryRow>(GROCERY_SQL)).toEqual([]);
+		expect(await db.query(INBOX_SQL)).toHaveLength(1);
+	});
+
 	it('can become a clip in To buy, and keeps its link', async () => {
 		const db = await openTestDb();
 		const id = await addItem(db, DEVICE, {

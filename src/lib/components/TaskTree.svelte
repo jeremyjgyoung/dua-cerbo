@@ -31,6 +31,15 @@
 	const rows = $derived(flatten(buildTree(todos, below.rows), openSteps.isShut));
 
 	let tree: HTMLElement;
+	// The row that was moved with the keyboard keeps the cursor. The list is drawn again a
+	// moment after the move is saved, and a row that changes place loses the cursor, so the
+	// cursor is put back each time the rows are drawn, for a short while after the move.
+	let moved: string | null = null;
+	let forget: ReturnType<typeof setTimeout> | undefined;
+	$effect(() => {
+		void rows;
+		if (moved) tree?.querySelector<HTMLElement>(`[data-todo="${moved}"] a`)?.focus();
+	});
 	const MOVES = ['ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown'];
 
 	/**
@@ -49,9 +58,10 @@
 		if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
 			const id = row.todo.id;
 			if (!(await actions.moveTodo(id, e.key === 'ArrowUp' ? -1 : 1))) return;
-			// The row was drawn again in its new place: put the cursor back on it.
+			moved = id;
+			clearTimeout(forget);
+			forget = setTimeout(() => (moved = null), 1500);
 			await tick();
-			await new Promise((drawn) => requestAnimationFrame(drawn));
 			tree.querySelector<HTMLElement>(`[data-todo="${id}"] a`)?.focus();
 			return;
 		}

@@ -25,7 +25,7 @@
 		type PersonHit,
 		type TagHit
 	} from '#lib/data/search.js';
-	import { parseClip, priceText } from '#lib/data/buy.js';
+	import { BUY_FIND_SQL, parseClip, priceText } from '#lib/data/buy.js';
 	import { CHECKLISTS_SQL, readChecklistAsk, type ChecklistAsk } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
 	import { FIND_OPEN_TODO_SQL, FIND_TODO_SQL } from '#lib/data/tasks.js';
@@ -177,6 +177,15 @@
 				if (q) {
 					h = await db().query<Hit>(SEARCH_SQL, [q, 4]);
 					total = (await db().query<{ n: number }>(SEARCH_COUNT_SQL, [q]))[0].n;
+				}
+				if (p.query.trim().length >= 3) {
+					// A clip is also found by its shop and its link, which the search index does not hold.
+					const like = likeContains(p.query.trim());
+					const clips = (await db().query<Hit>(BUY_FIND_SQL, [like, like])).filter(
+						(c) => !h.some((x) => x.id === c.id)
+					);
+					total += clips.length;
+					h = [...h, ...clips].slice(0, 4);
 				}
 				t = await db().query<TagHit>(TAGS_FIND_SQL, [likeContains(p.query.toLowerCase()), 2]);
 			} else if (p.mode === 'tag') {

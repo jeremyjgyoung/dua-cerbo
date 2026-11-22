@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { openTestDb } from '#lib/db/test-db.js';
+import { dayFromDateWords } from '#lib/utils/dates.js';
+import { PLAN_TODOS_SQL, type PlanTodoRow } from './calendar';
+import { likeContains, type Hit } from './search';
+import { TAGS_ALL_SQL, type TagRow } from './tags';
 import {
 	BUYS_SQL,
 	BUY_COUNT_SQL,
+	BUY_FIND_SQL,
 	BUY_SQL,
 	addBuy,
 	parseClip,
@@ -56,6 +61,78 @@ describe('what is typed after /buy', () => {
 			name: '',
 			url: 'https://shop.example/lamp'
 		});
+	});
+});
+
+describe('a date after "by"', () => {
+	it('is the next such date, today or later', () => {
+		expect(dayFromDateWords('11 dec', TODAY)).toBe('2026-12-11');
+		expect(dayFromDateWords('Dec 11', TODAY)).toBe('2026-12-11');
+		expect(dayFromDateWords('3rd march', TODAY)).toBe('2027-03-03');
+		expect(dayFromDateWords('20 november', TODAY)).toBe(TODAY);
+		expect(dayFromDateWords('19 nov', TODAY)).toBe('2027-11-19');
+		expect(dayFromDateWords('31 feb', TODAY)).toBeNull();
+		expect(dayFromDateWords('11 smith', TODAY)).toBeNull();
+	});
+
+	it('is read out of what is typed after /buy', () => {
+		expect(parseClip('ski gloves $40 by 11 dec', TODAY)).toMatchObject({
+			name: 'ski gloves',
+			dueDay: '2026-12-11',
+			dueWord: '11 dec'
+		});
+		expect(parseClip('gift for sam by dec 19 #gift', TODAY)).toMatchObject({
+			dueDay: '2026-12-19'
+		});
+		expect(parseClip('lamp by 3rd of march', TODAY).dueDay).toBe('2027-03-03');
+		// Words after "by" that are no date stay in the name.
+		expect(parseClip('a book by 12 monkeys', TODAY)).toMatchObject({
+			name: 'a book by 12 monkeys',
+			dueDay: undefined
+		});
+		expect(parseClip('rain jacket by fri', TODAY).dueDay).toBe('2026-11-27');
+	});
+});
+
+describe('a clip, beyond its own screen', () => {
+	it('can be for someone, and that can be changed', async () => {
+		const db = await openTestDb();
+		const id = (await addBuy(db, DEVICE, { title: 'Scarf', people: ['sam'], at: NOW }))!;
+		const people = async () => (await db.query<BuyRow>(BUY_SQL, [id]))[0].people;
+		expect(await people()).toBe('sam');
+		await updateBuy(db, DEVICE, id, { people: ['ana', 'sam'] });
+		expect(await people()).toBe('ana sam');
+		await updateBuy(db, DEVICE, id, { people: [] });
+		expect(await people()).toBeNull();
+		// A person who was taken off can be put back.
+		await updateBuy(db, DEVICE, id, { people: ['sam'] });
+		expect(await people()).toBe('sam');
+	});
+
+	it('is found by its shop and its link, counts for its tag, and is on the week', async () => {
+		const db = await openTestDb();
+		const id = (await addBuy(db, DEVICE, {
+			title: 'Rain jacket',
+			url: 'https://www.patagonia.com/product/torrentshell',
+			dueDay: '2026-11-23',
+			tags: ['gift'],
+			at: NOW
+		}))!;
+		await addBuy(db, DEVICE, { title: 'Desk lamp', shop: 'Corner shop', at: NOW + 1 });
+		const find = async (text: string) =>
+			(await db.query<Hit>(BUY_FIND_SQL, [likeContains(text), likeContains(text)])).map(
+				(h) => h.title
+			);
+		expect(await find('patagonia')).toEqual(['Rain jacket']);
+		expect(await find('torrentshell')).toEqual(['Rain jacket']);
+		expect(await find('corner')).toEqual(['Desk lamp']);
+		expect(await find('nothing')).toEqual([]);
+
+		const gift = (await db.query<TagRow>(TAGS_ALL_SQL)).find((t) => t.name === 'gift')!;
+		expect([gift.total, gift.buy]).toEqual([1, 1]);
+
+		const week = await db.query<PlanTodoRow>(PLAN_TODOS_SQL, ['2026-11-23', '2026-11-29']);
+		expect(week.map((t) => [t.id, t.kind, t.due_time])).toEqual([[id, 'buy', null]]);
 	});
 });
 

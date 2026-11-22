@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
 	amountText,
+	amountsText,
 	isStaple,
 	nameKey,
+	parseAmount,
 	parseIngredient,
 	parseRecipeText,
-	scaleAmount
+	scaleAmount,
+	servesOf
 } from './ingredients';
 import { BUILT_IN_STORES, SECTIONS, fullOrder, sectionFor } from './sections';
 
@@ -90,7 +93,82 @@ describe('an ingredient line', () => {
 	});
 });
 
+describe('one and many', () => {
+	it('have the same name to compare, whatever the ending', () => {
+		const same = (a: string, b: string) => expect(nameKey(a)).toBe(nameKey(b));
+		same('apple', 'Apples');
+		same('orange', 'oranges');
+		same('lime', 'limes');
+		same('red grape', 'Red grapes');
+		same('tomato', 'tomatoes');
+		same('peach', 'peaches');
+		same('box', 'boxes');
+		same('berry', 'berries');
+		same('cookie', 'cookies');
+		same('pie', 'pies');
+		// Words that end in "s" as they are stay as they are.
+		expect(nameKey('hummus')).toBe('hummus');
+		expect(nameKey('couscous')).toBe('couscous');
+		expect(nameKey('asparagus')).toBe('asparagus');
+		expect(nameKey('swiss')).toBe('swiss');
+		expect(nameKey('gas')).toBe('gas');
+		// Only the last word changes.
+		expect(nameKey('Peas and carrots')).toBe('peas and carrot');
+	});
+
+	it('read an amount on its own, and add up amounts by their unit', () => {
+		expect(parseAmount('')).toEqual({ amount: null, unit: '' });
+		expect(parseAmount('2')).toEqual({ amount: 2, unit: '' });
+		expect(parseAmount('500 g')).toEqual({ amount: 500, unit: 'g' });
+		expect(parseAmount('1 1/2 cups')).toEqual({ amount: 1.5, unit: 'cup' });
+		expect(parseAmount('lots')).toBeNull();
+		expect(parseAmount('2 big ones')).toBeNull();
+
+		expect(
+			amountsText([
+				{ amount: 1, unit: 'head' },
+				{ amount: 3, unit: 'clove' },
+				{ amount: 1, unit: 'head' },
+				{ amount: null, unit: '' }
+			])
+		).toBe('2 head + 3 clove');
+		expect(amountsText([])).toBe('');
+	});
+});
+
 describe('the text of a recipe', () => {
+	it('takes "for 4" as servings only when it is about people', () => {
+		expect(servesOf('Serves 6')).toBe(6);
+		expect(servesOf('Servings: 2')).toBe(2);
+		expect(servesOf('Dinner for 4')).toBe(4);
+		expect(servesOf('Enough for 8 people')).toBe(8);
+		expect(servesOf('Simmer for 20 minutes')).toBeNull();
+		expect(servesOf('Bake for 45 min, then rest for 10')).toBeNull();
+		const soup = parseRecipeText('500 g lentils\n2 onions\nSimmer for 20 minutes.');
+		expect(soup.serves).toBe(4);
+	});
+
+	it('leaves the numbered steps of the method out when there is no heading', () => {
+		const r = parseRecipeText(
+			[
+				'Lentil soup, for 6',
+				'500 g red lentils',
+				'4 carrots',
+				'- 1 onion',
+				'1. Fry the onion and the carrots.',
+				'2) Add the lentils and 1 l of water.',
+				'',
+				'Method',
+				'3 minutes of stirring at the end'
+			].join('\n')
+		);
+		expect(r.serves).toBe(6);
+		expect(r.ingredients.map((i) => i.name)).toEqual(['red lentils', 'carrots', 'onion']);
+		// A numbered list of ingredients is still read.
+		const numbered = parseRecipeText('1. 500 g flour\n2. 2 eggs');
+		expect(numbered.ingredients.map((i) => i.name)).toEqual(['flour', 'eggs']);
+	});
+
 	it('gives the lines under "Ingredients" and how many it serves', () => {
 		const r = parseRecipeText(
 			[

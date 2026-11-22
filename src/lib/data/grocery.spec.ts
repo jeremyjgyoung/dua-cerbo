@@ -21,11 +21,15 @@ import {
 	onListAlready,
 	orderOf,
 	removeGrocery,
+	removeStore,
+	renameStore,
 	resetOrder,
 	setGot,
 	setSection,
 	setStore,
+	shownAmount,
 	takeOffRecipe,
+	updateGrocery,
 	type GroceryRow,
 	type ListRecipe,
 	type RecipeChoice
@@ -146,6 +150,133 @@ describe('the grocery list', () => {
 
 		await removeGrocery(db, DEVICE, milk);
 		expect((await list(db)).map((r) => r.title)).toEqual(['Eggs']);
+	});
+});
+
+describe('a thing on the grocery list', () => {
+	it('is found again in one or many, also when the stored name is from the old rule', async () => {
+		const db = await openTestDb();
+		const id = await addGrocery(db, DEVICE, { name: 'apples', amount: 4 });
+		// As rows were written before: the key kept the plural.
+		await db.write(
+			[{ sql: "UPDATE grocery_items SET name_key = 'apples' WHERE item_id = ?", params: [id] }],
+			['grocery_items']
+		);
+		expect(await addGrocery(db, DEVICE, { name: 'apple', amount: 2 })).toBe(id);
+		expect((await list(db)).map(line)).toEqual(['Apples 6']);
+		await addGrocery(db, DEVICE, { name: 'Oranges' });
+		await addGrocery(db, DEVICE, { name: 'orange' });
+		expect(await list(db)).toHaveLength(2);
+	});
+
+	it('can get another name, amount and section', async () => {
+		const db = await openTestDb();
+		const id = (await addGrocery(db, DEVICE, { name: 'milk', amount: 1 }))!;
+		await updateGrocery(db, DEVICE, id, {
+			name: 'Oat milk',
+			amount: 2,
+			unit: 'bottle',
+			section: 'Pantry'
+		});
+		const [row] = await list(db);
+		expect([line(row), row.section]).toEqual(['Oat milk 2 bottle', 'Pantry']);
+		// The new name is the one that is found the next time.
+		expect(await addGrocery(db, DEVICE, { name: 'oat milk', amount: 1, unit: 'bottle' })).toBe(id);
+		expect((await list(db)).map(line)).toEqual(['Oat milk 3 bottle']);
+		// It was typed in twice by now. The amount that is set replaces all of that, in any unit.
+		await updateGrocery(db, DEVICE, id, { amount: 1, unit: 'bag' });
+		expect((await list(db)).map((r) => [line(r), shownAmount(r)])).toEqual([
+			['Oat milk 1 bag', '1 bag']
+		]);
+		await updateGrocery(db, DEVICE, id, { amount: null });
+		expect((await list(db)).map(line)).toEqual(['Oat milk']);
+	});
+
+	it('keeps what recipes need when its amount is changed by hand', async () => {
+		const db = await openTestDb();
+		await addRecipe(db, DEVICE, {
+			title: 'Soup',
+			serves: 4,
+			things: [{ name: 'carrots', amount: 4, unit: '' }]
+		});
+		const [row] = await list(db);
+		await updateGrocery(db, DEVICE, row.id, { amount: 6, unit: '' });
+		expect((await list(db)).map(line)).toEqual(['Carrots 6']);
+		// Taking the recipe off leaves the two that were added by hand.
+		await takeOffRecipe(db, DEVICE, 'Soup');
+		expect((await list(db)).map(line)).toEqual(['Carrots 2']);
+	});
+
+	it('comes out of the basket when it is added again, and keeps its recipes', async () => {
+		const db = await openTestDb();
+		await addRecipe(db, DEVICE, {
+			title: 'Soup',
+			serves: 4,
+			things: [{ name: 'carrots', amount: 4, unit: '' }]
+		});
+		const [row] = await list(db);
+		await setGot(db, DEVICE, row.id, true);
+		await addGrocery(db, DEVICE, { name: 'carrot', amount: 2 });
+		const [again] = await list(db);
+		expect([line(again), again.got_at, again.recipes]).toEqual(['Carrots 6', null, 'Soup']);
+	});
+
+	it('shows each amount when they are in units that cannot be added', async () => {
+		const db = await openTestDb();
+		await addRecipe(db, DEVICE, {
+			title: 'Soup',
+			serves: 4,
+			things: [{ name: 'garlic', amount: 1, unit: 'head' }]
+		});
+		await addRecipe(db, DEVICE, {
+			title: 'Dressing',
+			serves: 2,
+			things: [{ name: 'garlic', amount: 3, unit: 'clove' }]
+		});
+		const [garlic] = await list(db);
+		expect(shownAmount(garlic)).toBe('1 head + 3 clove');
+		await addGrocery(db, DEVICE, { name: 'lemons', amount: 2 });
+		await addGrocery(db, DEVICE, { name: 'lemon', amount: 1 });
+		expect(shownAmount((await list(db))[1])).toBe('3');
+	});
+
+	it('is told apart by recipe, also for pasted recipes with no name', async () => {
+		const db = await openTestDb();
+		await addRecipe(db, DEVICE, {
+			title: '',
+			serves: 4,
+			things: [{ name: 'rice', amount: 200, unit: 'g' }]
+		});
+		await addRecipe(db, DEVICE, {
+			title: ' ',
+			serves: 4,
+			things: [
+				{ name: 'rice', amount: 300, unit: 'g' },
+				{ name: 'beans', amount: 1, unit: 'can' }
+			]
+		});
+		const recipes = await db.query<ListRecipe>(LIST_RECIPES_SQL);
+		expect(recipes.map((r) => [r.title, r.things])).toEqual([
+			['Pasted recipe', 1],
+			['Pasted recipe 2', 2]
+		]);
+		expect((await list(db)).map(line)).toEqual(['Rice 500 g', 'Beans 1 can']);
+		await takeOffRecipe(db, DEVICE, 'Pasted recipe');
+		expect((await list(db)).map(line)).toEqual(['Rice 300 g', 'Beans 1 can']);
+	});
+
+	it('is in a store that can be given another name, or taken away', async () => {
+		const db = await openTestDb();
+		const id = (await addStore(db, DEVICE, 'Corner shop', orderOf('mine', [])))!;
+		await renameStore(db, DEVICE, id, 'Market hall');
+		expect(await db.query(OWN_STORES_SQL)).toEqual([{ id, name: 'Market hall' }]);
+		expect(await db.query(CURRENT_STORE_SQL)).toEqual([{ value: id }]);
+		await removeStore(db, DEVICE, id);
+		expect(await db.query(OWN_STORES_SQL)).toEqual([]);
+		// The list is back in the first store that is always there.
+		const current = await db.query<{ value: string }>(CURRENT_STORE_SQL);
+		expect(allStores([]).map((s) => s.id)).toContain(current[0].value);
+		expect(allStores([])[0].id).toBe(current[0].value);
 	});
 });
 

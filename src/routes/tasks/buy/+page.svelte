@@ -63,13 +63,35 @@
 			void actions.updateBuy(selected.id, { [field]: field === 'url' ? value || null : value });
 		}
 	}
+	// A price that cannot be read is said so, and nothing is saved: the old price stays.
+	let badPrice = $state(false);
 	function savePrice(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
-		if (!value) return void actions.updateBuy(selected.id, { price_cents: null });
-		const price = parsePrice(value);
-		if (price) {
-			void actions.updateBuy(selected.id, { price_cents: price.cents, currency: price.currency });
+		badPrice = false;
+		if (!value) {
+			if (selected.price_cents !== null) void actions.updateBuy(selected.id, { price_cents: null });
+			return;
 		}
+		const price = parsePrice(value);
+		if (!price) {
+			badPrice = true;
+			return;
+		}
+		// Leaving the field without a change writes nothing.
+		if (price.cents === selected.price_cents && price.currency === selected.currency) return;
+		void actions.updateBuy(selected.id, { price_cents: price.cents, currency: price.currency });
+	}
+	function savePeople(e: Event) {
+		const people = [
+			...new Set(
+				(e.currentTarget as HTMLInputElement).value
+					.split(/[\s,]+/)
+					.map((p) => p.replace(/^@/, '').toLowerCase())
+					.filter((p) => /^[\p{L}\p{N}_-]+$/u.test(p))
+			)
+		].sort();
+		if (people.join(' ') !== splitWords(selected.people).join(' '))
+			void actions.updateBuy(selected.id, { people });
 	}
 	function saveTags(e: Event) {
 		const tags = (e.currentTarget as HTMLInputElement).value
@@ -225,9 +247,16 @@
 									inputmode="decimal"
 									placeholder="$0"
 									value={priceText(selected.price_cents, selected.currency)}
+									aria-invalid={badPrice}
+									aria-describedby={badPrice ? 'b-price-bad' : undefined}
 									onblur={savePrice}
 									onkeydown={blurOnEnter}
 								/>
+								{#if badPrice}
+									<span class="bad" id="b-price-bad" role="alert">
+										Not a price. Write it like $129 or 129.50. The old price is kept.
+									</span>
+								{/if}
 							</div>
 							<div class="field">
 								<label class="k mono" for="b-shop">FROM</label>
@@ -263,9 +292,21 @@
 								/>
 								{#if selected.due_day}<span class="note mono">shows on that day</span>{/if}
 							</div>
-							{#if selected.people}
-								<div class="field">
-									<span class="k mono">FOR</span>
+							<div class="field">
+								<label class="k mono" for="b-for">FOR</label>
+								<input
+									id="b-for"
+									type="text"
+									placeholder="@sam, if it is for someone"
+									autocomplete="off"
+									autocapitalize="off"
+									value={splitWords(selected.people)
+										.map((p) => '@' + p)
+										.join(' ')}
+									onblur={savePeople}
+									onkeydown={blurOnEnter}
+								/>
+								{#if selected.people}
 									<span class="chips">
 										{#each splitWords(selected.people) as p (p)}<PersonChip
 												handle={p}
@@ -273,8 +314,8 @@
 											/>{/each}
 										<span class="muted">a mention. They cannot see this.</span>
 									</span>
-								</div>
-							{/if}
+								{/if}
+							</div>
 							<div class="field">
 								<label class="k mono" for="b-note">NOTE</label>
 								<input
@@ -585,6 +626,13 @@
 	}
 	.field input.mono {
 		font-size: 12px;
+	}
+	.field input[aria-invalid='true'] {
+		border-color: var(--journal-dark);
+	}
+	.bad {
+		font-size: 12px;
+		color: var(--journal-dark);
 	}
 	.tags-in {
 		color: var(--tags-mid);
