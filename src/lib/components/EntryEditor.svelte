@@ -16,7 +16,7 @@
 		type EntryRow
 	} from '#lib/data/journal.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
-	import { clockTime, longDay, type Day } from '#lib/utils/dates.js';
+	import { clockTime, longDay, type Day, durationText } from '#lib/utils/dates.js';
 
 	let { day, large = false }: { day: Day; large?: boolean } = $props();
 
@@ -66,6 +66,11 @@
 					: `${s.todos_done} to-dos done`
 			});
 		}
+		if (s.tracked_ms >= 60_000)
+			out.push({
+				area: 'tasks',
+				text: `${durationText(Math.floor(s.tracked_ms / 60_000))} tracked`
+			});
 		if (s.habits_done)
 			out.push({
 				area: 'tasks',

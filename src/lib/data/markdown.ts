@@ -27,6 +27,16 @@ export interface ExportItem {
 	status?: string | null;
 	price?: string | null;
 	shop?: string | null;
+	/** For a to-do in a project: the project's name and the section it is in. */
+	project?: string | null;
+	section?: string | null;
+	/** Time tracked on it, as text such as "50m". */
+	tracked?: string | null;
+	/**
+	 * Lines that go under the first line: the steps of a to-do as indented task lines,
+	 * or the to-dos of a project under a heading for each section.
+	 */
+	lines?: string;
 }
 
 type Fields = [string, string | null | undefined][];
@@ -57,9 +67,12 @@ export const TO_MARKDOWN: Record<ItemKind, (item: ExportItem) => string> = {
 				['due', [item.due_day, item.due_time].filter(Boolean).join(' ') || null],
 				['estimate', item.duration_min ? durationText(item.duration_min) : null],
 				['repeat', item.repeat],
+				['project', item.project],
+				['section', item.section],
+				['tracked', item.tracked],
 				['done', item.done_at ? toDay(new Date(item.done_at)) : null]
 			]),
-			`- [${item.done_at ? 'x' : ' '}] ${item.title}\n`,
+			`- [${item.done_at ? 'x' : ' '}] ${item.title}\n${item.lines ? item.lines + '\n' : ''}`,
 			item.body
 		),
 	event: (item) =>
@@ -93,7 +106,7 @@ export const TO_MARKDOWN: Record<ItemKind, (item: ExportItem) => string> = {
 				['done', item.done_at ? toDay(new Date(item.done_at)) : null]
 			]),
 			`# ${item.title}\n`,
-			item.body
+			[item.body.trim(), item.lines ?? ''].filter(Boolean).join('\n\n')
 		),
 	checklist: (item) => withBody(header(item, []), `# ${item.title}\n`, item.body),
 	buy: (item) =>

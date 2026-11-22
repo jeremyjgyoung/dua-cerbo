@@ -69,6 +69,8 @@ export interface DaySummary {
 	habits_done: number;
 	events: number;
 	saved: number;
+	/** Time tracked on to-dos that day, in milliseconds. */
+	tracked_ms: number;
 }
 
 /** What happened on a day, counted from the other areas. The app captures it; you do not type it. */
@@ -83,14 +85,23 @@ SELECT
 	(SELECT COUNT(*) FROM events e JOIN items i ON i.id = e.item_id
 		WHERE i.deleted_at IS NULL AND e.day = ?) AS events,
 	(SELECT COUNT(*) FROM items i
-		WHERE i.deleted_at IS NULL AND i.kind = 'saved' AND i.created_at >= ? AND i.created_at < ?) AS saved`;
+		WHERE i.deleted_at IS NULL AND i.kind = 'saved' AND i.created_at >= ? AND i.created_at < ?) AS saved,
+	(SELECT COALESCE(SUM(s.ended_at - s.started_at), 0) FROM time_sessions s
+		WHERE s.deleted_at IS NULL AND s.kind <> 'break' AND s.ended_at IS NOT NULL
+			AND s.started_at >= ? AND s.started_at < ?) AS tracked_ms`;
 
 export function daySummaryParams(day: Day): SqlValue[] {
 	const [start, end] = dayRange(day);
-	return [start, end, day, day, day, start, end];
+	return [start, end, day, day, day, start, end, start, end];
 }
 
-export const DAY_SUMMARY_TABLES = ['items', 'todos', 'habit_days', 'events'] as const;
+export const DAY_SUMMARY_TABLES = [
+	'items',
+	'todos',
+	'habit_days',
+	'events',
+	'time_sessions'
+] as const;
 
 /** The same day one year earlier. 29 February gives 28 February. */
 export function yearBefore(day: Day): Day {

@@ -4,7 +4,10 @@ import type { ItemKind } from '#lib/design/kinds.js';
 import type { Db } from '#lib/db/driver.js';
 import { Tx } from '#lib/db/tx.js';
 import type { Day } from '#lib/utils/dates.js';
+import { parseIngredient } from '#lib/grocery/ingredients.js';
+import { addGrocery } from './grocery';
 import { saveJournal } from './journal';
+import { hostOf } from './saved';
 
 export interface CaptureRow {
 	id: string;
@@ -20,7 +23,10 @@ WHERE i.kind = 'capture' AND i.deleted_at IS NULL
 ORDER BY i.created_at DESC, i.n DESC`;
 
 /** What a capture can become. A project or a checklist is made on its own screen. */
-export type SortKind = Extract<ItemKind, 'todo' | 'note' | 'journal' | 'event' | 'saved'>;
+export type SortKind = Extract<
+	ItemKind,
+	'todo' | 'note' | 'journal' | 'event' | 'saved' | 'grocery' | 'buy'
+>;
 
 const URL_RE = /\bhttps?:\/\/\S+/i;
 const TIME_RE = /(^|\s)([01]?\d|2[0-3]):[0-5]\d(\s|$)/;
@@ -66,8 +72,25 @@ export async function sortCapture(
 		return;
 	}
 
+	if (kind === 'grocery') {
+		// The thing goes on the grocery list, where one of the same name may already be. The capture is put away.
+		const thing = parseIngredient(capture.title);
+		if (thing) await addGrocery(db, deviceId, thing);
+		const away = new Tx(deviceId);
+		away.update('items', { id }, { deleted_at: away.at }, id);
+		await away.commit(db);
+		return;
+	}
+
 	const tx = new Tx(deviceId);
-	if (kind === 'saved') {
+	if (kind === 'buy') {
+		const m = URL_RE.exec(capture.title);
+		const url = m ? m[0] : null;
+		const title = m ? capture.title.replace(m[0], '').trim() || hostOf(m[0]) : capture.title;
+		tx.update('items', { id }, { kind, title }, id);
+		tx.insert('todos', { item_id: id }, id);
+		tx.insert('buys', { item_id: id, url, shop: url ? hostOf(url) : '' }, id);
+	} else if (kind === 'saved') {
 		const m = URL_RE.exec(capture.title);
 		const url = m ? m[0] : null;
 		const title = m ? capture.title.replace(m[0], '').trim() || m[0] : capture.title;

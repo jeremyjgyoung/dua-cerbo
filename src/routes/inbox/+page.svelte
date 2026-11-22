@@ -18,14 +18,18 @@
 		{ kind: 'note', label: 'Note' },
 		{ kind: 'journal', label: 'Journal' },
 		{ kind: 'event', label: 'Event' },
-		{ kind: 'saved', label: 'Saved' }
+		{ kind: 'saved', label: 'Saved' },
+		{ kind: 'grocery', label: 'Grocery' },
+		{ kind: 'buy', label: 'To buy' }
 	];
 	const WHERE: Record<SortKind, string> = {
 		todo: 'a to-do for today',
 		note: 'a note',
 		journal: "a line in today's journal entry",
 		event: 'an event today',
-		saved: 'a saved link'
+		saved: 'a saved link',
+		grocery: 'on the grocery list',
+		buy: 'a clip in To buy'
 	};
 
 	let last = $state<string | null>(null);

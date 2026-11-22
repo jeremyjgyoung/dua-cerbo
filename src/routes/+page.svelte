@@ -7,7 +7,7 @@
 	import DoneChart from '#lib/components/DoneChart.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
-	import TaskRow from '#lib/components/TaskRow.svelte';
+	import TaskTree from '#lib/components/TaskTree.svelte';
 	import { habitView } from '#lib/data/habit-view.js';
 	import { HABIT_DAYS_SQL, recordsByHabit, type HabitDayRow } from '#lib/data/habits.js';
 	import {
@@ -26,7 +26,9 @@
 		type NavCounts,
 		type NoteRow,
 		type SavedRow,
-		type TagItemRow
+		type TagItemRow,
+		TASK_VIEW_COUNTS_SQL,
+		TASK_VIEW_TABLES
 	} from '#lib/data/overview.js';
 	import { splitWords } from '#lib/data/refs.js';
 	import { TAGS_FIND_SQL, type TagHit } from '#lib/data/search.js';
@@ -61,6 +63,7 @@
 
 	// ---- tasks and habits ----
 	const todos = liveQuery<TodoRow>(TODAY_SQL, () => todayParams(today), TODO_TABLES);
+	const lists = liveQuery<Record<string, number>>(TASK_VIEW_COUNTS_SQL, () => [], TASK_VIEW_TABLES);
 	const habitRows = liveQuery<TodoRow>(HABITS_SQL, () => [], TODO_TABLES);
 	const habitDays = liveQuery<HabitDayRow>(HABIT_DAYS_SQL, () => [addDays(today, -400)], [
 		'habit_days'
@@ -251,14 +254,26 @@
 			<a href={resolve('/tasks/new')}>+ new</a>
 		{/snippet}
 		<div class="list">
-			{#each todos.rows as t (t.id)}
-				<TaskRow todo={t} href={resolve('/tasks') + `?item=${t.id}`} />
-			{:else}
-				{#if todos.ready}<p class="empty">
-						Nothing is planned for today. Type <span class="mono">/to-do</span> in the bar to add something.
-					</p>{/if}
-			{/each}
+			<TaskTree todos={todos.rows} linkTo={(id) => resolve('/tasks') + `?item=${id}`} />
+			{#if todos.ready && todos.rows.length === 0}
+				<p class="empty">
+					Nothing is planned for today. Type <span class="mono">/to-do</span> in the bar to add something.
+				</p>
+			{/if}
 		</div>
+		{#if lists.rows[0]}
+			{@const n = lists.rows[0]}
+			<p class="lists">
+				<a href={resolve('/tasks/grocery')}>Grocery</a>
+				{n.grocery} to get ·
+				<a href={resolve('/tasks/buy')}>To buy</a>
+				{n.buy} ·
+				<a href={resolve('/tasks/projects')}>Projects</a>
+				{n.projects} active ·
+				<a href={resolve('/tasks/checklists')}>Checklists</a>
+				{n.checklists}
+			</p>
+		{/if}
 		{#if habits.length}
 			<div class="habits">
 				<a class="label mono" href={resolve('/tasks/habits')}>
@@ -772,5 +787,12 @@
 		border: 1px solid transparent;
 		background: var(--saved-tint);
 		color: var(--saved-dark);
+	}
+	.lists {
+		padding: 10px 14px;
+		border-top: 1px solid var(--line-3);
+		background: var(--ground);
+		color: var(--ink-2);
+		font-size: 13px;
 	}
 </style>

@@ -3,7 +3,10 @@
 
 import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
 import type { Db } from '#lib/db/driver.js';
-import { toDay } from '#lib/utils/dates.js';
+import { amountText } from '#lib/grocery/ingredients.js';
+import { SECTIONS } from '#lib/grocery/sections.js';
+import { durationText, toDay } from '#lib/utils/dates.js';
+import { priceText } from './buy';
 import { toMarkdown, type ExportItem } from './markdown';
 import { PEOPLE_COL, TAGS_COL, splitWords } from './refs';
 
@@ -16,11 +19,18 @@ interface ExportRow {
 	updated_at: number;
 	tags: string | null;
 	people: string | null;
+	parent_id: string | null;
+	parent_kind: string | null;
 	done_at: number | null;
 	due_day: string | null;
 	due_time: string | null;
 	todo_min: number | null;
 	repeat: string | null;
+	position: number | null;
+	project_id: string | null;
+	project: string | null;
+	section: string | null;
+	section_pos: number | null;
 	event_day: string | null;
 	event_time: string | null;
 	event_min: number | null;
@@ -28,20 +38,44 @@ interface ExportRow {
 	url: string | null;
 	media_kind: string | null;
 	status: string | null;
+	buy_url: string | null;
+	price_cents: number | null;
+	currency: string | null;
+	shop: string | null;
+	g_amount: number | null;
+	g_unit: string | null;
+	g_section: string | null;
+	g_got_at: number | null;
+	project_due: string | null;
+	project_status: string | null;
+	project_done: number | null;
+	tracked_ms: number;
 }
 
 export const EXPORT_SQL = `
 SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at,
 	${TAGS_COL} AS tags, ${PEOPLE_COL} AS people,
-	t.done_at, t.due_day, t.due_time, t.duration_min AS todo_min, t.repeat,
+	i.parent_id, (SELECT p.kind FROM items p WHERE p.id = i.parent_id) AS parent_kind,
+	t.done_at, t.due_day, t.due_time, t.duration_min AS todo_min, t.repeat, t.position, t.project_id,
+	(SELECT x.title FROM items x WHERE x.id = t.project_id AND x.deleted_at IS NULL) AS project,
+	(SELECT s.name FROM project_sections s WHERE s.id = t.section_id AND s.deleted_at IS NULL) AS section,
+	(SELECT s.position FROM project_sections s WHERE s.id = t.section_id AND s.deleted_at IS NULL) AS section_pos,
 	e.day AS event_day, e.time AS event_time, e.duration_min AS event_min,
 	j.day AS journal_day,
-	m.url, m.media_kind, m.status
+	m.url, m.media_kind, m.status,
+	b.url AS buy_url, b.price_cents, b.currency, b.shop,
+	g.amount AS g_amount, g.unit AS g_unit, g.section AS g_section, g.got_at AS g_got_at,
+	pr.due_day AS project_due, pr.status AS project_status, pr.done_at AS project_done,
+	(SELECT COALESCE(SUM(ts.ended_at - ts.started_at), 0) FROM time_sessions ts
+		WHERE ts.item_id = i.id AND ts.deleted_at IS NULL AND ts.ended_at IS NOT NULL AND ts.kind <> 'break') AS tracked_ms
 FROM items i
 LEFT JOIN todos t ON t.item_id = i.id
 LEFT JOIN events e ON e.item_id = i.id
 LEFT JOIN journals j ON j.item_id = i.id
 LEFT JOIN media m ON m.item_id = i.id
+LEFT JOIN buys b ON b.item_id = i.id
+LEFT JOIN grocery_items g ON g.item_id = i.id
+LEFT JOIN projects pr ON pr.item_id = i.id
 WHERE i.deleted_at IS NULL
 ORDER BY i.created_at, i.n`;
 
@@ -64,6 +98,9 @@ export function slug(text: string): string {
 }
 
 function toExportItem(r: ExportRow): ExportItem {
+	const isProject = r.kind === 'project';
+	const isBuy = r.kind === 'buy';
+	const trackedMin = Math.floor(r.tracked_ms / 60_000);
 	return {
 		id: r.id,
 		kind: r.kind,
@@ -73,25 +110,77 @@ function toExportItem(r: ExportRow): ExportItem {
 		people: splitWords(r.people),
 		created_at: r.created_at,
 		updated_at: r.updated_at,
-		done_at: r.done_at,
-		due_day: r.due_day,
+		done_at: isProject ? r.project_done : r.done_at,
+		due_day: isProject ? r.project_due : r.due_day,
 		due_time: r.due_time,
 		duration_min: r.kind === 'event' ? r.event_min : r.todo_min,
 		repeat: r.repeat,
 		day: r.kind === 'journal' ? r.journal_day : r.event_day,
 		time: r.event_time,
-		url: r.url,
+		url: isBuy ? r.buy_url : r.url,
 		media_kind: r.media_kind,
-		status: r.status
+		status: isProject ? r.project_status : r.status,
+		price: isBuy ? priceText(r.price_cents, r.currency ?? 'USD') || null : null,
+		shop: isBuy ? r.shop : null,
+		project: r.project,
+		section: r.section,
+		tracked: trackedMin > 0 ? durationText(trackedMin) : null
 	};
 }
 
-/** One Markdown file for each item, in a folder for its area. */
+/** The folder of a kind that does not go in the folder of its area. */
+const FOLDERS: Partial<Record<ItemKind, string>> = {
+	project: 'projects',
+	checklist: 'checklists',
+	buy: 'to-buy'
+};
+
+const byPosition = (a: ExportRow, b: ExportRow) =>
+	(a.position ?? 0) - (b.position ?? 0) || a.created_at - b.created_at;
+const box = (r: ExportRow) => `- [${r.done_at ? 'x' : ' '}] ${r.title}`;
+
+/**
+ * One Markdown file for each item, in a folder for its area.
+ * A step has no file: it is a task line in the file of the to-do above it.
+ * A project lists its to-dos under a heading for each section.
+ * The grocery list is one file.
+ */
 export function exportFiles(rows: readonly ExportRow[]): ExportFile[] {
+	const isStep = (r: ExportRow) => r.kind === 'todo' && r.parent_kind === 'todo';
+	const kids = new Map<string, ExportRow[]>();
+	for (const r of rows) {
+		if (!isStep(r) || !r.parent_id) continue;
+		kids.set(r.parent_id, [...(kids.get(r.parent_id) ?? []), r]);
+	}
+	const stepLines = (id: string, depth: number): string[] =>
+		(kids.get(id) ?? [])
+			.sort(byPosition)
+			.flatMap((k) => ['  '.repeat(depth) + box(k), ...stepLines(k.id, depth + 1)]);
+
+	const projectLines = (id: string): string => {
+		const todos = rows
+			.filter((r) => r.project_id === id && r.kind === 'todo' && !isStep(r))
+			.sort((a, b) => (a.section_pos ?? -1) - (b.section_pos ?? -1) || byPosition(a, b));
+		const out: string[] = [];
+		let section: string | null | undefined;
+		for (const t of todos) {
+			if (t.section !== section) {
+				section = t.section;
+				if (section) out.push('', `## ${section}`, '');
+			}
+			out.push(box(t), ...stepLines(t.id, 1));
+		}
+		return out.join('\n').trim();
+	};
+
 	const used = new Set<string>();
-	return rows.map((r) => {
+	const files: ExportFile[] = [];
+	for (const r of rows) {
+		if (isStep(r) || r.kind === 'grocery') continue;
 		const item = toExportItem(r);
-		const folder = areaById(kindOf(r.kind).area).label.toLowerCase();
+		if (r.kind === 'project') item.lines = projectLines(r.id);
+		else if (r.kind === 'todo' || r.kind === 'buy') item.lines = stepLines(r.id, 1).join('\n');
+		const folder = FOLDERS[r.kind] ?? areaById(kindOf(r.kind).area).label.toLowerCase();
 		const base =
 			r.kind === 'journal'
 				? (r.journal_day ?? toDay(new Date(r.created_at)))
@@ -100,8 +189,24 @@ export function exportFiles(rows: readonly ExportRow[]): ExportFile[] {
 		// Two items with the same name: add the end of the ID to the second one.
 		if (used.has(path)) path = `${folder}/${base}-${r.id.slice(-6)}.md`;
 		used.add(path);
-		return { path, text: toMarkdown(item) };
-	});
+		files.push({ path, text: toMarkdown(item) });
+	}
+
+	const grocery = rows.filter((r) => r.kind === 'grocery');
+	if (grocery.length) {
+		const lines = ['# Grocery list'];
+		for (const section of SECTIONS) {
+			const things = grocery.filter((g) => (g.g_section ?? 'Other') === section);
+			if (!things.length) continue;
+			lines.push('', `## ${section}`, '');
+			for (const g of things) {
+				const amount = amountText(g.g_amount, g.g_unit ?? '');
+				lines.push(`- [${g.g_got_at ? 'x' : ' '}] ${g.title}${amount ? `, ${amount}` : ''}`);
+			}
+		}
+		files.push({ path: 'grocery/list.md', text: lines.join('\n') + '\n' });
+	}
+	return files;
 }
 
 export async function buildExport(db: Db): Promise<ExportFile[]> {

@@ -231,6 +231,14 @@
 								</span>
 							</div>
 						{/if}
+						{#if (note.tags ?? '').split(' ').includes('recipe')}
+							<div class="field">
+								<span class="name mono">RECIPE</span>
+								<a href={resolve('/tasks/grocery/recipe') + `?recipe=${note.id}`}>
+									Add its ingredients to the grocery list
+								</a>
+							</div>
+						{/if}
 						<div class="field">
 							<span class="name mono">SHARED</span><ShareLabel itemId={note.id} />
 						</div>

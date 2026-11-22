@@ -12,6 +12,7 @@
 		type ChangeLogRow,
 		type Mark
 	} from '#lib/data/calendar.js';
+	import { SESSIONS_BETWEEN_SQL, TIME_TABLES, type SessionRow } from '#lib/data/time.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { kindOf, type ItemKind } from '#lib/design/kinds.js';
 	import { itemHref } from '#lib/design/links.js';
@@ -24,7 +25,8 @@
 		monthShort,
 		shortDay,
 		toDay,
-		type Day
+		type Day,
+		durationText
 	} from '#lib/utils/dates.js';
 
 	const HOUR_PX = 26;
@@ -38,6 +40,25 @@
 		ACTIVITY_TABLES
 	);
 	const marks = $derived(activityMarks(rows.rows));
+
+	// Time tracked with the timer, for each of the seven days. Breaks are left out.
+	const sessions = liveQuery<SessionRow>(
+		SESSIONS_BETWEEN_SQL,
+		() => [dayRange(addDays(today, -6))[0], dayRange(today)[1]],
+		TIME_TABLES
+	);
+	const trackedDays = $derived.by(() => {
+		const byDay: Record<string, { day: string; ms: number; titles: string[] }> = {};
+		for (const s of sessions.rows) {
+			if (s.kind === 'break' || s.ended_at === null) continue;
+			const day = toDay(new Date(s.started_at));
+			const d = (byDay[day] ??= { day, ms: 0, titles: [] });
+			d.ms += s.ended_at - s.started_at;
+			if (s.title && !d.titles.includes(s.title)) d.titles.push(s.title);
+		}
+		return Object.values(byDay).sort((a, b) => b.day.localeCompare(a.day));
+	});
+	const trackedMs = $derived(trackedDays.reduce((sum, d) => sum + d.ms, 0));
 
 	// ---- filters ----
 	const KINDS: { kind: ItemKind; label: string }[] = [
@@ -236,6 +257,25 @@
 		</div>
 
 		<div class="col side">
+			<Panel area="tasks" title="activity / time tracked">
+				{#snippet meta()}<span>
+						{durationText(Math.floor(trackedMs / 60_000))} in 7 days
+					</span>{/snippet}
+				{#each trackedDays as d (d.day)}
+					<div class="tracked">
+						<span class="mono day">{d.day === today ? 'Today' : shortDay(d.day)}</span>
+						<span class="what">{d.titles.join(', ')}</span>
+						<span class="mono dur">{durationText(Math.floor(d.ms / 60_000))}</span>
+					</div>
+				{:else}
+					{#if sessions.ready}
+						<p class="tracked none">
+							No time was tracked. Start the timer on a to-do to see it here.
+						</p>
+					{/if}
+				{/each}
+			</Panel>
+
 			<Panel area="calendar" title="activity / 7 days">
 				<div class="sums">
 					<div class="tiles">
@@ -493,5 +533,31 @@
 		padding: 10px 12px;
 		border: 1px dashed var(--dash);
 		border-radius: var(--radius-s);
+	}
+	.tracked {
+		display: flex;
+		align-items: baseline;
+		gap: 12px;
+		min-height: 40px;
+		padding: 8px 14px;
+		border-top: 1px solid var(--line-3);
+	}
+	.tracked:first-of-type {
+		border-top: 0;
+	}
+	.tracked .day {
+		flex: 0 0 52px;
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.tracked .what {
+		flex: 1;
+		min-width: 0;
+	}
+	.tracked .dur {
+		font-size: 12px;
+	}
+	.tracked.none {
+		color: var(--ink-2);
 	}
 </style>

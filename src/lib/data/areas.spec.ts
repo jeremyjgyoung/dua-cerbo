@@ -1,5 +1,10 @@
 // Tests for the areas built after the first slice: inbox, journal, notes, saved, tags, calendar, export.
 
+import { addBuy } from './buy';
+import { addGrocery } from './grocery';
+import { addProject } from './projects';
+import { addStep, setDone } from './tasks';
+import { addManualTime } from './time';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '#lib/db/driver.js';
 import { seed } from '#lib/db/seed.js';
@@ -357,6 +362,64 @@ describe('export', () => {
 		expect(files[0].text).toContain('tags: [grocery]');
 		expect(files[3].text).toContain('A good day.');
 		expect(slug('  Ünïcode & more!  ')).toBe('unicode-more');
+	});
+
+	it('writes steps, projects, clips and the grocery list in a form that reads well', async () => {
+		const db = await openTestDb();
+		const at = NOW.getTime();
+		const project = await addProject(db, DEVICE, {
+			title: 'Lisbon trip',
+			goal: 'A week away.',
+			sections: ['Book'],
+			at
+		});
+		const [book] = await db.query<{ id: string }>(
+			'SELECT id FROM project_sections WHERE project_id = ?',
+			[project]
+		);
+		const flights = await addItem(db, DEVICE, {
+			kind: 'todo',
+			title: 'Book flights',
+			projectId: project,
+			sectionId: book.id,
+			at: at + 1
+		});
+		const fees = (await addStep(db, DEVICE, flights, 'Check bag fees', at + 2))!;
+		await addStep(db, DEVICE, fees, 'Measure the bag', at + 3);
+		await addStep(db, DEVICE, flights, 'Pay', at + 4);
+		await setDone(db, DEVICE, fees, true);
+		await addManualTime(db, DEVICE, flights, 50, at);
+		await addBuy(db, DEVICE, {
+			title: 'Rain jacket',
+			priceCents: 12900,
+			url: 'https://shop.example/j',
+			at: at + 4
+		});
+		await addGrocery(db, DEVICE, { name: 'Lemons', amount: 3, at: at + 5 });
+		await addGrocery(db, DEVICE, { name: 'Red lentils', amount: 500, unit: 'g', at: at + 6 });
+
+		const files = await buildExport(db);
+		const text = (path: string) => files.find((f) => f.path === path)?.text ?? '';
+		expect(files.map((f) => f.path)).toEqual([
+			'projects/lisbon-trip.md',
+			'tasks/book-flights.md',
+			'to-buy/rain-jacket.md',
+			'grocery/list.md'
+		]);
+		// A step is a line in the file of its to-do, not a file of its own.
+		expect(text('tasks/book-flights.md')).toContain(
+			'- [ ] Book flights\n  - [x] Check bag fees\n    - [x] Measure the bag\n  - [ ] Pay\n'
+		);
+		expect(text('tasks/book-flights.md')).toContain(
+			'project: Lisbon trip\nsection: Book\ntracked: 50m'
+		);
+		expect(text('projects/lisbon-trip.md')).toContain(
+			'# Lisbon trip\n\nA week away.\n\n## Book\n\n- [ ] Book flights\n  - [x] Check bag fees'
+		);
+		expect(text('to-buy/rain-jacket.md')).toContain('price: $129\nshop: shop.example');
+		expect(text('grocery/list.md')).toBe(
+			'# Grocery list\n\n## Produce\n\n- [ ] Lemons, 3\n\n## Pantry\n\n- [ ] Red lentils, 500 g\n'
+		);
 	});
 
 	it('packs the files into a zip', async () => {
