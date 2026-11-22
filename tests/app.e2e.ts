@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
 // Every test starts in a fresh browser profile, so the app loads its sample data first.
+// The page's clock starts at noon: the sample data leaves out what would be in the future
+// (time tracked this morning, for one), so the tests must not depend on the hour they run at.
 async function open(page: Page, path = '/') {
+	const noon = new Date();
+	noon.setHours(12, 0, 0, 0);
+	await page.clock.install({ time: noon });
 	await page.goto(path);
 	await expect(page.getByRole('navigation', { name: 'Areas' })).toBeVisible({ timeout: 20_000 });
 }

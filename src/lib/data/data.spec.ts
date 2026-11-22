@@ -333,3 +333,20 @@ describe('toMarkdown', () => {
 		).toContain('day: 2026-11-20');
 	});
 });
+
+describe('the sample data early in the morning', () => {
+	it('has no tracked time that ends after now', async () => {
+		const db = await openTestDb();
+		const early = new Date(2026, 10, 20, 7, 0);
+		await seed(db, DEVICE, early);
+		const sessions = await db.query<{ started_at: number; ended_at: number }>(
+			'SELECT started_at, ended_at FROM time_sessions'
+		);
+		// Only yesterday's block is there: the ones from 08:30 on have not happened yet.
+		expect(sessions).toHaveLength(1);
+		for (const s of sessions) {
+			expect(s.ended_at).toBeLessThanOrEqual(early.getTime());
+			expect(s.ended_at).toBeGreaterThan(s.started_at);
+		}
+	});
+});
