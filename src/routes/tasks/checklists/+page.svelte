@@ -84,6 +84,11 @@
 		document.getElementById('c-name')?.focus();
 		(document.getElementById('c-name') as HTMLInputElement | null)?.select();
 	}
+	/** Puts the cursor in a field that has just come up, with its text selected. */
+	function focusAll(el: HTMLInputElement) {
+		el.focus();
+		el.select();
+	}
 	// "Copy it" asks for the name of the copy first.
 	let copyName = $state<string | null>(null);
 	async function copy(e: SubmitEvent) {
@@ -357,8 +362,13 @@
 					{#if copyName !== null}
 						<form class="copy" onsubmit={copy}>
 							<label for="c-copy">Name of the copy</label>
-							<!-- svelte-ignore a11y_autofocus -->
-							<input id="c-copy" type="text" autocomplete="off" autofocus bind:value={copyName} />
+							<input
+								id="c-copy"
+								type="text"
+								autocomplete="off"
+								bind:value={copyName}
+								{@attach focusAll}
+							/>
 							<button type="submit" class="btn small" data-area="tasks" disabled={!copyName.trim()}>
 								Make the copy
 							</button>
@@ -652,12 +662,15 @@
 	.list.on {
 		background: var(--tasks-wash);
 	}
-	.list a {
+	.list a:not(.btn) {
 		flex: 1;
 		min-width: 0;
 		padding: 8px 14px;
 		color: inherit;
 		text-decoration: none;
+	}
+	.list a.btn {
+		flex: 0 0 auto;
 	}
 	.name {
 		display: block;
@@ -821,7 +834,7 @@
 	.pin.pinned {
 		color: var(--tasks);
 	}
-	.list .pin + a {
+	.list .pin + a:not(.btn) {
 		padding-left: 4px;
 	}
 	.tag-field {

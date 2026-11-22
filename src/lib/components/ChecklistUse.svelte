@@ -3,6 +3,7 @@
 	// A thing that is unticked is left out this time. The checklist itself does not change.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { actions } from '#lib/actions.js';
 	import Check from '#lib/components/Check.svelte';
@@ -29,6 +30,11 @@
 	let day = $state<string>(today);
 	const skip = new SvelteSet<string>();
 	let saving = $state(false);
+
+	// The cursor goes to the name when the panel opens, wherever it was before (the search box
+	// of the list, most often): the next thing typed is the name.
+	let nameInput: HTMLInputElement;
+	onMount(() => nameInput.focus());
 
 	const all = $derived(groups.flatMap((g) => g.things));
 	const taken = $derived(all.filter((t) => !skip.has(t.id)).length);
@@ -69,14 +75,13 @@
 		<div class="top">
 			<div class="k mono">USING {list.title.toUpperCase()}</div>
 			<label class="sr-only" for="use-name">A name for this time</label>
-			<!-- svelte-ignore a11y_autofocus -->
 			<input
 				id="use-name"
 				class="title serif"
 				type="text"
 				placeholder={list.title}
 				autocomplete="off"
-				autofocus
+				bind:this={nameInput}
 				bind:value={name}
 			/>
 			<p class="hint">
