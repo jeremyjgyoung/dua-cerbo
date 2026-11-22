@@ -45,6 +45,8 @@ export interface Parsed {
 	 * "/to-do sketch the tables > draft the data model".
 	 */
 	under: string | null;
+	/** For a to-do: the word after "+", which names the project it goes into. */
+	project: string | null;
 	/** The words as typed that were read as an estimate, time, day or repeat rule. */
 	words: { duration?: string; time?: string; day?: string; repeat?: string };
 }
@@ -58,6 +60,7 @@ const REPEAT =
 const DAY =
 	/(^|\s)(today|tomorrow|someday|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)(?=\s|$)/i;
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const PROJECT = /(^|\s)\+([\p{L}\p{N}_-]+)/u;
 const UNDER = /\s>\s*([^>]*\S)\s*$/;
 
 const blank = (mode: BarMode): Parsed => ({
@@ -77,6 +80,7 @@ const blank = (mode: BarMode): Parsed => ({
 	isHabit: false,
 	rest: '',
 	under: null,
+	project: null,
 	words: {}
 });
 
@@ -124,6 +128,14 @@ export function parseBar(
 		if (u) {
 			out.under = u[1].replace(/\s+/g, ' ').trim().toLowerCase();
 			rest = rest.slice(0, u.index);
+		}
+	}
+
+	if (kind.kind === 'todo') {
+		const pr = PROJECT.exec(rest);
+		if (pr) {
+			out.project = pr[2].toLowerCase();
+			rest = rest.slice(0, pr.index) + ' ' + rest.slice(pr.index + pr[0].length);
 		}
 	}
 

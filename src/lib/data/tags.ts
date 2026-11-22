@@ -11,6 +11,8 @@ export interface TagRow {
 	journal: number;
 	saved: number;
 	event: number;
+	project: number;
+	checklist: number;
 }
 
 /** Every tag with how many items it has in each area, most used first. */
@@ -21,7 +23,9 @@ SELECT g.name,
 	COALESCE(SUM(i.kind = 'note'), 0) AS note,
 	COALESCE(SUM(i.kind = 'journal'), 0) AS journal,
 	COALESCE(SUM(i.kind = 'saved'), 0) AS saved,
-	COALESCE(SUM(i.kind = 'event'), 0) AS event
+	COALESCE(SUM(i.kind = 'event'), 0) AS event,
+	COALESCE(SUM(i.kind = 'project'), 0) AS project,
+	COALESCE(SUM(i.kind = 'checklist'), 0) AS checklist
 FROM tags g
 LEFT JOIN item_tags it ON it.tag_id = g.id AND it.deleted_at IS NULL
 LEFT JOIN items i ON i.id = it.item_id AND i.deleted_at IS NULL

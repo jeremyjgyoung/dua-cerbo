@@ -12,12 +12,14 @@
 		todos,
 		linkTo,
 		selectedId = null,
-		showDay = false
+		showDay = false,
+		hideProject = false
 	}: {
 		todos: readonly TodoRow[];
 		linkTo: (id: string) => string;
 		selectedId?: string | null;
 		showDay?: boolean;
+		hideProject?: boolean;
 	} = $props();
 
 	const below = liveQuery<TodoRow>(
@@ -61,6 +63,7 @@
 			href={linkTo(r.todo.id)}
 			selected={r.todo.id === selectedId}
 			{showDay}
+			{hideProject}
 			tree
 			depth={r.depth}
 			hasSteps={r.hasSteps}

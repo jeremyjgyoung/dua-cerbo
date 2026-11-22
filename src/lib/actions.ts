@@ -8,6 +8,18 @@ import { addLink, removeLink, updateItem, type ItemPatch } from './data/items';
 import { saveJournal } from './data/journal';
 import { updatePerson, type PersonPatch } from './data/people';
 import { updateMedia, type MediaPatch } from './data/saved';
+import {
+	addProject,
+	addSection,
+	deleteProject,
+	moveSection,
+	removeSection,
+	renameSection,
+	todoToProject,
+	updateProject,
+	type NewProject,
+	type ProjectPatch
+} from './data/projects';
 import { renameTag } from './data/tags';
 import {
 	addStep,
@@ -57,5 +69,16 @@ export const actions = {
 	addLink: (fromId: string, toId: string) => addLink(db(), device(), fromId, toId),
 	removeLink: (linkId: string, fromId: string) => removeLink(db(), device(), linkId, fromId),
 	updateMedia: (id: string, patch: MediaPatch) => updateMedia(db(), device(), id, patch),
-	renameTag: (oldName: string, newName: string) => renameTag(db(), device(), oldName, newName)
+	renameTag: (oldName: string, newName: string) => renameTag(db(), device(), oldName, newName),
+	addProject: (p: NewProject) => addProject(db(), device(), p),
+	updateProject: (id: string, patch: ProjectPatch) => updateProject(db(), device(), id, patch),
+	deleteProject: (id: string) => deleteProject(db(), device(), id),
+	todoToProject: (id: string) => todoToProject(db(), device(), id),
+	addSection: (projectId: string, name: string) => addSection(db(), device(), projectId, name),
+	renameSection: (projectId: string, sectionId: string, name: string) =>
+		renameSection(db(), device(), projectId, sectionId, name),
+	removeSection: (projectId: string, sectionId: string) =>
+		removeSection(db(), device(), projectId, sectionId),
+	moveSection: (projectId: string, sectionId: string, by: -1 | 1) =>
+		moveSection(db(), device(), projectId, sectionId, by)
 };

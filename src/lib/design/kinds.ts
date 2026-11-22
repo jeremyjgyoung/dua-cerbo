@@ -49,6 +49,8 @@ export interface Kind {
 	timed: boolean;
 	/** The per-kind table that holds the fields `items` does not have. */
 	table: string | null;
+	/** False for a command that has no button in the bar. It still works when typed. */
+	button?: boolean;
 }
 
 export const KINDS: Kind[] = [
@@ -116,14 +118,18 @@ export const KINDS: Kind[] = [
 		table: null
 	},
 	// A project is a named list of to-dos. A checklist is a list that is used again and again.
-	// Both live under Tasks. Their bar commands are in COMMANDS below: they have no button in the bar.
+	// Both live under Tasks. Their commands work when typed, and have no button in the bar.
 	{
 		kind: 'project',
 		area: 'tasks',
 		noun: 'project',
+		command: '/project',
+		aliases: ['/p'],
+		modeLabel: 'adding a project',
 		where: 'Projects',
 		timed: false,
-		table: 'projects'
+		table: 'projects',
+		button: false
 	},
 	{
 		kind: 'checklist',
@@ -152,6 +158,7 @@ export interface TaskView {
 
 export const TASK_VIEWS: TaskView[] = [
 	{ id: 'week', label: 'Today and week', route: '/tasks', inSidebar: false },
+	{ id: 'projects', label: 'Projects', route: '/tasks/projects', inSidebar: true },
 	{ id: 'habits', label: 'Habits', route: '/tasks/habits', inSidebar: true }
 ];
 

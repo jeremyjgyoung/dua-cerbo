@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
+	import { PROJECT_CHOICES_SQL, PROJECT_TABLES, projectSlug } from '#lib/data/projects.js';
 	import { TODAY_SQL, TODO_TABLES, todayParams, type TodoRow } from '#lib/data/tasks.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
@@ -12,8 +13,17 @@
 	const today = $derived(clock.today);
 	const todos = liveQuery<TodoRow>(TODAY_SQL, () => todayParams(today), TODO_TABLES);
 
+	const projects = liveQuery<{ id: string; title: string }>(
+		PROJECT_CHOICES_SQL,
+		() => [],
+		PROJECT_TABLES
+	);
+	// Opened from a project's screen: the to-do goes into that project and waits there.
+	let projectId = $state(page.url.searchParams.get('project') ?? '');
+	const project = $derived(projects.rows.find((p) => p.id === projectId));
+
 	let title = $state('');
-	let when = $state('today'); // 'today', 'tomorrow', 'someday' or a date
+	let when = $state(page.url.searchParams.get('project') ? 'someday' : 'today'); // 'today', 'tomorrow', 'someday' or a date
 	let time = $state('');
 	let estimate = $state('');
 	let tagText = $state('');
@@ -54,6 +64,10 @@
 	const minutes = $derived(todos.rows.reduce((sum, t) => sum + (t.duration_min ?? 0), 0));
 	const where = $derived.by(() => {
 		if (isHabit) return 'Goes to your habits. It shows in the tracker from today.';
+		if (project && day === null)
+			return `Goes into ${project.title}. It waits there until you give it a day.`;
+		if (project)
+			return `Goes into ${project.title}, and to ${day === today ? 'today' : longDay(day!)}.`;
 		if (day === null) return 'Goes to someday. It stays out of your week until you pick it.';
 		if (day === today) {
 			const add = Number(estimate) || 0;
@@ -69,6 +83,7 @@
 
 	const command = $derived.by(() => {
 		const parts = ['/to-do', title.trim().toLowerCase() || 'what needs doing'];
+		if (project && !isHabit) parts.push('+' + projectSlug(project.title));
 		for (const t of tags) parts.push('#' + t);
 		if (estimate)
 			parts.push(Number(estimate) % 60 === 0 ? `${Number(estimate) / 60}h` : `${estimate}m`);
@@ -93,14 +108,19 @@
 			day: isHabit ? today : day,
 			time: time || null,
 			durationMin: Number(estimate) || null,
-			repeat: repeatRule
+			repeat: repeatRule,
+			projectId: isHabit ? null : project?.id
 		});
 		if (!isHabit) {
 			const pending = draft.trim() ? [...steps, draft.trim()] : steps;
 			for (const s of pending) await actions.addStep(id, s);
 		}
 		await goto(
-			isHabit ? resolve('/tasks/habits') + `?habit=${id}` : resolve('/tasks') + `?item=${id}`
+			isHabit
+				? resolve('/tasks/habits') + `?habit=${id}`
+				: project
+					? resolve('/tasks/projects/[id]', { id: project.id }) + `?item=${id}`
+					: resolve('/tasks') + `?item=${id}`
 		);
 	}
 </script>
@@ -160,6 +180,15 @@
 						bind:value={tagText}
 					/>
 				</label>
+				{#if projects.rows.length}
+					<label class="pill" class:unset={!project}>
+						<span class="k mono">IN</span>
+						<select bind:value={projectId} disabled={isHabit}>
+							<option value="">No project</option>
+							{#each projects.rows as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
+						</select>
+					</label>
+				{/if}
 				<label class="pill" class:unset={!isHabit}>
 					<span class="k mono">REPEATS</span>
 					<select bind:value={repeat}>

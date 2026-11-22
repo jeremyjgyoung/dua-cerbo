@@ -5,7 +5,12 @@
 	import { page } from '$app/state';
 	import { AREAS, TASK_VIEWS, type AreaId } from '#lib/design/kinds.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
-	import { NAV_COUNTS_SQL, type NavCounts } from '#lib/data/overview.js';
+	import {
+		NAV_COUNTS_SQL,
+		TASK_VIEW_COUNTS_SQL,
+		TASK_VIEW_TABLES,
+		type NavCounts
+	} from '#lib/data/overview.js';
 	import {
 		PEOPLE_TABLES,
 		PEOPLE_TOP_SQL,
@@ -30,6 +35,11 @@
 	} = $props();
 
 	const counts = liveQuery<NavCounts>(NAV_COUNTS_SQL, () => [], ['items', 'todos']);
+	const subCounts = liveQuery<Record<string, number>>(
+		TASK_VIEW_COUNTS_SQL,
+		() => [],
+		TASK_VIEW_TABLES
+	);
 	const topTags = liveQuery<TagHit>(TAGS_FIND_SQL, () => ['%', 5], ['tags', 'item_tags', 'items']);
 	const tagTotal = liveQuery<{ n: number }>(TAG_TOTAL_SQL, () => [], ['tags']);
 	const people = liveQuery<PersonRow>(PEOPLE_TOP_SQL, () => [5], PEOPLE_TABLES);
@@ -48,10 +58,7 @@
 	const current = (id: AreaId, route: string) =>
 		route === '/' ? path === '/' : under(route) && !(id === 'tasks' && subView);
 	/** How many things a screen under Tasks holds, when it has a number to show. */
-	const subCount = (id: string): number | null => {
-		const c = counts.rows[0] as unknown as Record<string, number | undefined> | undefined;
-		return c?.[id] ?? null;
-	};
+	const subCount = (id: string): number | null => subCounts.rows[0]?.[id] ?? null;
 	const countFor = (id: AreaId): number | null => {
 		const c = counts.rows[0];
 		if (!c) return null;

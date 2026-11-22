@@ -69,7 +69,15 @@ describe('with the sample data', () => {
 		expect(later.map((r) => r.title)).toEqual([
 			'Call Sam about the weekend trip',
 			'Compare TipTap and Lexical',
+			'Book flights',
 			'Renew passport photos'
+		]);
+		// The last two are to-dos of a project that have a day. The rest of the project waits in it.
+		expect(later.map((r) => r.project)).toEqual([
+			null,
+			null,
+			'Lisbon trip, January',
+			'Lisbon trip, January'
 		]);
 		expect(later[0].people).toBe('sam');
 		expect(await db.query<TodoRow>(SOMEDAY_SQL)).toHaveLength(3);
@@ -133,17 +141,20 @@ describe('with the sample data', () => {
 			likeContains('sa'),
 			8
 		]);
-		expect(people).toEqual([{ handle: 'sam', name: 'Sam', n: 1 }]);
+		// A to-do, a project and a to-do in that project mention Sam.
+		expect(people).toEqual([{ handle: 'sam', name: 'Sam', n: 3 }]);
 	});
 
 	it('a tag shows its items from every area', async () => {
 		const rows = await db.query<{ kind: string }>(TAG_ITEMS_SQL, ['sync']);
-		expect(new Set(rows.map((r) => r.kind))).toEqual(new Set(['todo', 'note', 'journal', 'saved']));
+		expect(new Set(rows.map((r) => r.kind))).toEqual(
+			new Set(['todo', 'note', 'journal', 'saved', 'project'])
+		);
 	});
 
 	it('the sidebar counts are right', async () => {
 		const [counts] = await db.query<NavCounts>(NAV_COUNTS_SQL);
-		expect(counts).toEqual({ inbox: 3, tasks: 7, notes: 5, saved: 4 });
+		expect(counts).toEqual({ inbox: 3, tasks: 8, notes: 5, saved: 4 });
 	});
 });
 
@@ -229,6 +240,27 @@ describe('changes', () => {
 			[id]
 		);
 		expect(rows[0]).toEqual({ title: 'Good read', url: 'https://example.com/a' });
+	});
+
+	it('is loaded again from the start when the first load was cut off', async () => {
+		const db = await openTestDb();
+		// What a closed page leaves behind: the mark, and the part that was written.
+		await db.write(
+			[{ sql: "INSERT INTO meta (key, value) VALUES ('seeded', 'loading')" }],
+			['meta']
+		);
+		await addItem(db, DEVICE, { kind: 'note', title: 'Half of the sample data' });
+
+		expect(await seedOnce(db, DEVICE)).toBe(true);
+		expect(await hasSample(db)).toBe(true);
+		expect(
+			await db.query("SELECT title FROM items WHERE title = 'Half of the sample data'")
+		).toEqual([]);
+		// Each sample item is there once.
+		expect(
+			await db.query("SELECT COUNT(*) AS n FROM items WHERE title = 'Draft the task data model'")
+		).toEqual([{ n: 1 }]);
+		expect(await seedOnce(db, DEVICE)).toBe(false);
 	});
 
 	it('loads the sample data once and can clear it', async () => {

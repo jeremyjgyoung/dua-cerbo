@@ -1,6 +1,14 @@
 <script lang="ts">
 	// The selected to-do: its fields, its history, and what you can do with it.
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { actions } from '#lib/actions.js';
+	import {
+		PROJECT_CHOICES_SQL,
+		PROJECT_SECTIONS_SQL,
+		PROJECT_TABLES,
+		type SectionRow
+	} from '#lib/data/projects.js';
 	import { splitWords } from '#lib/data/refs.js';
 	import {
 		HISTORY_SQL,
@@ -40,6 +48,23 @@
 	// Its steps, at every level, in the order to show them.
 	const below = liveQuery<TodoRow>(STEPS_SQL, () => stepsParams([todo.id]), TODO_TABLES);
 	const stepRows = $derived(flatten(buildTree([todo], below.rows)).slice(1));
+	// The projects it can go into, and the sections of the one it is in.
+	const projects = liveQuery<{ id: string; title: string }>(
+		PROJECT_CHOICES_SQL,
+		() => [],
+		PROJECT_TABLES
+	);
+	const sections = liveQuery<SectionRow>(
+		PROJECT_SECTIONS_SQL,
+		() => [todo.project_id ?? ''],
+		PROJECT_TABLES
+	);
+	async function makeProject() {
+		if (await actions.todoToProject(todo.id)) {
+			await goto(resolve('/tasks/projects/[id]', { id: todo.id }));
+		}
+	}
+
 	let newStep = $state('');
 	let tooDeep = $state(false);
 	async function addStep(e: SubmitEvent) {
@@ -224,6 +249,37 @@
 							</option>{/if}
 					</select>
 				</div>
+				{#if !todo.step_of}
+					<div class="field">
+						<label class="name mono" for="d-project">IN</label>
+						<div class="choices">
+							<select
+								id="d-project"
+								value={todo.project_id ?? ''}
+								onchange={(e) =>
+									actions.updateTodo(todo.id, { project_id: e.currentTarget.value || null })}
+							>
+								<option value="">No project</option>
+								{#each projects.rows as p (p.id)}<option value={p.id}>{p.title}</option>{/each}
+								{#if todo.project_id && !projects.rows.some((p) => p.id === todo.project_id)}
+									<option value={todo.project_id}>{todo.project}</option>
+								{/if}
+							</select>
+							{#if todo.project_id && sections.rows.length}
+								<label class="sr-only" for="d-section">Section</label>
+								<select
+									id="d-section"
+									value={todo.section_id ?? ''}
+									onchange={(e) =>
+										actions.updateTodo(todo.id, { section_id: e.currentTarget.value || null })}
+								>
+									<option value="">No section</option>
+									{#each sections.rows as s (s.id)}<option value={s.id}>{s.name}</option>{/each}
+								</select>
+							{/if}
+						</div>
+					</div>
+				{/if}
 				<div class="field">
 					<label class="name mono" for="d-tags">TAGS</label>
 					<input
@@ -270,6 +326,9 @@
 				>
 					Move to {shortDay(addDays(today, 1))}
 				</button>
+			{/if}
+			{#if !todo.step_of && !todo.repeat && todo.steps > 0}
+				<button type="button" class="btn" onclick={makeProject}>Make it a project</button>
 			{/if}
 			<button type="button" class="btn quiet" onclick={remove}>Delete</button>
 		</div>

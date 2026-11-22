@@ -140,6 +140,67 @@ test('steps sit under a to-do, and the last tick ticks the to-do too', async ({ 
 	await expect(today.getByRole('link', { name: 'call the clinic' })).toBeHidden();
 });
 
+test('a project keeps to-dos in sections, and the bar adds to it', async ({ page }) => {
+	await open(page, '/tasks/projects');
+	await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible({
+		timeout: 20_000
+	});
+	await expect(page.getByText('Decide 3/3 · Book 0/4 · Before leaving 0/2')).toBeVisible();
+	await page.getByRole('link', { name: 'Lisbon trip, January', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Lisbon trip, January' })).toBeVisible();
+
+	// A to-do typed in a section goes into that section.
+	const book = page.locator('section', {
+		has: page.getByRole('heading', { name: 'lisbon trip / book' })
+	});
+	await expect(book.getByRole('link', { name: 'Rent a car with roof straps' })).toBeVisible();
+	await book.getByLabel('Add a to-do to Book').fill('Reserve a board bag');
+	await book.getByLabel('Add a to-do to Book').press('Enter');
+	await expect(book.getByRole('link', { name: 'Reserve a board bag' })).toBeVisible();
+	await expect(book.getByText('0 of 5')).toBeVisible();
+
+	// On a project's screen the bar adds to that project. "+name" picks another one.
+	await bar(page).fill('/to-do buy a travel adapter');
+	await expect(page.getByText('adding to lisbon trip, january')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('added to Lisbon trip, January: buy a travel adapter')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'buy a travel adapter' })).toBeVisible();
+	await bar(page).fill('/to-do tidy the desk drawer +office');
+	await bar(page).press('Enter');
+	await expect(page.getByText('added to Move the home office: tidy the desk drawer')).toBeVisible();
+
+	// A new project, with two sections.
+	await page.goto('/tasks/projects/new');
+	await page.getByLabel('Name of the project').fill('Garden beds for spring');
+	await page.getByLabel('Add a section').fill('Plan');
+	await page.getByLabel('Add a section').press('Enter');
+	await page.getByLabel('Add a section').fill('Build');
+	await page.getByRole('button', { name: /Make the project/ }).click();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Garden beds for spring' })
+	).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'garden beds for spring / build' })).toBeVisible();
+});
+
+test('a to-do with steps can become a project', async ({ page }) => {
+	await open(page, '/tasks');
+	await page
+		.locator('section', { has: page.getByRole('heading', { name: 'tasks / today' }) })
+		.getByRole('link', { name: 'Draft the task data model' })
+		.click();
+	await page.getByRole('button', { name: 'Make it a project' }).click();
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Draft the task data model' })
+	).toBeVisible();
+	// Its steps are the project's to-dos now, and a step with steps keeps them.
+	const todos = page.locator('section', {
+		has: page.getByRole('heading', { name: 'draft the task data model / to-dos' })
+	});
+	await expect(todos.getByRole('link', { name: 'Sketch the tables' })).toBeVisible();
+	await expect(todos.getByRole('link', { name: 'Decide how nesting is stored' })).toBeVisible();
+	await expect(todos.getByText('1 of 3')).toBeVisible();
+});
+
 test('the new to-do screen adds a to-do', async ({ page }) => {
 	await open(page, '/tasks/new');
 	await page.getByLabel('What needs doing?').fill('Water the fern');
@@ -306,6 +367,17 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/tasks/new');
 	await expect(page.getByLabel('What needs doing?')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('new.png'), fullPage: true });
+	await page.goto('/tasks/projects');
+	await expect(page.getByRole('heading', { level: 1, name: 'Projects' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('projects.png'), fullPage: true });
+	await page.getByRole('link', { name: 'Lisbon trip, January', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'project / about' })).toBeVisible();
+	await page.screenshot({ path: info.outputPath('project.png'), fullPage: true });
+	await page.goto('/tasks/projects/new');
+	await expect(page.getByLabel('Name of the project')).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('project-new.png'), fullPage: true });
 	await page.goto('/people/sam');
 	await expect(page.getByText('Nothing is shared with Sam.')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('person.png'), fullPage: true });

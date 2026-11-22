@@ -110,4 +110,23 @@ describe('dayFromWord', () => {
 		expect(parseBar('/note a > b', FRI)).toMatchObject({ title: 'a > b', under: null });
 		expect(parseBar('/to-do plain', FRI).under).toBeNull();
 	});
+
+	it('reads the word after "+" as the project of a to-do', () => {
+		const p = parseBar('/to-do check board bag fees +lisbon-trip wed #travel', FRI);
+		expect(p.title).toBe('check board bag fees');
+		expect(p.project).toBe('lisbon-trip');
+		expect(p.tags).toEqual(['travel']);
+		expect(p.dayWord).toBe('wed');
+		// A plus sign inside a word, or in another kind, is plain text.
+		expect(parseBar('/to-do pay 20+5 euros', FRI).project).toBeNull();
+		expect(parseBar('/note a +b', FRI)).toMatchObject({ title: 'a +b', project: null });
+	});
+
+	it('knows the command for a project', () => {
+		const p = parseBar('/project Garden beds for spring #home', FRI);
+		expect(p.kind?.kind).toBe('project');
+		expect(p.title).toBe('Garden beds for spring');
+		expect(p.tags).toEqual(['home']);
+		expect(parseBar('/p Garden', FRI).kind?.kind).toBe('project');
+	});
 });

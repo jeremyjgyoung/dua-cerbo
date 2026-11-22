@@ -13,6 +13,13 @@ SELECT
 	(SELECT COUNT(*) FROM items WHERE kind = 'note' AND deleted_at IS NULL) AS notes,
 	(SELECT COUNT(*) FROM items WHERE kind = 'saved' AND deleted_at IS NULL) AS saved`;
 
+/** One row with a count for each screen under Tasks that shows a number in the sidebar. */
+export const TASK_VIEW_COUNTS_SQL = `
+SELECT
+	(SELECT COUNT(*) FROM projects p JOIN items i ON i.id = p.item_id
+		WHERE i.deleted_at IS NULL AND i.kind = 'project' AND p.status = 'active' AND p.done_at IS NULL) AS projects`;
+export const TASK_VIEW_TABLES = ['items', 'projects'] as const;
+
 export interface NavCounts {
 	inbox: number;
 	tasks: number;

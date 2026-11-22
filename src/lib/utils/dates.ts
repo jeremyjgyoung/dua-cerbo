@@ -79,6 +79,8 @@ export const dayOfMonth = (day: Day) => fromDay(day).getDate();
 export const longDay = (day: Day) => `${weekdayName(day)}, ${dayOfMonth(day)} ${monthName(day)}`;
 /** "Tue 17" */
 export const shortDay = (day: Day) => `${weekdayShort(day)} ${dayOfMonth(day)}`;
+/** "Wed 13 Jan": a day that may be far away, so it names its month. */
+export const dateText = (day: Day) => `${weekdayShort(day)} ${dayOfMonth(day)} ${monthShort(day)}`;
 
 /** "09:05" from a timestamp, in local time. */
 export function clockTime(ms: number): string {

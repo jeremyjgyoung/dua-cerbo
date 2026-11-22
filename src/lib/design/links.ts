@@ -13,6 +13,8 @@ export function itemHref(item: { kind: ItemKind; id: string; day?: string | null
 			return resolve('/saved') + `?item=${item.id}`;
 		case 'journal':
 			return resolve('/journal') + (item.day ? `?day=${item.day}` : '');
+		case 'project':
+			return resolve('/tasks/projects/[id]', { id: item.id });
 		default:
 			return resolve(areaById(kindOf(item.kind).area).route as '/');
 	}

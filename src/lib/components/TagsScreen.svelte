@@ -32,12 +32,14 @@
 	const max = $derived(Math.max(1, ...tags.rows.map((t) => t.total)));
 	const used = $derived(tags.rows.filter((t) => t.total > 0).length);
 
-	const PARTS: { key: 'todo' | 'event' | 'note' | 'journal' | 'saved'; kind: ItemKind }[] = [
-		{ key: 'todo', kind: 'todo' },
-		{ key: 'event', kind: 'event' },
-		{ key: 'note', kind: 'note' },
-		{ key: 'journal', kind: 'journal' },
-		{ key: 'saved', kind: 'saved' }
+	const PARTS: { key: Exclude<keyof TagRow, 'name' | 'total'>; kind: ItemKind; label: string }[] = [
+		{ key: 'todo', kind: 'todo', label: 'tasks' },
+		{ key: 'project', kind: 'project', label: 'projects' },
+		{ key: 'checklist', kind: 'checklist', label: 'checklists' },
+		{ key: 'event', kind: 'event', label: 'calendar' },
+		{ key: 'note', kind: 'note', label: 'notes' },
+		{ key: 'journal', kind: 'journal', label: 'journal' },
+		{ key: 'saved', kind: 'saved', label: 'saved' }
 	];
 	const ORDER: ItemKind[] = [
 		'project',
@@ -60,7 +62,7 @@
 	const tagHref = (n: string) => resolve('/tags/[name]', { name: n });
 	const split = (t: TagRow) =>
 		PARTS.filter((p) => t[p.key] > 0)
-			.map((p) => `${t[p.key]} ${areaById(kindOf(p.kind).area).label.toLowerCase()}`)
+			.map((p) => `${t[p.key]} ${p.label}`)
 			.join(', ');
 
 	let renaming = $state(false);
@@ -87,9 +89,7 @@
 				<span class="legend">
 					{#each PARTS as p (p.key)}
 						<span data-area={kindOf(p.kind).area}>
-							<span class="square" aria-hidden="true"></span>{areaById(
-								kindOf(p.kind).area
-							).label.toLowerCase()}
+							<span class="square" aria-hidden="true"></span>{p.label}
 						</span>
 					{/each}
 				</span>

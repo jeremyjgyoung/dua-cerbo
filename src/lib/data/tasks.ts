@@ -28,6 +28,10 @@ export interface TodoRow {
 	/** How many steps it has, and how many of them are done. */
 	steps: number;
 	steps_done: number;
+	/** The project it belongs to, with the project's name, and its section there. */
+	project_id: string | null;
+	project: string | null;
+	section_id: string | null;
 }
 
 /** A to-do can hold steps, and a step can hold steps: three levels and no more. */
@@ -53,7 +57,9 @@ SELECT i.id, i.title, i.body, i.created_at, i.updated_at,
 	i.parent_id, t.position,
 	(SELECT p.title FROM items p WHERE p.id = i.parent_id AND p.kind = 'todo') AS step_of,
 	(SELECT COUNT(*) ${LIVE_STEPS}) AS steps,
-	(SELECT COUNT(*) ${LIVE_STEPS} AND ct.done_at IS NOT NULL) AS steps_done
+	(SELECT COUNT(*) ${LIVE_STEPS} AND ct.done_at IS NOT NULL) AS steps_done,
+	t.project_id, t.section_id,
+	(SELECT pr.title FROM items pr WHERE pr.id = t.project_id AND pr.deleted_at IS NULL) AS project
 FROM items i JOIN todos t ON t.item_id = i.id
 WHERE i.deleted_at IS NULL AND i.kind = 'todo'`;
 
@@ -63,7 +69,8 @@ export const TODO_TABLES = [
 	'item_tags',
 	'tags',
 	'item_people',
-	'people'
+	'people',
+	'project_sections'
 ] as const;
 
 /** Open to-dos due today or earlier, plus the ones done today. Habits are not in this list. */
@@ -80,7 +87,22 @@ ORDER BY t.due_day, (t.due_time IS NULL), t.due_time, i.created_at, i.n`;
 
 export const SOMEDAY_SQL = `${SELECT}
 	AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day IS NULL AND NOT ${IS_STEP}
+	AND t.project_id IS NULL
 ORDER BY i.created_at DESC`;
+
+/**
+ * The to-dos of one project, in the order of its sections and then the order the person gave them.
+ * A to-do without a section comes first. Their steps come from STEPS_SQL.
+ */
+export const PROJECT_TODOS_SQL = `${SELECT} AND t.project_id = ?
+ORDER BY COALESCE((SELECT s.position FROM project_sections s WHERE s.id = t.section_id AND s.deleted_at IS NULL), -1),
+	t.position, i.created_at, i.n`;
+
+/** Every open to-do that is in a project, in the same order, for "next" and "on your week". */
+export const PROJECTS_OPEN_SQL = `${SELECT} AND t.project_id IS NOT NULL AND t.done_at IS NULL
+ORDER BY t.project_id,
+	COALESCE((SELECT s.position FROM project_sections s WHERE s.id = t.section_id AND s.deleted_at IS NULL), -1),
+	t.position, i.created_at, i.n`;
 
 export const HABITS_SQL = `${SELECT}
 	AND t.repeat IS NOT NULL
@@ -350,6 +372,8 @@ export interface TodoPatch {
 	duration_min?: number | null;
 	repeat?: string | null;
 	tags?: string[];
+	project_id?: string | null;
+	section_id?: string | null;
 }
 
 export async function updateTodo(
@@ -364,7 +388,16 @@ export async function updateTodo(
 	if (patch.body !== undefined) item.body = patch.body;
 	tx.update('items', { id }, item, id);
 	const todo: Row = {};
-	for (const key of ['due_day', 'due_time', 'duration_min', 'repeat'] as const) {
+	// A to-do that leaves its project, or moves to another, leaves its section too.
+	if (patch.project_id !== undefined && patch.section_id === undefined) patch.section_id = null;
+	for (const key of [
+		'due_day',
+		'due_time',
+		'duration_min',
+		'repeat',
+		'project_id',
+		'section_id'
+	] as const) {
 		if (patch[key] !== undefined) todo[key] = patch[key];
 	}
 	tx.update('todos', { item_id: id }, todo, id);
@@ -422,8 +455,15 @@ export function describeChange(c: ChangeRow): string | null {
 				return v ? `Estimate set to ${durationText(Number(v))}` : 'Estimate taken away';
 			case 'repeat':
 				return v ? 'Made a habit' : 'Stopped repeating';
+			case 'project_id':
+				return v ? 'Put in a project' : 'Taken out of its project';
+			case 'section_id':
+				return v ? 'Moved to another section' : null;
 		}
 	}
+	if (c.tbl === 'items' && c.col === 'parent_id')
+		return v ? 'Made a step' : 'Moved out of its to-do';
+	if (c.tbl === 'items' && c.col === 'kind' && v === 'project') return 'Made a project';
 	if (c.tbl === 'item_tags' && c.col === 'deleted_at' && v === null) return 'Tag added';
 	return null;
 }

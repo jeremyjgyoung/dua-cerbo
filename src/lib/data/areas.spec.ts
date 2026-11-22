@@ -225,7 +225,10 @@ describe('tags', () => {
 		await seed(db, DEVICE, NOW);
 		const all = await db.query<TagRow>(TAGS_ALL_SQL);
 		const sync = all.find((t) => t.name === 'sync')!;
-		expect(sync.total).toBe(sync.todo + sync.note + sync.journal + sync.saved + sync.event);
+		expect(sync.total).toBe(
+			sync.todo + sync.note + sync.journal + sync.saved + sync.event + sync.project + sync.checklist
+		);
+		expect(sync.project).toBe(1);
 		expect(sync.note).toBe(2);
 		expect(sync.saved).toBe(2);
 		const withSync = await db.query<{ name: string }>(TAGS_WITH_SQL, ['sync']);

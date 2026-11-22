@@ -19,6 +19,7 @@
 		type PersonHit,
 		type TagHit
 	} from '#lib/data/search.js';
+	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
 	import { FIND_TODO_SQL } from '#lib/data/tasks.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { durationText, shortDay } from '#lib/utils/dates.js';
@@ -29,18 +30,25 @@
 
 	let {
 		full = false,
-		home = 'search'
+		home = 'search',
+		into = undefined
 	}: {
 		/** The dashboard version: mode buttons on top and the preview row always shown. */
 		full?: boolean;
 		/** What the bar is set to on this screen while it is empty. */
 		home?: ItemKind | 'search' | 'person' | 'tag';
+		/** On a project's screen: the project that a new to-do goes into unless it names another. */
+		into?: { id: string; title: string };
 	} = $props();
 
 	type ModeId = ItemKind | 'search' | 'tag' | 'person';
 	const MODES: { id: ModeId; label: string; area: AreaId }[] = [
 		{ id: 'search', label: 'search', area: 'today' },
-		...COMMAND_KINDS.map((k) => ({ id: k.kind, label: k.command!, area: k.area })),
+		...COMMAND_KINDS.filter((k) => k.button !== false).map((k) => ({
+			id: k.kind,
+			label: k.command!,
+			area: k.area
+		})),
 		{ id: 'tag', label: '#tag', area: 'tags' },
 		{ id: 'person', label: '@person', area: 'people' }
 	];
@@ -63,13 +71,18 @@
 				return home;
 		}
 	});
-	const area = $derived<AreaId>(MODES.find((m) => m.id === active)?.area ?? 'today');
+	const area = $derived<AreaId>(
+		MODES.find((m) => m.id === active)?.area ??
+			(parsed.mode === 'add' ? parsed.kind!.area : 'today')
+	);
 	const modeLabel = $derived.by(() => {
 		if (parsed.mode === 'menu') return 'add to…';
 		if (parsed.mode === 'add' && parsed.isHabit) return 'adding a habit';
 		if (active === 'search') return 'searching';
 		if (active === 'tag') return 'finding a tag';
 		if (active === 'person') return 'finding a person';
+		if (active === 'todo' && into && !parsed.project)
+			return `adding to ${into.title.toLowerCase()}`;
 		return kindOf(active as ItemKind).modeLabel!;
 	});
 	const placeholder = $derived(
@@ -96,6 +109,8 @@
 	let personHits = $state.raw<PersonHit[]>([]);
 	/** The to-do that the words after ">" point at, or null when none matches. */
 	let parent = $state.raw<{ id: string; title: string } | null>(null);
+	/** The project that the word after "+" points at, or null when none matches. */
+	let project = $state.raw<{ id: string; title: string } | null>(null);
 
 	$effect(() => {
 		const p = parsed;
@@ -112,6 +127,13 @@
 					p.under
 				]);
 				above = found[0] ?? null;
+			}
+			let named: { id: string; title: string } | null = null;
+			if (p.mode === 'add' && p.project) {
+				named = matchProject(
+					p.project,
+					await db().query<{ id: string; title: string }>(PROJECT_CHOICES_SQL)
+				);
 			}
 			if (p.mode === 'search') {
 				const q = ftsQuery(p.query);
@@ -132,6 +154,7 @@
 			tagHits = t;
 			personHits = pe;
 			parent = above;
+			project = named;
 		})().catch(() => {});
 		return () => {
 			dead = true;
@@ -188,6 +211,12 @@
 				repeat: p.repeat
 			};
 			const extra = [...p.tags.map((t) => '#' + t), ...p.people.map((x) => '@' + x)].join(' ');
+			if (kind.kind === 'project') {
+				const id = await actions.addProject({ title: p.title, tags: p.tags, people: p.people });
+				bar.text = '';
+				await goto(resolve('/tasks/projects/[id]', { id }));
+				return;
+			}
 			if (p.under) {
 				// Nothing is added until the words after ">" point at a to-do that can take a step.
 				const above = parent;
@@ -207,9 +236,12 @@
 				bar.text = '';
 				return;
 			}
-			await actions.add(item);
+			// A to-do goes into the project it names with "+", or into the project of this screen.
+			if (p.project && !project) return;
+			const target = kind.kind === 'todo' && !p.isHabit ? (project ?? into ?? null) : null;
+			await actions.add(target ? { ...item, projectId: target.id } : item);
 			bar.note = {
-				text: `added to ${p.isHabit ? 'Tasks as a habit' : kind.where}: ${p.title}${extra ? ' ' + extra : ''}`,
+				text: `added to ${p.isHabit ? 'Tasks as a habit' : (target?.title ?? kind.where)}: ${p.title}${extra ? ' ' + extra : ''}`,
 				area: kind.area
 			};
 			bar.text = '';
@@ -274,6 +306,15 @@
 						<span class="chip dashed">no to-do is called "{parsed.under}"</span>
 					{/if}
 				{/if}
+				{#if parsed.project}
+					{#if project}
+						<span class="quiet">in</span><span class="chip tasks">{project.title}</span>
+					{:else}
+						<span class="chip dashed">no project is called "+{parsed.project}"</span>
+					{/if}
+				{:else if into && parsed.kind?.kind === 'todo' && !parsed.isHabit && !parsed.under}
+					<span class="quiet">in</span><span class="chip tasks">{into.title}</span>
+				{/if}
 				{#each parsed.tags as t (t)}<span class="chip tag">#{t}</span>{/each}
 				{#each parsed.people as p (p)}<PersonChip handle={p} link={false} />{/each}
 				{#if parsed.durationMin}
@@ -331,7 +372,7 @@
 						{k.command}
 					</button>
 				{/each}
-				<span class="end quiet">short forms: /t /n /j /e /s</span>
+				<span class="end quiet">short forms: /t /n /j /e /s /p</span>
 			{:else if parsed.mode === 'tag'}
 				<span class="quiet">
 					{tagHits.length ? `${tagHits.length} found` : 'no tag has this name'}

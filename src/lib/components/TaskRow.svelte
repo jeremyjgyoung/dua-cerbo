@@ -1,5 +1,6 @@
 <script lang="ts">
 	// One to-do in a list: tick box, title, tags, estimate and time.
+	import { resolve } from '$app/paths';
 	import { actions } from '#lib/actions.js';
 	import type { TodoRow } from '#lib/data/tasks.js';
 	import { splitWords } from '#lib/data/refs.js';
@@ -18,7 +19,8 @@
 		depth = 0,
 		hasSteps = false,
 		open = false,
-		ontoggle = undefined
+		ontoggle = undefined,
+		hideProject = false
 	}: {
 		todo: TodoRow;
 		/** Where the title links to. */
@@ -36,6 +38,8 @@
 		/** Its steps are shown under it. */
 		open?: boolean;
 		ontoggle?: () => void;
+		/** On a project's own screen the row does not name the project again. */
+		hideProject?: boolean;
 	} = $props();
 
 	const done = $derived(todo.done_at !== null);
@@ -104,6 +108,11 @@
 		{#if count}<span class="count mono">{count}</span>{/if}
 		{#if depth === 0 && todo.step_of}<span class="of">in {todo.step_of}</span>{/if}
 	</span>
+	{#if todo.project && todo.project_id && !hideProject}
+		<a class="project" href={resolve('/tasks/projects/[id]', { id: todo.project_id })}>
+			<span class="mark" aria-hidden="true"></span>{todo.project}
+		</a>
+	{/if}
 	{#if tags.length || people.length}
 		<span class="tags mono">
 			{#each tags as t (t)}<span>#{t}</span>{/each}
@@ -176,6 +185,27 @@
 	.done {
 		color: var(--muted);
 	}
+	.project {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		max-width: 180px;
+		padding: 2px 8px;
+		border-radius: var(--radius-xs);
+		background: var(--neutral-tint);
+		color: var(--ink);
+		font-size: 12px;
+		text-decoration: none;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mark {
+		flex: 0 0 7px;
+		height: 7px;
+		border: 1.5px solid var(--tasks);
+		border-radius: 2px;
+	}
 	.tags {
 		display: inline-flex;
 		flex-wrap: wrap;
@@ -217,6 +247,7 @@
 	}
 	@media (max-width: 560px) {
 		.tags,
+		.project,
 		.est:empty,
 		.slot.plain {
 			display: none;

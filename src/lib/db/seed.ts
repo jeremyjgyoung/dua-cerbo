@@ -4,17 +4,28 @@
 
 import { addItem, type NewItem } from '#lib/data/add.js';
 import { isDue } from '#lib/data/habits.js';
+import { PROJECT_SECTIONS_SQL, addProject, type SectionRow } from '#lib/data/projects.js';
 import { addStep } from '#lib/data/tasks.js';
 import { addDays, fromDay, toDay, type Day } from '#lib/utils/dates.js';
 import type { Db } from './driver';
 import { Tx } from './tx';
 
-/** Loads the sample data once. Returns true if it did. */
+const SET_SEEDED =
+	"INSERT INTO meta (key, value) VALUES ('seeded', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value";
+
+/**
+ * Loads the sample data once. Returns true if it did.
+ * The sample data is many writes. If the page was closed while they ran, the next start
+ * finds the mark 'loading', takes away the part that was written, and loads it all again.
+ */
 export async function seedOnce(db: Db, deviceId: string): Promise<boolean> {
 	const rows = await db.query<{ value: string }>("SELECT value FROM meta WHERE key = 'seeded'");
-	if (rows.length) return false;
+	const mark = rows[0]?.value;
+	if (mark && mark !== 'loading') return false;
+	if (mark === 'loading') await wipe(db);
+	await db.write([{ sql: SET_SEEDED, params: ['loading'] }], ['meta']);
 	await seed(db, deviceId);
-	await db.write([{ sql: "INSERT INTO meta (key, value) VALUES ('seeded', 'sample')" }], ['meta']);
+	await db.write([{ sql: SET_SEEDED, params: ['sample'] }], ['meta']);
 	return true;
 }
 
@@ -23,34 +34,36 @@ export async function hasSample(db: Db): Promise<boolean> {
 	return rows[0]?.value === 'sample';
 }
 
+/** The tables that hold items, in an order that lets each be emptied before the ones it points at. */
+const TABLES = [
+	'change_log',
+	'links',
+	'shares',
+	'item_people',
+	'people',
+	'item_tags',
+	'tags',
+	'media',
+	'journals',
+	'events',
+	'habit_days',
+	'todos',
+	'project_sections',
+	'projects',
+	'items'
+];
+
+async function wipe(db: Db): Promise<void> {
+	await db.write(
+		TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })),
+		TABLES
+	);
+}
+
 /** Removes everything. Only for clearing the sample data. */
 export async function clearAll(db: Db): Promise<void> {
-	const tables = [
-		'change_log',
-		'links',
-		'shares',
-		'item_people',
-		'people',
-		'item_tags',
-		'tags',
-		'media',
-		'journals',
-		'events',
-		'habit_days',
-		'todos',
-		'project_sections',
-		'projects',
-		'items'
-	];
-	await db.write(
-		[
-			...tables.map((t) => ({ sql: `DELETE FROM ${t}` })),
-			{
-				sql: "INSERT INTO meta (key, value) VALUES ('seeded', 'cleared') ON CONFLICT (key) DO UPDATE SET value = excluded.value"
-			}
-		],
-		[...tables, 'meta']
-	);
+	await wipe(db);
+	await db.write([{ sql: SET_SEEDED, params: ['cleared'] }], ['meta']);
 }
 
 export async function seed(db: Db, deviceId: string, now: Date = new Date()): Promise<void> {
@@ -70,6 +83,85 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		await tx.commit(db);
 	};
 
+	// ---- Projects. They come first, so the to-dos below can be put in them as they are made. ----
+	const sectionsOf = async (projectId: string) => {
+		const rows = await db.query<SectionRow>(PROJECT_SECTIONS_SQL, [projectId]);
+		return Object.fromEntries(rows.map((s) => [s.name, s.id]));
+	};
+	const sync = await addProject(db, deviceId, {
+		title: 'Dua Cerbo: sync',
+		goal: 'Notes and to-dos on two devices without losing an edit.',
+		tags: ['dua-cerbo', 'sync'],
+		sections: ['Decide', 'Build', 'Test'],
+		at: at(-14, '09:00')
+	});
+	const syncIn = await sectionsOf(sync);
+	const lisbon = await addProject(db, deviceId, {
+		title: 'Lisbon trip, January',
+		goal: 'A week away with Sam: three nights in Lisbon, four by the surf in Ericeira.',
+		dueDay: addDays(today, 54),
+		tags: ['travel'],
+		people: ['sam'],
+		sections: ['Decide', 'Book', 'Before leaving'],
+		at: at(-13, '20:15')
+	});
+	const lisbonIn = await sectionsOf(lisbon);
+	const office = await addProject(db, deviceId, {
+		title: 'Move the home office',
+		goal: 'Desk by the window, shelves up, cables out of sight.',
+		status: 'someday',
+		tags: ['home'],
+		at: at(-25, '19:00')
+	});
+	/** A to-do that waits in its project: it has no day. `doneOn` is a day counted from today. */
+	const inProject = async (
+		projectId: string,
+		sectionId: string | undefined,
+		title: string,
+		madeOn: number,
+		more: Partial<NewItem> = {},
+		doneOn?: number
+	) => {
+		const id = await add({
+			kind: 'todo',
+			title,
+			projectId,
+			sectionId,
+			day: null,
+			at: at(madeOn, '09:30'),
+			...more
+		});
+		if (doneOn !== undefined) await done(id, at(doneOn, '11:00'));
+		return id;
+	};
+	await inProject(sync, syncIn.Decide, 'Pick local-first or server-first', -14, {}, -12);
+	await inProject(sync, syncIn.Decide, 'Choose how two edits are merged', -14, {}, -10);
+	await inProject(sync, syncIn.Decide, 'Decide what sharing needs from sync', -12);
+	await inProject(sync, syncIn.Build, 'Send the change log to a server', -9, { durationMin: 120 });
+	await inProject(sync, syncIn.Test, 'Edit one note on two devices at once', -9, {
+		durationMin: 45
+	});
+	await inProject(lisbon, lisbonIn.Decide, 'Pick the dates', -13, {}, -11);
+	await inProject(lisbon, lisbonIn.Decide, 'Ask Sam about the week', -13, { people: ['sam'] }, -10);
+	await inProject(lisbon, lisbonIn.Decide, 'Set a budget', -13, {}, -9);
+	await inProject(lisbon, lisbonIn.Book, 'Book the first three nights in Lisbon', -8, {
+		durationMin: 30
+	});
+	{
+		const house = await inProject(lisbon, lisbonIn.Book, 'Book the surf house in Ericeira', -8, {
+			durationMin: 30
+		});
+		await addStep(db, deviceId, house, 'Ask about board storage', at(-8, '09:40'));
+		await addStep(db, deviceId, house, 'Pay the deposit', at(-8, '09:41'));
+	}
+	await inProject(lisbon, lisbonIn.Book, 'Rent a car with roof straps', -8, { durationMin: 20 });
+	await inProject(lisbon, lisbonIn['Before leaving'], 'Travel insurance that covers surfing', -7, {
+		durationMin: 20
+	});
+	await inProject(office, undefined, 'Measure the wall for shelves', -25);
+	await inProject(office, undefined, 'Order the shelves', -25);
+	await inProject(office, undefined, 'Tidy the cables', -25);
+
 	// ---- To-dos for today ----
 	const landlord = await add({
 		kind: 'todo',
@@ -86,6 +178,8 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		tags: ['dua-cerbo', 'sync'],
 		durationMin: 90,
 		day: addDays(today, -1),
+		projectId: sync,
+		sectionId: syncIn.Build,
 		at: at(-5, '08:20')
 	});
 	{
@@ -115,6 +209,8 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		durationMin: 45,
 		day: today,
 		time: '14:00',
+		projectId: sync,
+		sectionId: syncIn.Build,
 		at: at(-1, '12:20')
 	});
 	await add({
@@ -160,8 +256,40 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		tags: ['home'],
 		durationMin: 30,
 		day: addDays(today, 3),
+		projectId: lisbon,
+		sectionId: lisbonIn['Before leaving'],
 		at: at(-12, '09:00')
 	});
+	{
+		// A to-do of the trip that has a day, so it shows in the week. It has steps.
+		const flights = await add({
+			kind: 'todo',
+			title: 'Book flights',
+			tags: ['travel'],
+			durationMin: 45,
+			day: addDays(today, 2),
+			projectId: lisbon,
+			sectionId: lisbonIn.Book,
+			at: at(-8, '09:35')
+		});
+		const compare = await addStep(
+			db,
+			deviceId,
+			flights,
+			'Compare morning and evening flights',
+			at(-8, '09:36')
+		);
+		const fees = await addStep(db, deviceId, flights, 'Check board bag fees', at(-8, '09:37'));
+		await addStep(db, deviceId, fees!, 'Measure the board bag', at(-8, '09:38'));
+		await addStep(
+			db,
+			deviceId,
+			flights,
+			'Pay, and add the flights to the calendar',
+			at(-8, '09:39')
+		);
+		await done(compare!, at(-2, '20:10'));
+	}
 	for (const title of [
 		'Learn to bake sourdough',
 		'Sort the photo archive',

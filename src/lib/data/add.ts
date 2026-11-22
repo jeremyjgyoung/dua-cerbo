@@ -25,17 +25,30 @@ export interface NewItem {
 	status?: 'todo' | 'going' | 'done';
 	/** The item this one was written inside, for a to-do in a note. */
 	parentId?: string | null;
+	/** For a to-do: the project it goes into, and the section there. Without a day it waits in the project. */
+	projectId?: string | null;
+	sectionId?: string | null;
 	/** When it was made. Defaults to now; the sample data sets the past. */
 	at?: number;
 }
 
 const URL_RE = /\bhttps?:\/\/\S+/i;
 
+/** The place after the last to-do of a project. */
+async function nextInProject(db: Db, projectId: string): Promise<number> {
+	const rows = await db.query<{ p: number | null }>(
+		'SELECT MAX(position) AS p FROM todos WHERE project_id = ?',
+		[projectId]
+	);
+	return (rows[0]?.p ?? 0) + 1;
+}
+
 export async function addItem(db: Db, deviceId: string, item: NewItem): Promise<string> {
 	const at = item.at ?? Date.now();
 	const tx = new Tx(deviceId, at);
 	const today = toDay(new Date(at));
-	const day = item.day === undefined ? today : item.day;
+	// A to-do put in a project has no day unless one is given: it waits in the project.
+	const day = item.day === undefined ? (item.projectId ? null : today) : item.day;
 	let id = newId(at);
 
 	if (item.kind === 'journal') {
@@ -89,7 +102,10 @@ export async function addItem(db: Db, deviceId: string, item: NewItem): Promise<
 					due_day: item.repeat ? (day ?? today) : day,
 					due_time: item.time ?? null,
 					duration_min: item.durationMin ?? null,
-					repeat: item.repeat ?? null
+					repeat: item.repeat ?? null,
+					project_id: item.projectId ?? undefined,
+					section_id: item.sectionId ?? undefined,
+					position: item.projectId ? await nextInProject(db, item.projectId) : undefined
 				},
 				id
 			);
