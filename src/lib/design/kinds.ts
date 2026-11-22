@@ -200,7 +200,9 @@ export const TASK_VIEWS: TaskView[] = [
 	{ id: 'checklists', label: 'Checklists', route: '/tasks/checklists', inSidebar: true },
 	{ id: 'habits', label: 'Habits', route: '/tasks/habits', inSidebar: true },
 	{ id: 'grocery', label: 'Grocery', route: '/tasks/grocery', inSidebar: true },
-	{ id: 'buy', label: 'To buy', route: '/tasks/buy', inSidebar: true }
+	{ id: 'buy', label: 'To buy', route: '/tasks/buy', inSidebar: true },
+	// The timer is a tab only: it is a tool for the to-dos, not a list of its own.
+	{ id: 'time', label: 'Time', route: '/tasks/time', inSidebar: false }
 ];
 
 export const kindOf = (kind: ItemKind): Kind => KINDS.find((k) => k.kind === kind)!;

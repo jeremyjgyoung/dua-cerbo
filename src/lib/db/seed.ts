@@ -18,6 +18,7 @@ import { PROJECT_SECTIONS_SQL, addProject, type SectionRow } from '#lib/data/pro
 import { addStep, setDone } from '#lib/data/tasks.js';
 import { parseRecipeText } from '#lib/grocery/ingredients.js';
 import { addDays, fromDay, toDay, type Day } from '#lib/utils/dates.js';
+import { newId } from '#lib/utils/ids.js';
 import type { Db } from './driver';
 import { Tx } from './tx';
 
@@ -48,6 +49,7 @@ export async function hasSample(db: Db): Promise<boolean> {
 /** The tables that hold items, in an order that lets each be emptied before the ones it points at. */
 const TABLES = [
 	'change_log',
+	'time_sessions',
 	'buys',
 	'grocery_sources',
 	'grocery_items',
@@ -337,6 +339,34 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		await step('Decide how a checklist is stored', 3, tables!);
 		await step('Write up the open questions', 4);
 		await done(kinds!, at(-1, '16:30'));
+	}
+	{
+		// Time tracked on it and on the reply to the landlord. A session that would start
+		// after "now" is left out, so nothing was tracked in the future.
+		const session = async (
+			itemId: string | null,
+			kind: 'focus' | 'stopwatch' | 'break',
+			offset: number,
+			from: string,
+			to: string
+		) => {
+			const start = at(offset, from);
+			const end = at(offset, to);
+			if (end <= start) return;
+			await db.write(
+				[
+					{
+						sql: 'INSERT INTO time_sessions (id, item_id, kind, block_no, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)',
+						params: [newId(start), itemId, kind, kind === 'stopwatch' ? null : 1, start, end]
+					}
+				],
+				['time_sessions']
+			);
+		};
+		await session(model, 'focus', -1, '15:10', '15:35');
+		await session(landlord, 'stopwatch', 0, '08:30', '08:42');
+		await session(model, 'focus', 0, '08:50', '09:15');
+		await session(null, 'break', 0, '09:15', '09:20');
 	}
 	await add({
 		kind: 'todo',

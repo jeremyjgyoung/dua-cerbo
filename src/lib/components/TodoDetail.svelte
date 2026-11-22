@@ -19,10 +19,13 @@
 		type ChangeRow,
 		type TodoRow
 	} from '#lib/data/tasks.js';
+	import { ITEM_SESSIONS_SQL, TIME_TABLES, type SessionRow } from '#lib/data/time.js';
 	import { buildTree, flatten } from '#lib/data/tree.js';
+	import { wholeMin } from '#lib/timer/core.js';
+	import { timer } from '#lib/timer/timer.svelte.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
-	import { addDays, shortDay, toDay } from '#lib/utils/dates.js';
+	import { addDays, clockTime, durationText, shortDay, toDay } from '#lib/utils/dates.js';
 	import Check from './Check.svelte';
 	import Panel from './Panel.svelte';
 	import PersonChip from './PersonChip.svelte';
@@ -67,6 +70,22 @@
 		if (await actions.todoToProject(todo.id)) {
 			await goto(resolve('/tasks/projects/[id]', { id: todo.id }));
 		}
+	}
+
+	// Time tracked on it.
+	const sessions = liveQuery<SessionRow>(ITEM_SESSIONS_SQL, () => [todo.id], TIME_TABLES);
+	const timing = $derived(timer.isTiming(todo.id));
+	const trackedMin = $derived(wholeMin(timer.trackedMs(todo.id)));
+	const sessionDay = (ms: number) => {
+		const day = toDay(new Date(ms));
+		return day === today ? 'Today' : shortDay(day);
+	};
+	let manual = $state<number | null>(null);
+	async function addTime(e: SubmitEvent) {
+		e.preventDefault();
+		if (!manual) return;
+		await timer.addManual(todo.id, manual);
+		manual = null;
 	}
 
 	let newStep = $state('');
@@ -311,6 +330,39 @@
 			</div>
 		{/key}
 
+		{#if !todo.repeat}
+			<div class="history-head mono">
+				TIME ON THIS TO-DO{trackedMin > 0 || timing
+					? ` · ${durationText(trackedMin)}${todo.duration_min ? ` OF ${durationText(todo.duration_min)}` : ''}`
+					: ''}
+			</div>
+			<div class="history">
+				{#each sessions.rows.slice(0, 6) as s (s.id)}
+					<div>
+						<span class="when mono">{sessionDay(s.started_at)}</span>
+						<span class="grow">
+							{s.kind === 'focus'
+								? 'A focus block'
+								: s.kind === 'manual'
+									? 'Added by hand'
+									: 'Stopwatch'},
+							{clockTime(s.started_at)} to {s.ended_at === null ? 'now' : clockTime(s.ended_at)}
+						</span>
+						<span class="mono dur">
+							{s.ended_at === null ? 'running' : durationText(wholeMin(s.ended_at - s.started_at))}
+						</span>
+					</div>
+				{:else}
+					<div class="none">No time tracked yet.</div>
+				{/each}
+			</div>
+			<form class="manual" onsubmit={addTime}>
+				<label class="sr-only" for="d-min">Minutes to add</label>
+				<input id="d-min" type="number" min="1" max="600" placeholder="min" bind:value={manual} />
+				<button type="submit" class="link" disabled={!manual}>Add time by hand</button>
+			</form>
+		{/if}
+
 		<div class="history-head mono">HISTORY</div>
 		<div class="history">
 			{#each lines as l, i (i)}
@@ -319,7 +371,21 @@
 		</div>
 
 		<div class="buttons">
-			<button type="button" class="btn solid" onclick={() => actions.setDone(todo.id, !done)}>
+			{#if !done && !todo.repeat}
+				<button
+					type="button"
+					class="btn solid"
+					onclick={() => (timing ? timer.pause() : timer.start(todo.id))}
+				>
+					{timing ? 'Pause the timer' : 'Start the timer'}
+				</button>
+			{/if}
+			<button
+				type="button"
+				class="btn"
+				class:solid={done || !!todo.repeat}
+				onclick={() => actions.setDone(todo.id, !done)}
+			>
 				{done ? 'Open again' : 'Mark done'}
 			</button>
 			{#if !done && todo.due_day !== addDays(today, 1)}
@@ -519,6 +585,34 @@
 		flex: 0 0 52px;
 		font-size: 12px;
 		color: var(--muted);
+	}
+	.grow {
+		flex: 1;
+		min-width: 0;
+	}
+	.dur {
+		font-size: 12px;
+	}
+	.none {
+		color: var(--muted);
+	}
+	.manual {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 6px;
+	}
+	.manual input {
+		width: 72px;
+		min-height: 32px;
+		padding: 0 8px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-s);
+		background: var(--panel);
+	}
+	.manual .link:disabled {
+		color: var(--muted);
+		text-decoration: none;
 	}
 	.buttons {
 		display: flex;

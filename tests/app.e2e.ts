@@ -370,6 +370,65 @@ test('a clip to buy keeps its price and link, and is ticked when bought', async 
 	await expect(page.locator('#b-price')).toHaveValue('€35');
 });
 
+test('the timer tracks time on a to-do, stays on every screen, and survives a reload', async ({
+	page
+}) => {
+	await open(page, '/tasks');
+	const today = page.locator('section', {
+		has: page.getByRole('heading', { name: 'tasks / today' })
+	});
+	const strip = page.getByRole('region', { name: 'Timer' });
+	await expect(strip).toBeHidden();
+
+	// The sample data has time on this to-do already: 50 minutes of a 90 minute estimate.
+	const row = today.locator('.row', { hasText: 'Draft the task data model' }).first();
+	await expect(row.getByText('50m / 1h30m')).toBeVisible({ timeout: 20_000 });
+
+	// Start from the row. The strip shows the block counting down.
+	await today.getByRole('button', { name: 'Start timing Review sync engine pull request' }).click();
+	await expect(strip).toBeVisible();
+	await expect(strip.getByText('focus · block 1 of 4')).toBeVisible();
+	await expect(strip.getByRole('timer')).toHaveText(/^2[45]:\d\d$/);
+
+	// The strip is there on another screen, and after a reload.
+	await page.goto('/notes');
+	await expect(strip.getByRole('link', { name: 'Review sync engine pull request' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.reload();
+	await expect(strip.getByText('focus · block 1 of 4')).toBeVisible({ timeout: 20_000 });
+
+	// Pause keeps its place. The Time screen has the same timer, with the day's log.
+	await strip.getByRole('button', { name: 'Pause' }).click();
+	await expect(strip.getByText('paused · focus · block 1 of 4')).toBeVisible();
+	await page.goto('/tasks/time');
+	await expect(page.getByRole('heading', { level: 1, name: 'Time' })).toBeVisible({
+		timeout: 20_000
+	});
+	await expect(
+		page.getByRole('heading', { name: 'Review sync engine pull request' })
+	).toBeVisible();
+	await expect(
+		page
+			.locator('section', { has: page.getByRole('heading', { name: 'time / today' }) })
+			.getByText('Break', { exact: true })
+	).toBeVisible();
+
+	// Go to the break, then stop. Starting another to-do from the bar works too.
+	await page.getByRole('button', { name: 'Go to the break' }).click();
+	await expect(strip.getByText('break', { exact: true })).toBeVisible();
+	await strip.getByRole('button', { name: 'Stop' }).click();
+	await expect(strip).toBeHidden();
+	await bar(page).fill('/start book dentist');
+	await expect(page.getByText('starts the timer on')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('the timer is running on: Book dentist appointment')).toBeVisible();
+
+	// Ticking the to-do that is being timed stops the timer.
+	await page.getByRole('button', { name: 'Stop and mark done' }).click();
+	await expect(strip).toBeHidden();
+});
+
 test('the new to-do screen adds a to-do', async ({ page }) => {
 	await open(page, '/tasks/new');
 	await page.getByLabel('What needs doing?').fill('Water the fern');
@@ -569,6 +628,11 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/tasks/buy/new');
 	await expect(page.getByLabel('What is it?')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('buy-new.png'), fullPage: true });
+	await page.goto('/tasks/time');
+	await expect(page.getByRole('heading', { level: 1, name: 'Time' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('time.png'), fullPage: true });
 	await page.goto('/tasks/grocery/recipe');
 	await expect(page.getByLabel('The recipe', { exact: true })).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('grocery-recipe.png'), fullPage: true });

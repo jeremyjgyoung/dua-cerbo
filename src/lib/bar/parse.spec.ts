@@ -129,4 +129,14 @@ describe('dayFromWord', () => {
 		expect(p.tags).toEqual(['home']);
 		expect(parseBar('/p Garden', FRI).kind?.kind).toBe('project');
 	});
+
+	it('reads /start as the timer, with the words that name the to-do', () => {
+		expect(parseBar('/start Review sync engine', FRI)).toMatchObject({
+			mode: 'start',
+			query: 'review sync engine'
+		});
+		expect(parseBar('/start', FRI)).toMatchObject({ mode: 'start', query: '' });
+		// A longer word that starts the same way is not the command.
+		expect(parseBar('/started', FRI).mode).toBe('menu');
+	});
 });

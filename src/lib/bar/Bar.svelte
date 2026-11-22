@@ -31,6 +31,7 @@
 	import { FIND_TODO_SQL } from '#lib/data/tasks.js';
 	import { amountText, parseIngredient } from '#lib/grocery/ingredients.js';
 	import { sectionFor } from '#lib/grocery/sections.js';
+	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { durationText, shortDay } from '#lib/utils/dates.js';
 	import PersonChip from '#lib/components/PersonChip.svelte';
@@ -75,6 +76,7 @@
 				return 'person';
 			case 'search':
 				return 'search';
+			case 'start':
 			case 'menu':
 				return null;
 			default:
@@ -84,12 +86,15 @@
 	// A command without a button, such as /project, still colours the bar with its area.
 	const area = $derived<AreaId>(
 		MODES.find((m) => m.id === active)?.area ??
-			(active && ITEM_KINDS.includes(active as ItemKind)
-				? kindOf(active as ItemKind).area
-				: 'today')
+			(parsed.mode === 'start'
+				? 'tasks'
+				: active && ITEM_KINDS.includes(active as ItemKind)
+					? kindOf(active as ItemKind).area
+					: 'today')
 	);
 	const modeLabel = $derived.by(() => {
 		if (parsed.mode === 'menu') return 'add to…';
+		if (parsed.mode === 'start') return 'starting a timer';
 		if (parsed.mode === 'add' && parsed.isHabit) return 'adding a habit';
 		if (active === 'search') return 'searching';
 		if (active === 'tag') return 'finding a tag';
@@ -138,6 +143,13 @@
 			let t: TagHit[] = [];
 			let pe: PersonHit[] = [];
 			let above: { id: string; title: string } | null = null;
+			if (p.mode === 'start' && p.query) {
+				const found = await db().query<{ id: string; title: string }>(FIND_TODO_SQL, [
+					likeContains(p.query),
+					p.query
+				]);
+				above = found[0] ?? null;
+			}
 			if (p.mode === 'add' && p.under) {
 				const found = await db().query<{ id: string; title: string }>(FIND_TODO_SQL, [
 					likeContains(p.under),
@@ -234,6 +246,15 @@
 		if (e.key !== 'Enter' || e.isComposing) return;
 		const p = parsed;
 
+		if (p.mode === 'start') {
+			// The words point at a to-do, and Enter starts the timer on it.
+			const todo = parent;
+			if (!todo) return;
+			await timer.start(todo.id);
+			bar.note = { text: `the timer is running on: ${todo.title}`, area: 'tasks' };
+			bar.text = '';
+			return;
+		}
 		if (p.mode === 'add') {
 			if (p.title === '') return;
 			const kind = p.kind!;
@@ -470,6 +491,16 @@
 					<span class="chip dashed">no time yet</span>
 				{/if}
 				<span class="end quiet">↵ to add</span>
+			{:else if parsed.mode === 'start'}
+				{#if parent}
+					<span class="quiet">starts the timer on</span>
+					<span class="chip tasks">{parent.title}</span>
+					<span class="end quiet">↵ to start</span>
+				{:else}
+					<span class="quiet">
+						{parsed.query ? `no to-do is called "${parsed.query}"` : 'type a few words of a to-do'}
+					</span>
+				{/if}
 			{:else if parsed.mode === 'menu'}
 				<span class="quiet">add to</span>
 				{#each menu as k (k.kind)}

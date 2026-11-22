@@ -15,7 +15,7 @@ import { kindForCommand, type Kind } from '#lib/design/kinds.js';
 import { repeatFromWords, repeatText } from '#lib/data/habits.js';
 import { addDays, isoWeekday, type Day } from '#lib/utils/dates.js';
 
-export type BarMode = 'empty' | 'search' | 'tag' | 'person' | 'menu' | 'add';
+export type BarMode = 'empty' | 'search' | 'tag' | 'person' | 'menu' | 'add' | 'start';
 
 export interface Parsed {
 	mode: BarMode;
@@ -114,6 +114,9 @@ export function parseBar(
 	if (!t.startsWith('/')) return { ...blank('search'), query: t };
 
 	const first = t.split(/\s+/)[0];
+	// "/start draft the model" starts the timer on a to-do. It adds nothing.
+	if (first.toLowerCase() === '/start')
+		return { ...blank('start'), query: t.slice(first.length).trim().toLowerCase() };
 	const kind = kindForCommand(first);
 	if (!kind) return { ...blank('menu'), menuFilter: first.toLowerCase() };
 

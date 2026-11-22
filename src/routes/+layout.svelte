@@ -11,9 +11,11 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import { bar } from '#lib/bar/state.svelte.js';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	import TimerStrip from '#lib/components/TimerStrip.svelte';
 	import { db, device, openDb, resetAll, takeOver, type OpenResult } from '#lib/db/index.js';
 	import { settled } from '#lib/db/live.svelte.js';
 	import { clearAll, hasSample, seedOnce } from '#lib/db/seed.js';
+	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import type { LayoutProps } from './$types';
 
@@ -54,6 +56,7 @@
 			persistent = result.persistent;
 			await seedOnce(db(), device());
 			sample = await hasSample(db());
+			timer.init();
 			status = 'ready';
 			void hold('app');
 		} else if (result.status === 'elsewhere') {
@@ -124,15 +127,19 @@
 {#if status === 'ready'}
 	<div class="app" data-held={held}>
 		<Sidebar {persistent} {sample} onclear={clearSample} />
-		<main>
-			{#if !persistent}
-				<p class="banner" role="status">
-					This browser gave the app no storage, so nothing you add is saved after you close the tab.
-					This happens in private windows.
-				</p>
-			{/if}
-			{@render children()}
-		</main>
+		<!-- The timer strip is beside `main`, not in it: `main` is hidden for a moment when the screen changes. -->
+		<div class="content">
+			<TimerStrip />
+			<main>
+				{#if !persistent}
+					<p class="banner" role="status">
+						This browser gave the app no storage, so nothing you add is saved after you close the
+						tab. This happens in private windows.
+					</p>
+				{/if}
+				{@render children()}
+			</main>
+		</div>
 	</div>
 {:else}
 	<div class="gate">
@@ -164,6 +171,9 @@
 		min-height: 100vh;
 		/* The small viewport height does not change while a phone hides its address bar. */
 		min-height: 100svh;
+	}
+	.content {
+		min-width: 0;
 	}
 	main {
 		min-width: 0;

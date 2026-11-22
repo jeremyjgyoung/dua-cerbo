@@ -5,6 +5,8 @@
 	import type { TodoRow } from '#lib/data/tasks.js';
 	import { splitWords } from '#lib/data/refs.js';
 	import { stepCount } from '#lib/data/tree.js';
+	import { wholeMin } from '#lib/timer/core.js';
+	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clockTime, durationText, shortDay } from '#lib/utils/dates.js';
 	import Check from './Check.svelte';
 	import PersonChip from './PersonChip.svelte';
@@ -53,6 +55,18 @@
 	});
 	const placed = $derived(!done && todo.due_time !== null);
 	const count = $derived(stepCount(todo));
+	// The timer: a to-do that is open can be timed, and time already tracked shows beside the estimate.
+	const canTime = $derived(!done && todo.kind === 'todo' && !todo.repeat);
+	const timing = $derived(timer.isTiming(todo.id));
+	const trackedMin = $derived(wholeMin(timer.trackedMs(todo.id)));
+	const timeText = $derived(
+		[
+			trackedMin > 0 || timing ? durationText(trackedMin) : '',
+			todo.duration_min ? durationText(todo.duration_min) : ''
+		]
+			.filter(Boolean)
+			.join(' / ')
+	);
 	// A thing to buy that has this day opens on the To buy screen.
 	const isClip = $derived(todo.kind === 'buy');
 	const link = $derived(isClip ? resolve('/tasks/buy') + `?item=${todo.id}` : href);
@@ -141,8 +155,35 @@
 			{#each people as p (p)}<PersonChip handle={p} small />{/each}
 		</span>
 	{/if}
-	<span class="est mono">{todo.duration_min ? durationText(todo.duration_min) : ''}</span>
+	<span class="est mono" class:timing>{timeText}</span>
 	<span class="slot mono" class:placed class:wide={showDay} class:plain>{plain ? '' : slot}</span>
+	{#if tree}
+		{#if canTime}
+			<button
+				type="button"
+				class="play"
+				class:on={timing}
+				aria-label={timing ? `Pause the timer on ${todo.title}` : `Start timing ${todo.title}`}
+				onclick={() => (timing ? timer.pause() : timer.start(todo.id))}
+			>
+				<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
+					{#if timing}
+						<rect x="2" y="1.5" width="3" height="9" rx="1" /><rect
+							x="7"
+							y="1.5"
+							width="3"
+							height="9"
+							rx="1"
+						/>
+					{:else}
+						<path d="M3 1.6v8.8a.6.6 0 0 0 .9.5l7-4.4a.6.6 0 0 0 0-1L3.9 1.1a.6.6 0 0 0-.9.5z" />
+					{/if}
+				</svg>
+			</button>
+		{:else}
+			<span class="play none" aria-hidden="true"></span>
+		{/if}
+	{/if}
 </div>
 
 <style>
@@ -241,10 +282,38 @@
 		color: inherit;
 	}
 	.est {
-		flex: 0 0 40px;
+		flex: 0 0 auto;
+		min-width: 40px;
 		text-align: right;
 		font-size: 12px;
 		color: var(--muted);
+		white-space: nowrap;
+	}
+	.est.timing {
+		color: var(--tasks-dark);
+		font-weight: 500;
+	}
+	.play {
+		flex: 0 0 34px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 34px;
+		margin-right: -6px;
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-s);
+		background: var(--panel);
+		color: var(--tasks-dark);
+	}
+	.play.on {
+		border-color: var(--tasks);
+		background: var(--tasks);
+		color: #fff;
+	}
+	.play.none {
+		border-color: transparent;
+		background: none;
 	}
 	.slot {
 		flex: 0 0 76px;
@@ -271,7 +340,8 @@
 		.tags,
 		.project,
 		.est:empty,
-		.slot.plain {
+		.slot.plain,
+		.play.none {
 			display: none;
 		}
 	}
