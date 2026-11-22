@@ -39,6 +39,12 @@
 		<a class="open" href={resolve('/tasks/time')}>Open the timer</a>
 	</section>
 {/if}
+{#if timer.error}
+	<p class="error" role="alert" data-area="tasks">
+		{timer.error}
+		<button type="button" class="btn small" onclick={() => timer.dismissError()}>OK</button>
+	</p>
+{/if}
 
 <style>
 	.strip {
@@ -107,6 +113,16 @@
 		min-width: 88px;
 		background: var(--tasks);
 	}
+	.error {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin: 8px 36px 0;
+		padding: 8px 16px;
+		border: 1px dashed var(--tasks);
+		border-radius: 12px;
+		color: var(--ink);
+	}
 	.open {
 		display: inline-flex;
 		align-items: center;
@@ -117,6 +133,9 @@
 	@media (max-width: 720px) {
 		.strip {
 			margin: 10px 16px 0;
+		}
+		.error {
+			margin: 8px 16px 0;
 		}
 		.open {
 			display: none;

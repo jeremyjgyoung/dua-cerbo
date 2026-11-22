@@ -5,14 +5,17 @@ import {
 	DEFAULT_SETTINGS,
 	blockMs,
 	clockText,
+	makeQueue,
 	nextBlock,
 	phaseText,
 	remainingMs,
+	startsItself,
 	type Cursor
 } from '#lib/timer/core.js';
+import { clearAll } from '#lib/db/seed.js';
 import { addItem } from './add';
 import { ACTIVITY_SQL } from './calendar';
-import { HISTORY_SQL } from './tasks';
+import { HISTORY_SQL, addStep, deleteItem, setDone } from './tasks';
 import {
 	ITEM_SESSIONS_SQL,
 	RUNNING_SQL,
@@ -28,6 +31,7 @@ import {
 	setSettings,
 	startTimer,
 	stopTimer,
+	stopTimerIfGone,
 	type SessionRow,
 	type TrackedRow
 } from './time';
@@ -68,6 +72,15 @@ describe('the rules of the timer', () => {
 		expect(phaseText({ ...c, block: 2 })).toBe('focus · block 2 of 4');
 		expect(phaseText({ ...c, mode: 'stopwatch' })).toBe('stopwatch');
 	});
+
+	it('start a break however late, but a focus block only if someone is there', () => {
+		const both = { ...DEFAULT_SETTINGS, autoBreak: true, autoFocus: true };
+		expect(startsItself({ phase: 'break' }, both, T0, T0 + 300 * MIN)).toBe(true);
+		expect(startsItself({ phase: 'focus' }, both, T0, T0 + 1 * MIN)).toBe(true);
+		expect(startsItself({ phase: 'focus' }, both, T0, T0 + 3 * MIN)).toBe(false);
+		expect(startsItself({ phase: 'focus' }, DEFAULT_SETTINGS, T0, T0)).toBe(false);
+		expect(startsItself({ phase: 'break' }, { ...both, autoBreak: false }, T0, T0)).toBe(false);
+	});
 });
 
 describe('the timer', () => {
@@ -89,7 +102,8 @@ describe('the timer', () => {
 		await resumeTimer(db, DEVICE, T0 + 30 * MIN);
 		await stopTimer(db, DEVICE, T0 + 36 * MIN);
 		expect(await getCursor(db)).toBeNull();
-		expect(await tracked(db, a)).toMatchObject({ ms: 16 * MIN, blocks: 2 });
+		// The block was paused and then stopped early: no block was finished.
+		expect(await tracked(db, a)).toMatchObject({ ms: 16 * MIN, blocks: 0 });
 		const sessions = await db.query<SessionRow>(ITEM_SESSIONS_SQL, [a]);
 		expect(sessions.map((s) => (s.ended_at! - s.started_at) / MIN)).toEqual([6, 10]);
 	});
@@ -120,7 +134,7 @@ describe('the timer', () => {
 
 		// The tab slept for an hour. The block still counts 25 minutes, and the break began then.
 		expect(await finishBlockIfOver(db, DEVICE, T0 + 85 * MIN)).toBe('focus');
-		expect((await tracked(db, a))?.ms).toBe(25 * MIN);
+		expect(await tracked(db, a)).toMatchObject({ ms: 25 * MIN, blocks: 1 });
 		const rest = await running(db);
 		expect([rest.kind, rest.item_id, rest.started_at]).toEqual(['break', null, T0 + 25 * MIN]);
 
@@ -148,7 +162,7 @@ describe('the timer', () => {
 	it('keeps its lengths, within sensible bounds', async () => {
 		const db = await openTestDb();
 		expect(await getSettings(db)).toEqual(DEFAULT_SETTINGS);
-		await setSettings(db, { focusMin: 50, breakMin: 0, bell: false });
+		await setSettings(db, DEVICE, { focusMin: 50, breakMin: 0, bell: false });
 		expect(await getSettings(db)).toMatchObject({
 			focusMin: 50,
 			breakMin: 1,
@@ -166,5 +180,120 @@ describe('the timer', () => {
 		expect(await db.query(HISTORY_SQL, [a])).toHaveLength(before);
 		const marks = await db.query<{ tbl: string }>(ACTIVITY_SQL, [0, T0 + 100 * MIN]);
 		expect(marks.some((m) => m.tbl === 'time_sessions')).toBe(false);
+	});
+
+	it('counts a block that was paused on the way as one block', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Draft the model');
+		await startTimer(db, DEVICE, a, 'pomodoro', T0);
+		await pauseTimer(db, DEVICE, T0 + 10 * MIN);
+		await resumeTimer(db, DEVICE, T0 + 20 * MIN);
+		// 15 minutes were left, so the block is over at 09:35.
+		expect(await finishBlockIfOver(db, DEVICE, T0 + 35 * MIN)).toBe('focus');
+		expect(await tracked(db, a)).toMatchObject({ ms: 25 * MIN, blocks: 1 });
+	});
+
+	it('takes two clicks on Start as one', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Draft the model');
+		const errors: unknown[] = [];
+		const run = makeQueue((e) => errors.push(e));
+		await Promise.all([
+			run(() => startTimer(db, DEVICE, a, 'pomodoro', T0)),
+			run(() => startTimer(db, DEVICE, a, 'pomodoro', T0 + 1)),
+			run(() => resumeTimer(db, DEVICE, T0 + 2))
+		]);
+		expect(errors).toEqual([]);
+		const sessions = await db.query<SessionRow>(ITEM_SESSIONS_SQL, [a]);
+		expect(sessions).toHaveLength(1);
+		expect(sessions[0].started_at).toBe(T0);
+
+		// A job that fails is reported, and the next one still runs.
+		await run(() => Promise.reject(new Error('no')));
+		await run(() => stopTimer(db, DEVICE, T0 + MIN));
+		expect(errors).toHaveLength(1);
+		expect(await getCursor(db)).toBeNull();
+	});
+
+	it('stops when its to-do is ticked or deleted, also with the to-do above it', async () => {
+		const db = await openTestDb();
+		const parent = await todo(db, 'Plan the trip');
+		const step = (await addStep(db, DEVICE, parent, 'Book the flights', T0))!;
+		await startTimer(db, DEVICE, step, 'stopwatch', T0);
+		expect(await stopTimerIfGone(db, DEVICE, T0 + MIN)).toBe(false);
+
+		// Ticking the to-do above ticks the step. The timer was on the step.
+		await setDone(db, DEVICE, parent, true, T0 + 5 * MIN);
+		expect(await stopTimerIfGone(db, DEVICE, T0 + 5 * MIN)).toBe(true);
+		expect(await getCursor(db)).toBeNull();
+		expect(await running(db)).toBeUndefined();
+		expect((await tracked(db, step))?.ms).toBe(5 * MIN);
+		// A done to-do is not timed.
+		expect(await startTimer(db, DEVICE, step, 'stopwatch', T0 + 6 * MIN)).toBe(false);
+
+		await setDone(db, DEVICE, parent, false, T0 + 7 * MIN);
+		expect(await startTimer(db, DEVICE, step, 'stopwatch', T0 + 8 * MIN)).toBe(true);
+		await deleteItem(db, DEVICE, parent);
+		expect(await stopTimerIfGone(db, DEVICE, T0 + 9 * MIN)).toBe(true);
+		expect(await running(db)).toBeUndefined();
+	});
+
+	it('is cleared, not broken, when its to-do is gone at the next click', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Draft the model');
+		await startTimer(db, DEVICE, a, 'pomodoro', T0);
+		await pauseTimer(db, DEVICE, T0 + MIN);
+		await deleteItem(db, DEVICE, a);
+		await resumeTimer(db, DEVICE, T0 + 2 * MIN);
+		expect(await getCursor(db)).toBeNull();
+		expect(await running(db)).toBeUndefined();
+
+		// Clearing the sample data takes the timer's place with it.
+		const b = await todo(db, 'Another');
+		await startTimer(db, DEVICE, b, 'pomodoro', T0 + 3 * MIN);
+		await clearAll(db);
+		expect(await getCursor(db)).toBeNull();
+		await resumeTimer(db, DEVICE, T0 + 4 * MIN);
+		expect(await running(db)).toBeUndefined();
+	});
+
+	it('does not make up hours of work after a long time away', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Draft the model');
+		await setSettings(db, DEVICE, { autoBreak: true, autoFocus: true });
+		await startTimer(db, DEVICE, a, 'pomodoro', T0);
+		// The laptop was closed for six hours. Each look at the clock ends at most one block.
+		const later = T0 + 6 * 60 * MIN;
+		let looks = 0;
+		while ((await finishBlockIfOver(db, DEVICE, later)) && looks < 50) looks++;
+		expect(looks).toBe(2);
+		expect(await tracked(db, a)).toMatchObject({ ms: 25 * MIN, blocks: 1 });
+		expect(await running(db)).toBeUndefined();
+		expect(await getCursor(db)).toMatchObject({ phase: 'focus', block: 2, spentMs: 0 });
+	});
+
+	it('still starts the next focus block by itself when someone is there', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Draft the model');
+		await setSettings(db, DEVICE, { autoBreak: true, autoFocus: true });
+		await startTimer(db, DEVICE, a, 'pomodoro', T0);
+		expect(await finishBlockIfOver(db, DEVICE, T0 + 25 * MIN + 1000)).toBe('focus');
+		expect(await finishBlockIfOver(db, DEVICE, T0 + 30 * MIN + 1000)).toBe('break');
+		const next = await running(db);
+		expect([next.kind, next.block_no, next.started_at]).toEqual(['focus', 2, T0 + 30 * MIN]);
+	});
+
+	it('keeps the time worked when the focus length is made shorter than it', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Draft the model');
+		await startTimer(db, DEVICE, a, 'pomodoro', T0);
+		await setSettings(db, DEVICE, { focusMin: 5 }, T0 + 10 * MIN);
+		// The block ends now, with the ten minutes that were worked, and the break starts.
+		expect(await tracked(db, a)).toMatchObject({ ms: 10 * MIN, blocks: 1 });
+		const rest = await running(db);
+		expect([rest.kind, rest.started_at]).toEqual(['break', T0 + 10 * MIN]);
+		// A longer length changes nothing that is running.
+		await setSettings(db, DEVICE, { breakMin: 20 }, T0 + 11 * MIN);
+		expect((await running(db)).started_at).toBe(T0 + 10 * MIN);
 	});
 });

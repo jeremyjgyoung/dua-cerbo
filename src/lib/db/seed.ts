@@ -77,8 +77,12 @@ const TABLES = [
 
 async function wipe(db: Db): Promise<void> {
 	await db.write(
-		TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })),
-		TABLES
+		// The timer's place points at a to-do, so it goes with them. The settings stay.
+		[
+			...TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })),
+			{ sql: "DELETE FROM meta WHERE key = 'timer'" }
+		],
+		[...TABLES, 'meta']
 	);
 }
 
@@ -356,8 +360,17 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 			await db.write(
 				[
 					{
-						sql: 'INSERT INTO time_sessions (id, item_id, kind, block_no, started_at, ended_at) VALUES (?, ?, ?, ?, ?, ?)',
-						params: [newId(start), itemId, kind, kind === 'stopwatch' ? null : 1, start, end]
+						sql: 'INSERT INTO time_sessions (id, item_id, kind, block_no, started_at, ended_at, completed) VALUES (?, ?, ?, ?, ?, ?, ?)',
+						params: [
+							newId(start),
+							itemId,
+							kind,
+							kind === 'stopwatch' ? null : 1,
+							start,
+							end,
+							// A focus block that ran its 25 minutes was finished.
+							kind === 'focus' && end - start >= 25 * 60_000 ? 1 : 0
+						]
 					}
 				],
 				['time_sessions']

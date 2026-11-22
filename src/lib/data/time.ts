@@ -10,6 +10,7 @@ import {
 	blockMs,
 	endsAt,
 	nextBlock,
+	startsItself,
 	type Cursor,
 	type TimerMode,
 	type TimerSettings
@@ -28,14 +29,16 @@ export interface SessionRow {
 	block_no: number | null;
 	started_at: number;
 	ended_at: number | null;
+	/** 1 for a focus block that ran to its end. */
+	completed: number;
 }
 
 const SELECT = `
-SELECT s.id, s.item_id, i.title, s.kind, s.block_no, s.started_at, s.ended_at
+SELECT s.id, s.item_id, i.title, s.kind, s.block_no, s.started_at, s.ended_at, s.completed
 FROM time_sessions s LEFT JOIN items i ON i.id = s.item_id
 WHERE s.deleted_at IS NULL`;
 
-export const TIME_TABLES = ['time_sessions', 'items', 'meta'] as const;
+export const TIME_TABLES = ['time_sessions', 'items', 'todos', 'meta'] as const;
 
 /** The session that is running, if one is. */
 export const RUNNING_SQL = `${SELECT} AND s.ended_at IS NULL`;
@@ -49,13 +52,13 @@ export interface TrackedRow {
 	item_id: string;
 	/** Time in sessions that have ended, in milliseconds. A running session is added on screen. */
 	ms: number;
-	/** How many focus blocks were started. */
+	/** How many focus blocks ran to their end. A block that was paused on the way counts once. */
 	blocks: number;
 }
 
 /** For each to-do: the time tracked on it. Breaks do not count. */
 export const TRACKED_SQL = `
-SELECT s.item_id, COALESCE(SUM(s.ended_at - s.started_at), 0) AS ms, COALESCE(SUM(s.kind = 'focus'), 0) AS blocks
+SELECT s.item_id, COALESCE(SUM(s.ended_at - s.started_at), 0) AS ms, COALESCE(SUM(s.kind = 'focus' AND s.completed), 0) AS blocks
 FROM time_sessions s
 WHERE s.deleted_at IS NULL AND s.item_id IS NOT NULL AND s.kind <> 'break'
 GROUP BY s.item_id`;
@@ -103,7 +106,17 @@ export async function getSettings(db: Db): Promise<TimerSettings> {
 	};
 }
 
-export async function setSettings(db: Db, patch: Partial<TimerSettings>): Promise<void> {
+/**
+ * Changes the settings. If the block that is running is already longer than its new length,
+ * it ends now (not in the past: the time that was worked is kept), and what comes next
+ * follows the settings, as when a block ends by itself.
+ */
+export async function setSettings(
+	db: Db,
+	deviceId: string,
+	patch: Partial<TimerSettings>,
+	at: number = Date.now()
+): Promise<void> {
 	const next = { ...(await getSettings(db)), ...patch };
 	const minutes = (n: number, max: number) => Math.min(max, Math.max(1, Math.round(n) || 1));
 	next.focusMin = minutes(next.focusMin, 180);
@@ -113,6 +126,11 @@ export async function setSettings(db: Db, patch: Partial<TimerSettings>): Promis
 		[{ sql: SET_META_SQL, params: ['timer_settings', JSON.stringify(next)] }],
 		['meta']
 	);
+	const was = await getCursor(db);
+	const running = (await db.query<SessionRow>(RUNNING_SQL))[0];
+	if (!was || !running || was.mode !== 'pomodoro') return;
+	if (at - running.started_at + was.spentMs < blockMs(was, next)) return;
+	await endBlock(db, deviceId, was, next, Math.max(running.started_at, at), at);
 }
 
 export const getCursor = (db: Db): Promise<Cursor | null> => readJson<Cursor>(db, 'timer');
@@ -145,18 +163,52 @@ function open(tx: Tx, c: Cursor, at: number): void {
 	);
 }
 
-/** Ends the session that is running, if one is. Returns how long it ran, in milliseconds. */
-async function close(db: Db, tx: Tx, at: number): Promise<number> {
+/**
+ * Ends the session that is running, if one is. Returns how long it ran, in milliseconds.
+ * `completed` marks a focus block that ran to its end.
+ */
+async function close(db: Db, tx: Tx, at: number, completed = false): Promise<number> {
 	const running = (await db.query<SessionRow>(RUNNING_SQL))[0];
 	if (!running) return 0;
 	const end = Math.max(running.started_at, at);
-	tx.update('time_sessions', { id: running.id }, { ended_at: end }, null);
+	tx.update(
+		'time_sessions',
+		{ id: running.id },
+		{ ended_at: end, completed: completed && running.kind === 'focus' ? 1 : undefined },
+		null
+	);
 	return end - running.started_at;
+}
+
+const OPEN_TODO_SQL = `
+SELECT 1 AS ok FROM items i JOIN todos t ON t.item_id = i.id
+WHERE i.id = ? AND i.deleted_at IS NULL AND t.done_at IS NULL`;
+
+/** True while the to-do is there and not done. Only such a to-do is timed. */
+async function isOpenTodo(db: Db, itemId: string): Promise<boolean> {
+	return (await db.query(OPEN_TODO_SQL, [itemId])).length > 0;
+}
+
+/**
+ * Stops the timer if its to-do is done or deleted, in whatever way that came about: ticked
+ * itself, ticked with the to-do above it, ticked when its last step was, deleted with a
+ * project, or cleared with the sample data. Returns true if it stopped the timer.
+ */
+export async function stopTimerIfGone(
+	db: Db,
+	deviceId: string,
+	at: number = Date.now()
+): Promise<boolean> {
+	const was = await getCursor(db);
+	if (!was || (await isOpenTodo(db, was.itemId))) return false;
+	await stopTimer(db, deviceId, at);
+	return true;
 }
 
 /**
  * Starts the timer on a to-do. One timer runs at a time: a timer on another to-do is stopped,
- * and its time is kept. Starting the to-do that is paused goes on where it was.
+ * and its time is kept. Starting the to-do that is paused goes on where it was, and starting
+ * the one that is running changes nothing. Returns false for a to-do that is done or gone.
  */
 export async function startTimer(
 	db: Db,
@@ -164,16 +216,19 @@ export async function startTimer(
 	itemId: string,
 	mode?: TimerMode,
 	at: number = Date.now()
-): Promise<void> {
-	const tx = new Tx(deviceId, at);
+): Promise<boolean> {
+	if (!(await isOpenTodo(db, itemId))) return false;
 	const was = await getCursor(db);
-	const ran = await close(db, tx, at);
 	const same = was && was.itemId === itemId && (!mode || mode === was.mode);
+	if (same && (await db.query(RUNNING_SQL)).length) return true;
+	const tx = new Tx(deviceId, at);
+	const ran = await close(db, tx, at);
 	const cursor: Cursor = same
 		? { ...was, spentMs: was.spentMs + ran }
 		: { itemId, mode: mode ?? was?.mode ?? 'pomodoro', phase: 'focus', block: 1, spentMs: 0 };
 	open(tx, cursor, at);
 	await commit(db, tx, cursor);
+	return true;
 }
 
 /** Pauses: the session ends, and the timer keeps its place. */
@@ -185,7 +240,7 @@ export async function pauseTimer(db: Db, deviceId: string, at: number = Date.now
 	await commit(db, tx, { ...was, spentMs: was.spentMs + ran });
 }
 
-/** Goes on after a pause. */
+/** Goes on after a pause. If the to-do is done or gone by now, the timer is cleared. */
 export async function resumeTimer(
 	db: Db,
 	deviceId: string,
@@ -193,11 +248,12 @@ export async function resumeTimer(
 ): Promise<void> {
 	const was = await getCursor(db);
 	if (!was) return;
+	// A second click on Resume, or a click in another tab: it is running already.
+	if ((await db.query(RUNNING_SQL)).length) return;
+	if (!(await isOpenTodo(db, was.itemId))) return stopTimer(db, deviceId, at);
 	const tx = new Tx(deviceId, at);
-	const ran = await close(db, tx, at);
-	const cursor = { ...was, spentMs: was.spentMs + ran };
-	open(tx, cursor, at);
-	await commit(db, tx, cursor);
+	open(tx, was, at);
+	await commit(db, tx, was);
 }
 
 /** Stops the timer. The time that was tracked is kept. */
@@ -219,6 +275,7 @@ export async function nextTimerBlock(
 ): Promise<void> {
 	const was = await getCursor(db);
 	if (!was || was.mode !== 'pomodoro') return;
+	if (!(await isOpenTodo(db, was.itemId))) return stopTimer(db, deviceId, at);
 	const tx = new Tx(deviceId, at);
 	await close(db, tx, at);
 	const cursor = nextBlock(was);
@@ -227,9 +284,30 @@ export async function nextTimerBlock(
 }
 
 /**
+ * Ends the block that is running at `end`, as a block that ran its full length, and goes to
+ * what comes next. `now` is when this was noticed, which decides if the next block starts.
+ */
+async function endBlock(
+	db: Db,
+	deviceId: string,
+	was: Cursor,
+	settings: TimerSettings,
+	end: number,
+	now: number
+): Promise<void> {
+	const tx = new Tx(deviceId, end);
+	await close(db, tx, end, true);
+	if (!(await isOpenTodo(db, was.itemId))) return commit(db, tx, null);
+	const cursor = nextBlock(was);
+	if (startsItself(cursor, settings, end, now)) open(tx, cursor, end);
+	await commit(db, tx, cursor);
+}
+
+/**
  * Call when the clock may have passed the end of a pomodoro block. If it has, the session ends
  * at the moment the block was over (not at "now": a sleeping tab must not add time), and the
- * next block starts if the settings say so. Returns the phase that ended, or null.
+ * next block starts if the settings say so (see `startsItself`). Returns the phase that ended,
+ * or null.
  */
 export async function finishBlockIfOver(
 	db: Db,
@@ -242,12 +320,7 @@ export async function finishBlockIfOver(
 	const settings = await getSettings(db);
 	const end = endsAt(was, settings, running.started_at);
 	if (now < end) return null;
-	const tx = new Tx(deviceId, end);
-	await close(db, tx, end);
-	const cursor = nextBlock(was);
-	const run = cursor.phase === 'break' ? settings.autoBreak : settings.autoFocus;
-	if (run) open(tx, cursor, end);
-	await commit(db, tx, cursor);
+	await endBlock(db, deviceId, was, settings, end, now);
 	return was.phase;
 }
 
@@ -309,6 +382,3 @@ export async function removeSession(db: Db, deviceId: string, id: string): Promi
 	tx.update('time_sessions', { id }, { deleted_at: tx.at }, null);
 	await tx.commit(db);
 }
-
-/** How long the current block of a cursor is. For screens that have the cursor and the settings. */
-export const lengthOf = blockMs;

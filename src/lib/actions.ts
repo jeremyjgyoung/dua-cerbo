@@ -68,23 +68,16 @@ import {
 	type TodoPatch
 } from './data/tasks';
 import { db, device } from './db';
-import { timer } from './timer/timer.svelte';
 import type { Section } from './grocery/sections';
 import type { Day } from './utils/dates';
 
 export const actions = {
 	add: (item: NewItem) => addItem(db(), device(), item),
-	/** Ticking a to-do that is being timed stops its timer. */
-	async setDone(id: string, done: boolean): Promise<void> {
-		await setDone(db(), device(), id, done);
-		if (done) await timer.stopIf(id);
-	},
+	/** Ticking a to-do that is being timed stops its timer: the timer sees that itself. */
+	setDone: (id: string, done: boolean) => setDone(db(), device(), id, done),
 	updateTodo: (id: string, patch: TodoPatch) => updateTodo(db(), device(), id, patch),
 	updateItem: (id: string, patch: ItemPatch) => updateItem(db(), device(), id, patch),
-	async deleteItem(id: string): Promise<void> {
-		await deleteItem(db(), device(), id);
-		await timer.stopIf(id);
-	},
+	deleteItem: (id: string) => deleteItem(db(), device(), id),
 	addStep: (parentId: string, title: string) => addStep(db(), device(), parentId, title),
 	nestUnder: (id: string, parentId: string) => nestUnder(db(), device(), id, parentId),
 	nestOut: (id: string) => nestOut(db(), device(), id),

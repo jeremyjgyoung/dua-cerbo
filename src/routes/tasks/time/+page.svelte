@@ -48,10 +48,11 @@
 		() => daySessionsParams(today),
 		TIME_TABLES
 	);
-	const week = liveQuery<EstimateRow>(ESTIMATES_SQL, () => [dayRange(mondayOf(today))[0]], [
-		...TIME_TABLES,
-		'todos'
-	]);
+	const week = liveQuery<EstimateRow>(
+		ESTIMATES_SQL,
+		() => [dayRange(mondayOf(today))[0]],
+		TIME_TABLES
+	);
 
 	const minText = (ms: number) => durationText(Math.max(0, wholeMin(ms)));
 	const lengthOf = (s: SessionRow) => (s.ended_at ?? Date.now()) - s.started_at;
@@ -62,7 +63,8 @@
 			(timer.running && !onBreak ? timer.elapsed - (c?.spentMs ?? 0) : 0)
 	);
 	const blocksDone = $derived(
-		log.rows.filter((s) => s.kind === 'focus' && s.ended_at !== null).length
+		// Blocks that ran to their end. One that was paused on the way is still one block.
+		log.rows.filter((s) => s.kind === 'focus' && s.completed).length
 	);
 	const kindText = (s: SessionRow) =>
 		s.kind === 'focus'

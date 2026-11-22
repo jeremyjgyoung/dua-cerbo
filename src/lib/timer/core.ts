@@ -72,6 +72,47 @@ export function nextBlock(c: Cursor): Cursor {
 		: { ...c, phase: 'focus', block: (c.block % BLOCKS) + 1, spentMs: 0 };
 }
 
+/**
+ * How long after the end of a block the next focus block may still start by itself.
+ * Later than that, nobody is at the desk: the timer waits for a click.
+ */
+export const LATE_MS = 2 * 60_000;
+
+/**
+ * True when the block that comes next starts by itself. `end` is when the block before it
+ * was over, and `now` is when that was noticed. A break starts however late it is noticed
+ * (being away is a break). A focus block does not: a tab that slept for hours must not
+ * make up hours of work.
+ */
+export function startsItself(
+	next: Pick<Cursor, 'phase'>,
+	s: TimerSettings,
+	end: number,
+	now: number
+): boolean {
+	if (next.phase === 'break') return s.autoBreak;
+	return s.autoFocus && now - end <= LATE_MS;
+}
+
+/**
+ * Runs jobs one after another, in the order they were asked for. Two quick clicks on Start
+ * must not both read "nothing is running" and both start a session.
+ * A job that fails is told to `onError`, and the jobs after it still run.
+ */
+export function makeQueue(
+	onError: (e: unknown) => void
+): <T>(job: () => Promise<T>) => Promise<T | undefined> {
+	let last: Promise<unknown> = Promise.resolve();
+	return <T>(job: () => Promise<T>) => {
+		const next = last.then(job).catch((e) => {
+			onError(e);
+			return undefined;
+		});
+		last = next;
+		return next;
+	};
+}
+
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** "18:24", or "1:02:05" from an hour up. */

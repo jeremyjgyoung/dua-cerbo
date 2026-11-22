@@ -17,6 +17,7 @@ import {
 	setTimerMode,
 	startTimer,
 	stopTimer,
+	stopTimerIfGone,
 	type SessionRow,
 	type TrackedRow
 } from '#lib/data/time.js';
@@ -25,6 +26,7 @@ import {
 	DEFAULT_SETTINGS,
 	blockMs,
 	elapsedMs,
+	makeQueue,
 	remainingMs,
 	type Cursor,
 	type TimerMode,
@@ -37,21 +39,41 @@ let running = $state.raw<SessionRow | null>(null);
 let title = $state('');
 let tracked = $state.raw(new Map<string, TrackedRow>());
 let now = $state(Date.now());
+/** What to tell the user when the timer could not do what was asked. */
+let error = $state<string | null>(null);
 
 let interval: ReturnType<typeof setInterval> | null = null;
 let unsubscribe: (() => void) | null = null;
 let busy = false;
+let loads = 0;
 let audio: AudioContext | null = null;
+
+/** Every change to the timer goes through here, one at a time. */
+const run = makeQueue((e) => {
+	console.error(e);
+	error = 'The timer could not do that. Try again.';
+});
 
 async function load(): Promise<void> {
 	const d = db();
+	const mine = ++loads;
+	// The to-do was ticked or deleted, by itself or with the ones around it: the timer stops.
+	// That is a write, and the write brings this function back.
+	if (await run(() => stopTimerIfGone(d, device()))) return;
 	const nextCursor = await getCursor(d);
 	const rows = await d.query<TrackedRow>(TRACKED_SQL);
 	const names = nextCursor
-		? await d.query<{ title: string }>('SELECT title FROM items WHERE id = ?', [nextCursor.itemId])
+		? await d.query<{ title: string }>(
+				'SELECT title FROM items WHERE id = ? AND deleted_at IS NULL',
+				[nextCursor.itemId]
+			)
 		: [];
-	settings = await getSettings(d);
-	running = (await d.query<SessionRow>(RUNNING_SQL))[0] ?? null;
+	const nextSettings = await getSettings(d);
+	const nextRunning = (await d.query<SessionRow>(RUNNING_SQL))[0] ?? null;
+	// A newer look at the data has started since: its answer is the one to show.
+	if (mine !== loads) return;
+	settings = nextSettings;
+	running = nextRunning;
 	cursor = nextCursor;
 	title = names[0]?.title ?? '';
 	tracked = new Map(rows.map((r) => [r.item_id, r]));
@@ -69,7 +91,7 @@ async function tick(): Promise<void> {
 	if (remainingMs(cursor, settings, running.started_at, now) > 0) return;
 	busy = true;
 	try {
-		const ended = await finishBlockIfOver(db(), device(), now);
+		const ended = await run(() => finishBlockIfOver(db(), device(), now));
 		if (ended && settings.bell) ring();
 	} finally {
 		busy = false;
@@ -110,7 +132,7 @@ export const timer = {
 	/** Call when the database is open. Calling it again, after the database was opened anew, is fine. */
 	init(): void {
 		unsubscribe?.();
-		unsubscribe = db().subscribe(['time_sessions', 'meta', 'items'], () => void load());
+		unsubscribe = db().subscribe(['time_sessions', 'meta', 'items', 'todos'], () => void load());
 		document.removeEventListener('visibilitychange', onVisible);
 		document.addEventListener('visibilitychange', onVisible);
 		void load();
@@ -124,6 +146,13 @@ export const timer = {
 	},
 	get running() {
 		return running !== null;
+	},
+	/** A line to show when a click on the timer failed, or null. */
+	get error() {
+		return error;
+	},
+	dismissError() {
+		error = null;
 	},
 	/** The title of the to-do being timed. */
 	get title() {
@@ -155,22 +184,19 @@ export const timer = {
 
 	start(itemId: string, mode?: TimerMode) {
 		unlockSound();
-		return startTimer(db(), device(), itemId, mode);
+		return run(() => startTimer(db(), device(), itemId, mode));
 	},
-	pause: () => pauseTimer(db(), device()),
+	pause: () => run(() => pauseTimer(db(), device())),
 	resume() {
 		unlockSound();
-		return resumeTimer(db(), device());
+		return run(() => resumeTimer(db(), device()));
 	},
-	stop: () => stopTimer(db(), device()),
+	stop: () => run(() => stopTimer(db(), device())),
 	/** Goes to the break, or to the next focus block, and starts it. */
-	next: () => nextTimerBlock(db(), device(), true),
-	restart: () => restartBlock(db(), device()),
-	setMode: (mode: TimerMode) => setTimerMode(db(), device(), mode),
-	setSettings: (patch: Partial<TimerSettings>) => setSettings(db(), patch),
-	addManual: (itemId: string, minutes: number) => addManualTime(db(), device(), itemId, minutes),
-	/** Stops the timer if it is on this to-do. For when the to-do is ticked or deleted. */
-	async stopIf(itemId: string): Promise<void> {
-		if (cursor?.itemId === itemId) await stopTimer(db(), device());
-	}
+	next: () => run(() => nextTimerBlock(db(), device(), true)),
+	restart: () => run(() => restartBlock(db(), device())),
+	setMode: (mode: TimerMode) => run(() => setTimerMode(db(), device(), mode)),
+	setSettings: (patch: Partial<TimerSettings>) => run(() => setSettings(db(), device(), patch)),
+	addManual: (itemId: string, minutes: number) =>
+		run(() => addManualTime(db(), device(), itemId, minutes))
 };
