@@ -1,13 +1,36 @@
 <script lang="ts">
 	// The timer, at the top of every screen while one is set. It stays while screens change.
 	import { resolve } from '$app/paths';
-	import { clockText, phaseText } from '#lib/timer/core.js';
+	import { BLOCKS, clockText, phaseText } from '#lib/timer/core.js';
 	import { timer } from '#lib/timer/timer.svelte.js';
 
 	const c = $derived(timer.cursor);
 	const stopwatch = $derived(c?.mode === 'stopwatch');
 	const onBreak = $derived(c?.mode === 'pomodoro' && c.phase === 'break');
 	const clock = $derived(clockText(stopwatch ? timer.elapsed : timer.remaining));
+	// A pomodoro block that has not begun: the one before it ended, and this one waits for a click.
+	const waiting = $derived(!!c && !timer.running && c.mode === 'pomodoro' && c.spentMs === 0);
+	const stateText = $derived(
+		!c
+			? ''
+			: waiting && onBreak
+				? `block ${c.block} of ${BLOCKS} done · time for a break`
+				: waiting
+					? `next · ${phaseText(c)}`
+					: (timer.running ? '' : 'paused · ') + phaseText(c)
+	);
+	const goText = $derived(
+		timer.running ? 'Pause' : waiting ? (onBreak ? 'Start the break' : 'Start') : 'Resume'
+	);
+
+	// The time left is in the title of the tab too, while the clock is going.
+	// Each screen sets its own title, so the time is put in front of whatever is there.
+	const TIME_IN_TITLE = /^\d+(:\d\d)+ · /;
+	$effect(() => {
+		const front = c && timer.running ? `${clock} · ` : '';
+		const rest = document.title.replace(TIME_IN_TITLE, '');
+		if (document.title !== front + rest) document.title = front + rest;
+	});
 </script>
 
 {#if c}
@@ -20,7 +43,7 @@
 				{onBreak ? `Break, then ${timer.title}` : timer.title}
 			</a>
 			<div class="state">
-				<span class="mono">{timer.running ? '' : 'paused · '}{phaseText(c)}</span>
+				<span class="mono">{stateText}</span>
 				{#if !stopwatch}
 					<span class="track" aria-hidden="true">
 						<span style:width={`${timer.percent}%`}></span>
@@ -33,8 +56,11 @@
 			class="btn solid"
 			onclick={() => (timer.running ? timer.pause() : timer.resume())}
 		>
-			{timer.running ? 'Pause' : 'Resume'}
+			{goText}
 		</button>
+		{#if onBreak}
+			<button type="button" class="btn" onclick={() => timer.next()}>Skip the break</button>
+		{/if}
 		<button type="button" class="btn" onclick={() => timer.stop()}>Stop</button>
 		<a class="open" href={resolve('/tasks/time')}>Open the timer</a>
 	</section>

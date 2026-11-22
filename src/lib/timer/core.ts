@@ -14,6 +14,8 @@ export interface TimerSettings {
 	autoBreak: boolean;
 	/** Start the next focus block by itself when a break ends. */
 	autoFocus: boolean;
+	/** The kind of timer that was chosen last. A timer started from a row is of this kind. */
+	mode: TimerMode;
 }
 
 export const DEFAULT_SETTINGS: TimerSettings = {
@@ -22,7 +24,8 @@ export const DEFAULT_SETTINGS: TimerSettings = {
 	longMin: 15,
 	bell: true,
 	autoBreak: true,
-	autoFocus: false
+	autoFocus: false,
+	mode: 'pomodoro'
 };
 
 export const BLOCKS = 4;

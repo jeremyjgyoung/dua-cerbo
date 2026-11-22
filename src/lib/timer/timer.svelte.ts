@@ -6,11 +6,13 @@ import {
 	RUNNING_SQL,
 	TRACKED_SQL,
 	addManualTime,
+	discardTimer,
 	finishBlockIfOver,
 	getCursor,
 	getSettings,
 	nextTimerBlock,
 	pauseTimer,
+	removeSession,
 	restartBlock,
 	resumeTimer,
 	setSettings,
@@ -26,6 +28,7 @@ import {
 	DEFAULT_SETTINGS,
 	blockMs,
 	elapsedMs,
+	endsAt,
 	makeQueue,
 	remainingMs,
 	type Cursor,
@@ -47,6 +50,8 @@ let unsubscribe: (() => void) | null = null;
 let busy = false;
 let loads = 0;
 let audio: AudioContext | null = null;
+/** The bell that is waiting to ring: which block end it is for, and when on the sound clock. */
+let bell: { key: string; end: number; at: number; tone: OscillatorNode } | null = null;
 
 /** Every change to the timer goes through here, one at a time. */
 const run = makeQueue((e) => {
@@ -83,50 +88,86 @@ async function load(): Promise<void> {
 		clearInterval(interval);
 		interval = null;
 	}
+	scheduleBell();
 }
 
 async function tick(): Promise<void> {
 	now = Date.now();
+	// The sound clock stands still while the computer sleeps. If the bell has slipped, set it again.
+	if (bell && audio && Math.abs(bell.end - now - (bell.at - audio.currentTime) * 1000) > 500) {
+		scheduleBell(true);
+	}
 	if (busy || !cursor || !running || cursor.mode !== 'pomodoro') return;
 	if (remainingMs(cursor, settings, running.started_at, now) > 0) return;
 	busy = true;
 	try {
-		const ended = await run(() => finishBlockIfOver(db(), device(), now));
-		if (ended && settings.bell) ring();
+		await run(() => finishBlockIfOver(db(), device(), now));
 	} finally {
 		busy = false;
 	}
 }
 
-/** A browser plays sound only after a click on the page. Starting the timer is that click. */
+/**
+ * A browser plays sound only after a click or a key press on the page. Any one will do:
+ * after a reload with the timer running, the first click anywhere brings the bell back.
+ */
 function unlockSound(): void {
 	try {
 		audio ??= new AudioContext();
-		void audio.resume();
+		if (audio.state === 'running') return;
+		void audio.resume().then(() => scheduleBell(true));
 	} catch {
 		audio = null;
 	}
 }
 
-/** A soft bell: one short tone that fades. */
-function ring(): void {
-	if (!audio) return;
-	const t = audio.currentTime;
+/**
+ * Sets the bell for the end of the block that is running. It is set on the sound clock, not
+ * rung from the tick: a tab in the background ticks late, and the bell must not.
+ * It is set again whenever the timer changes (a pause, a resume, other lengths).
+ */
+function scheduleBell(again = false): void {
+	const end =
+		audio?.state === 'running' && settings.bell && cursor?.mode === 'pomodoro' && running
+			? endsAt(cursor, settings, running.started_at)
+			: null;
+	const key = end === null ? '' : `${running!.id}:${end}`;
+	if (!again && (bell?.key ?? '') === key) return;
+	if (bell && audio) {
+		// A bell that is ringing now rings to its end. One that is still to come is taken back.
+		if (audio.currentTime < bell.at) {
+			try {
+				bell.tone.stop();
+			} catch {
+				// It was stopped already.
+			}
+			bell.tone.disconnect();
+		}
+		bell = null;
+	}
+	if (end === null || !audio) return;
+	const wait = (end - Date.now()) / 1000;
+	// The end has passed (the computer slept through it): no bell for a block that is long over.
+	if (wait < 0) return;
+	const at = audio.currentTime + wait;
+	// A soft bell: one short tone that fades.
 	const tone = audio.createOscillator();
 	const gain = audio.createGain();
 	tone.type = 'sine';
 	tone.frequency.value = 660;
-	gain.gain.setValueAtTime(0.0001, t);
-	gain.gain.exponentialRampToValueAtTime(0.2, t + 0.02);
-	gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+	gain.gain.setValueAtTime(0.0001, at);
+	gain.gain.exponentialRampToValueAtTime(0.2, at + 0.02);
+	gain.gain.exponentialRampToValueAtTime(0.0001, at + 1.2);
 	tone.connect(gain).connect(audio.destination);
-	tone.start(t);
-	tone.stop(t + 1.25);
+	tone.start(at);
+	tone.stop(at + 1.25);
+	bell = { key, end, at, tone };
 }
 
 const onVisible = () => {
 	if (document.visibilityState === 'visible') void tick();
 };
+const onGesture = () => unlockSound();
 
 export const timer = {
 	/** Call when the database is open. Calling it again, after the database was opened anew, is fine. */
@@ -135,6 +176,10 @@ export const timer = {
 		unsubscribe = db().subscribe(['time_sessions', 'meta', 'items', 'todos'], () => void load());
 		document.removeEventListener('visibilitychange', onVisible);
 		document.addEventListener('visibilitychange', onVisible);
+		for (const type of ['pointerdown', 'keydown'] as const) {
+			document.removeEventListener(type, onGesture, true);
+			document.addEventListener(type, onGesture, true);
+		}
 		void load();
 	},
 	/** Where the timer is, or null when no timer is set on a to-do. */
@@ -175,23 +220,36 @@ export const timer = {
 	isTiming(itemId: string): boolean {
 		return running !== null && running.item_id === itemId;
 	},
+	/** True when the timer is set on this to-do: running, on a break from it, or paused. */
+	isOn(itemId: string): boolean {
+		return cursor?.itemId === itemId;
+	},
+	/** True when the timer is on this to-do and the clock is going, in a block or in a break. */
+	isGoing(itemId: string): boolean {
+		return cursor?.itemId === itemId && running !== null;
+	},
+	/**
+	 * The one button on a to-do: pauses its timer if it is going, goes on if it is paused,
+	 * and starts the timer on it otherwise.
+	 */
+	toggle(itemId: string) {
+		if (cursor?.itemId !== itemId) return this.start(itemId);
+		return running ? this.pause() : this.resume();
+	},
 	/** The time tracked on a to-do, with the session that is running, in milliseconds. */
 	trackedMs(itemId: string): number {
 		const closed = tracked.get(itemId)?.ms ?? 0;
 		return closed + (running?.item_id === itemId ? Math.max(0, now - running.started_at) : 0);
 	},
-	blocksOf: (itemId: string): number => tracked.get(itemId)?.blocks ?? 0,
 
-	start(itemId: string, mode?: TimerMode) {
-		unlockSound();
-		return run(() => startTimer(db(), device(), itemId, mode));
-	},
+	start: (itemId: string, mode?: TimerMode) => run(() => startTimer(db(), device(), itemId, mode)),
 	pause: () => run(() => pauseTimer(db(), device())),
-	resume() {
-		unlockSound();
-		return run(() => resumeTimer(db(), device()));
-	},
+	resume: () => run(() => resumeTimer(db(), device())),
 	stop: () => run(() => stopTimer(db(), device())),
+	/** Stops, and throws away the time since Start or Resume was pressed last. */
+	discard: () => run(() => discardTimer(db(), device())),
+	/** Takes away a session that has ended. */
+	removeSession: (id: string) => run(() => removeSession(db(), device(), id)),
 	/** Goes to the break, or to the next focus block, and starts it. */
 	next: () => run(() => nextTimerBlock(db(), device(), true)),
 	restart: () => run(() => restartBlock(db(), device())),

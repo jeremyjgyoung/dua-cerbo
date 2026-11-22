@@ -58,6 +58,9 @@
 	// The timer: a to-do that is open can be timed, and time already tracked shows beside the estimate.
 	const canTime = $derived(!done && todo.kind === 'todo' && !todo.repeat);
 	const timing = $derived(timer.isTiming(todo.id));
+	// The button follows the timer, not the session: in a break from this to-do it still pauses.
+	const going = $derived(timer.isGoing(todo.id));
+	const held = $derived(timer.isOn(todo.id) && !going);
 	const trackedMin = $derived(wholeMin(timer.trackedMs(todo.id)));
 	const timeText = $derived(
 		[
@@ -162,12 +165,16 @@
 			<button
 				type="button"
 				class="play"
-				class:on={timing}
-				aria-label={timing ? `Pause the timer on ${todo.title}` : `Start timing ${todo.title}`}
-				onclick={() => (timing ? timer.pause() : timer.start(todo.id))}
+				class:on={going}
+				aria-label={going
+					? `Pause the timer on ${todo.title}`
+					: held
+						? `Go on timing ${todo.title}`
+						: `Start timing ${todo.title}`}
+				onclick={() => timer.toggle(todo.id)}
 			>
 				<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="currentColor">
-					{#if timing}
+					{#if going}
 						<rect x="2" y="1.5" width="3" height="9" rx="1" /><rect
 							x="7"
 							y="1.5"

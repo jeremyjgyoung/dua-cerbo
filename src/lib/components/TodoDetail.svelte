@@ -75,6 +75,14 @@
 	// Time tracked on it.
 	const sessions = liveQuery<SessionRow>(ITEM_SESSIONS_SQL, () => [todo.id], TIME_TABLES);
 	const timing = $derived(timer.isTiming(todo.id));
+	const going = $derived(timer.isGoing(todo.id));
+	const held = $derived(timer.isOn(todo.id) && !going);
+	function removeSession(s: SessionRow) {
+		const min = durationText(wholeMin(s.ended_at! - s.started_at));
+		if (confirm(`Take away these ${min} of tracked time? This cannot be undone.`)) {
+			void timer.removeSession(s.id);
+		}
+	}
 	const trackedMin = $derived(wholeMin(timer.trackedMs(todo.id)));
 	const sessionDay = (ms: number) => {
 		const day = toDay(new Date(ms));
@@ -351,6 +359,29 @@
 						<span class="mono dur">
 							{s.ended_at === null ? 'running' : durationText(wholeMin(s.ended_at - s.started_at))}
 						</span>
+						{#if s.ended_at !== null}
+							<button
+								type="button"
+								class="x"
+								aria-label={`Take away the time from ${clockTime(s.started_at)} to ${clockTime(s.ended_at)}`}
+								onclick={() => removeSession(s)}
+							>
+								<svg
+									aria-hidden="true"
+									width="10"
+									height="10"
+									viewBox="0 0 10 10"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="1.6"
+									stroke-linecap="round"
+								>
+									<path d="M2 2l6 6M8 2l-6 6" />
+								</svg>
+							</button>
+						{:else}
+							<span class="x" aria-hidden="true"></span>
+						{/if}
 					</div>
 				{:else}
 					<div class="none">No time tracked yet.</div>
@@ -372,12 +403,8 @@
 
 		<div class="buttons">
 			{#if !done && !todo.repeat}
-				<button
-					type="button"
-					class="btn solid"
-					onclick={() => (timing ? timer.pause() : timer.start(todo.id))}
-				>
-					{timing ? 'Pause the timer' : 'Start the timer'}
+				<button type="button" class="btn solid" onclick={() => timer.toggle(todo.id)}>
+					{going ? 'Pause the timer' : held ? 'Go on with the timer' : 'Start the timer'}
 				</button>
 			{/if}
 			<button
@@ -595,6 +622,24 @@
 	}
 	.none {
 		color: var(--muted);
+	}
+	.x {
+		flex: 0 0 24px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 24px;
+		margin: -3px -4px -3px -6px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-s);
+		background: none;
+		color: var(--muted);
+	}
+	button.x:hover,
+	button.x:focus-visible {
+		color: var(--ink);
+		background: var(--line-3);
 	}
 	.manual {
 		display: flex;

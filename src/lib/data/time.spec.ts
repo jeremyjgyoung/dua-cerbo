@@ -15,20 +15,32 @@ import {
 import { clearAll } from '#lib/db/seed.js';
 import { addItem } from './add';
 import { ACTIVITY_SQL } from './calendar';
-import { HISTORY_SQL, addStep, deleteItem, setDone } from './tasks';
+import { likeContains } from './search';
+import {
+	FIND_OPEN_TODO_SQL,
+	HISTORY_SQL,
+	OPEN_TODOS_FIND_SQL,
+	addStep,
+	deleteItem,
+	setDone,
+	type TodoChoice
+} from './tasks';
 import {
 	ITEM_SESSIONS_SQL,
 	RUNNING_SQL,
 	TRACKED_SQL,
 	addManualTime,
+	discardTimer,
 	finishBlockIfOver,
 	getCursor,
 	getSettings,
 	nextTimerBlock,
 	pauseTimer,
+	removeSession,
 	restartBlock,
 	resumeTimer,
 	setSettings,
+	setTimerMode,
 	startTimer,
 	stopTimer,
 	stopTimerIfGone,
@@ -295,5 +307,66 @@ describe('the timer', () => {
 		// A longer length changes nothing that is running.
 		await setSettings(db, DEVICE, { breakMin: 20 }, T0 + 11 * MIN);
 		expect((await running(db)).started_at).toBe(T0 + 10 * MIN);
+	});
+
+	it('can throw away the run that is going, and take away time that was tracked', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Draft the model');
+		await startTimer(db, DEVICE, a, 'stopwatch', T0);
+		await pauseTimer(db, DEVICE, T0 + 10 * MIN);
+		await resumeTimer(db, DEVICE, T0 + 20 * MIN);
+		// The timer was left on over lunch. The ten minutes before the pause are kept.
+		await discardTimer(db, DEVICE, T0 + 90 * MIN);
+		expect(await getCursor(db)).toBeNull();
+		expect(await running(db)).toBeUndefined();
+		expect((await tracked(db, a))?.ms).toBe(10 * MIN);
+
+		await addManualTime(db, DEVICE, a, 30, T0 + 100 * MIN);
+		const sessions = await db.query<SessionRow>(ITEM_SESSIONS_SQL, [a]);
+		expect(sessions.map((s) => s.kind)).toEqual(['manual', 'stopwatch']);
+		await removeSession(db, DEVICE, sessions[0].id);
+		expect((await tracked(db, a))?.ms).toBe(10 * MIN);
+
+		// The session that is running is not taken away like that: it is stopped or discarded.
+		await startTimer(db, DEVICE, a, 'stopwatch', T0 + 110 * MIN);
+		await removeSession(db, DEVICE, (await running(db)).id);
+		expect(await running(db)).toBeDefined();
+	});
+
+	it('starts the kind of timer that was used last', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'First');
+		const b = await todo(db, 'Second');
+		await startTimer(db, DEVICE, a, undefined, T0);
+		expect((await running(db)).kind).toBe('focus');
+		await stopTimer(db, DEVICE, T0 + MIN);
+
+		await startTimer(db, DEVICE, a, 'stopwatch', T0 + 2 * MIN);
+		await stopTimer(db, DEVICE, T0 + 3 * MIN);
+		expect((await getSettings(db)).mode).toBe('stopwatch');
+		// From a row there is no choice of kind: it is the one from last time.
+		await startTimer(db, DEVICE, b, undefined, T0 + 4 * MIN);
+		expect((await running(db)).kind).toBe('stopwatch');
+
+		await setTimerMode(db, DEVICE, 'pomodoro', T0 + 5 * MIN);
+		expect((await getSettings(db)).mode).toBe('pomodoro');
+		// The other settings are still there.
+		expect(await getSettings(db)).toMatchObject({ focusMin: 25, bell: true });
+	});
+
+	it('finds only open to-dos to time', async () => {
+		const db = await openTestDb();
+		const open = await todo(db, 'Book the dentist');
+		const done = await todo(db, 'Book the flights');
+		await setDone(db, DEVICE, done, true, T0);
+		const found = await db.query<{ id: string }>(FIND_OPEN_TODO_SQL, [
+			likeContains('book'),
+			'book'
+		]);
+		expect(found.map((f) => f.id)).toEqual([open]);
+		expect(await db.query(FIND_OPEN_TODO_SQL, [likeContains('flights'), 'flights'])).toEqual([]);
+
+		const choices = await db.query<TodoChoice>(OPEN_TODOS_FIND_SQL, [likeContains('')]);
+		expect(choices.map((c) => c.title)).toEqual(['Book the dentist']);
 	});
 });

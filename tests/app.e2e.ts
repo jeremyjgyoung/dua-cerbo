@@ -434,6 +434,73 @@ test('the timer tracks time on a to-do, stays on every screen, and survives a re
 	await expect(strip).toBeHidden();
 });
 
+test('a block ends by itself, and tracked time can be found, discarded and taken away', async ({
+	page
+}) => {
+	await open(page, '/tasks/time');
+	const strip = page.getByRole('region', { name: 'Timer' });
+	const now = page.locator('section', { has: page.getByRole('heading', { name: 'time / now' }) });
+	const log = page.locator('section', {
+		has: page.getByRole('heading', { name: 'time / today' })
+	});
+	await expect(page.getByText('1 block done')).toBeVisible({ timeout: 20_000 });
+
+	// Any open to-do can be found by its name, also one with no day this week.
+	await page.getByLabel('Find the to-do to time').fill('passport');
+	await expect(now.getByRole('button', { name: /Renew passport photos/ })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await now.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(strip.getByText('focus · block 1 of 4')).toBeVisible();
+	await expect(page).toHaveTitle(/^2[45]:\d\d · /);
+
+	// Twenty-five minutes on, the block is over: it counts as a block, and the break has begun.
+	await page.clock.fastForward('25:02');
+	await expect(strip.getByText('break', { exact: true })).toBeVisible();
+	await expect(page.getByText('2 blocks done')).toBeVisible();
+	await expect(log.getByText('Renew passport photos')).toBeVisible();
+	await strip.getByRole('button', { name: 'Skip the break' }).click();
+	await expect(strip.getByText('focus · block 2 of 4')).toBeVisible();
+
+	// The second block was started by mistake: it is thrown away, and the first one stays.
+	page.once('dialog', (d) => d.accept());
+	await now.getByRole('button', { name: 'Stop and discard' }).click();
+	await expect(strip).toBeHidden();
+	await expect(page).not.toHaveTitle(/^\d+:\d\d · /);
+	await expect(log.locator('.log', { hasText: 'Renew passport photos' })).toHaveCount(1);
+
+	// Time that was tracked can be taken away afterwards.
+	const landlord = log.locator('.log', { hasText: 'Reply to landlord' });
+	await expect(landlord).toHaveCount(1);
+	page.once('dialog', (d) => d.accept());
+	await landlord.getByRole('button', { name: /^Take away Reply to landlord/ }).click();
+	await expect(landlord).toHaveCount(0);
+
+	// The kind of timer chosen here is the one a row starts next time.
+	await now.getByRole('button', { name: 'Stopwatch' }).click();
+	await now.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(strip.getByText('stopwatch')).toBeVisible();
+	await strip.getByRole('button', { name: 'Stop' }).click();
+	await page.goto('/tasks');
+	await page
+		.getByRole('button', { name: 'Start timing Review sync engine pull request' })
+		.first()
+		.click();
+	await expect(strip.getByText('stopwatch')).toBeVisible();
+	// The same button pauses it and goes on with it.
+	await page
+		.getByRole('button', { name: 'Pause the timer on Review sync engine pull request' })
+		.first()
+		.click();
+	await expect(strip.getByText('paused · stopwatch')).toBeVisible();
+	await page
+		.getByRole('button', { name: 'Go on timing Review sync engine pull request' })
+		.first()
+		.click();
+	await expect(strip.getByText('paused · stopwatch')).toBeHidden();
+});
+
 test('the new to-do screen adds a to-do', async ({ page }) => {
 	await open(page, '/tasks/new');
 	await page.getByLabel('What needs doing?').fill('Water the fern');

@@ -28,7 +28,7 @@
 	import { parseClip, priceText } from '#lib/data/buy.js';
 	import { CHECKLISTS_SQL } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
-	import { FIND_TODO_SQL } from '#lib/data/tasks.js';
+	import { FIND_OPEN_TODO_SQL, FIND_TODO_SQL } from '#lib/data/tasks.js';
 	import { amountText, parseIngredient } from '#lib/grocery/ingredients.js';
 	import { sectionFor } from '#lib/grocery/sections.js';
 	import { timer } from '#lib/timer/timer.svelte.js';
@@ -144,7 +144,8 @@
 			let pe: PersonHit[] = [];
 			let above: { id: string; title: string } | null = null;
 			if (p.mode === 'start' && p.query) {
-				const found = await db().query<{ id: string; title: string }>(FIND_TODO_SQL, [
+				// Only a to-do that is open can be timed.
+				const found = await db().query<{ id: string; title: string }>(FIND_OPEN_TODO_SQL, [
 					likeContains(p.query),
 					p.query
 				]);

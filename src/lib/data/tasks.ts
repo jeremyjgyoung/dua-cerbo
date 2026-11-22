@@ -285,6 +285,32 @@ WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL
 ORDER BY (t.done_at IS NULL) DESC, (lower(i.title) = ?) DESC, length(i.title), i.created_at DESC
 LIMIT 1`;
 
+/**
+ * The same, for "/start name": only a to-do that is open can be timed.
+ */
+export const FIND_OPEN_TODO_SQL = FIND_TODO_SQL.replace(
+	'AND i.title LIKE ?',
+	'AND t.done_at IS NULL AND i.title LIKE ?'
+);
+
+export interface TodoChoice {
+	id: string;
+	title: string;
+	due_day: Day | null;
+	duration_min: number | null;
+}
+
+/**
+ * Open to-dos to choose one from, for the timer. The parameter is a LIKE pattern.
+ * The ones with a day come first, the nearest day first, then the newest.
+ */
+export const OPEN_TODOS_FIND_SQL = `
+SELECT i.id, i.title, t.due_day, t.duration_min FROM items i JOIN todos t ON t.item_id = i.id
+WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.done_at IS NULL
+	AND i.title LIKE ? ESCAPE '\\'
+ORDER BY (t.due_day IS NULL), t.due_day, (t.due_time IS NULL), t.due_time, i.created_at DESC
+LIMIT 8`;
+
 /** How many levels a to-do is below the top (0 for a to-do that is not a step). */
 async function levelOf(db: Db, id: string): Promise<number> {
 	return (await db.query<Knot>(UP_SQL, [id])).length - 1;

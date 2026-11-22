@@ -122,6 +122,7 @@ export async function setSettings(
 	next.focusMin = minutes(next.focusMin, 180);
 	next.breakMin = minutes(next.breakMin, 60);
 	next.longMin = minutes(next.longMin, 120);
+	if (next.mode !== 'stopwatch') next.mode = 'pomodoro';
 	await db.write(
 		[{ sql: SET_META_SQL, params: ['timer_settings', JSON.stringify(next)] }],
 		['meta']
@@ -221,14 +222,22 @@ export async function startTimer(
 	const was = await getCursor(db);
 	const same = was && was.itemId === itemId && (!mode || mode === was.mode);
 	if (same && (await db.query(RUNNING_SQL)).length) return true;
+	const settings = await getSettings(db);
 	const tx = new Tx(deviceId, at);
 	const ran = await close(db, tx, at);
 	const cursor: Cursor = same
 		? { ...was, spentMs: was.spentMs + ran }
-		: { itemId, mode: mode ?? was?.mode ?? 'pomodoro', phase: 'focus', block: 1, spentMs: 0 };
+		: { itemId, mode: mode ?? was?.mode ?? settings.mode, phase: 'focus', block: 1, spentMs: 0 };
 	open(tx, cursor, at);
+	rememberMode(tx, settings, cursor.mode);
 	await commit(db, tx, cursor);
 	return true;
+}
+
+/** Keeps the kind of timer as the one to use next time, in the same write. */
+function rememberMode(tx: Tx, settings: TimerSettings, mode: TimerMode): void {
+	if (settings.mode === mode) return;
+	tx.raw(SET_META_SQL, ['timer_settings', JSON.stringify({ ...settings, mode })], ['meta']);
 }
 
 /** Pauses: the session ends, and the timer keeps its place. */
@@ -254,6 +263,28 @@ export async function resumeTimer(
 	const tx = new Tx(deviceId, at);
 	open(tx, was, at);
 	await commit(db, tx, was);
+}
+
+/**
+ * Stops the timer and throws away the session that is running: the time since Start or Resume
+ * was pressed last. Time tracked before that is kept. For a timer that was left on by mistake.
+ */
+export async function discardTimer(
+	db: Db,
+	deviceId: string,
+	at: number = Date.now()
+): Promise<void> {
+	const running = (await db.query<SessionRow>(RUNNING_SQL))[0];
+	const tx = new Tx(deviceId, at);
+	if (running) {
+		tx.update(
+			'time_sessions',
+			{ id: running.id },
+			{ ended_at: Math.max(running.started_at, at), deleted_at: at },
+			null
+		);
+	}
+	await commit(db, tx, null);
 }
 
 /** Stops the timer. The time that was tracked is kept. */
@@ -348,6 +379,7 @@ export async function setTimerMode(
 	if (!was || was.mode === mode) return;
 	const tx = new Tx(deviceId, at);
 	await close(db, tx, at);
+	rememberMode(tx, await getSettings(db), mode);
 	await commit(db, tx, { ...was, mode, phase: 'focus', spentMs: 0 });
 }
 
@@ -376,8 +408,16 @@ export async function addManualTime(
 	await tx.commit(db);
 }
 
-/** Takes a session away, for time that was tracked by mistake. */
+/**
+ * Takes a session away, for time that was tracked by mistake.
+ * Not the one that is running: that one is stopped or discarded.
+ */
 export async function removeSession(db: Db, deviceId: string, id: string): Promise<void> {
+	const rows = await db.query<{ ended_at: number | null }>(
+		'SELECT ended_at FROM time_sessions WHERE id = ? AND deleted_at IS NULL',
+		[id]
+	);
+	if (!rows.length || rows[0].ended_at === null) return;
 	const tx = new Tx(deviceId);
 	tx.update('time_sessions', { id }, { deleted_at: tx.at }, null);
 	await tx.commit(db);

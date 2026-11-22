@@ -7,11 +7,12 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
+	import { likeContains } from '#lib/data/search.js';
 	import {
-		TODAY_SQL,
+		ONE_SQL,
+		OPEN_TODOS_FIND_SQL,
 		TODO_TABLES,
-		UPCOMING_SQL,
-		todayParams,
+		type TodoChoice,
 		type TodoRow
 	} from '#lib/data/tasks.js';
 	import {
@@ -23,25 +24,33 @@
 		type SessionRow
 	} from '#lib/data/time.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
-	import { BLOCKS, clockText, phaseText, wholeMin } from '#lib/timer/core.js';
+	import { BLOCKS, clockText, phaseText, wholeMin, type TimerMode } from '#lib/timer/core.js';
 	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
-	import { addDays, clockTime, dayRange, durationText, mondayOf } from '#lib/utils/dates.js';
+	import { clockTime, dateText, dayRange, durationText, mondayOf } from '#lib/utils/dates.js';
 
 	const today = $derived(clock.today);
 	const c = $derived(timer.cursor);
 	const stopwatch = $derived(c?.mode === 'stopwatch');
 	const onBreak = $derived(c?.mode === 'pomodoro' && c.phase === 'break');
 
-	// To-dos to choose from when no timer is set: today's open ones, then the week's.
-	const todays = liveQuery<TodoRow>(TODAY_SQL, () => todayParams(today), TODO_TABLES);
-	const later = liveQuery<TodoRow>(UPCOMING_SQL, () => [today, addDays(today, 6)], TODO_TABLES);
-	const choices = $derived(
-		[...todays.rows, ...later.rows].filter((t) => t.done_at === null && t.kind === 'todo')
+	// To-dos to choose from when no timer is set: any open one, found by a few letters of its
+	// name. Without letters, the ones with the nearest day come first.
+	let find = $state('');
+	const choices = liveQuery<TodoChoice>(
+		OPEN_TODOS_FIND_SQL,
+		() => [likeContains(find.trim())],
+		TODO_TABLES
 	);
 	let pickedId = $state('');
-	const picked = $derived(choices.find((t) => t.id === pickedId) ?? choices[0]);
-	let mode = $state<'pomodoro' | 'stopwatch'>('pomodoro');
+	const picked = $derived(choices.rows.find((t) => t.id === pickedId) ?? choices.rows[0]);
+	const dayOf = (t: TodoChoice) =>
+		!t.due_day ? 'no day' : t.due_day === today ? 'today' : dateText(t.due_day);
+	// The kind of timer that was used last is the one offered, until another is chosen here.
+	let modePick = $state<TimerMode | null>(null);
+	const mode = $derived(modePick ?? timer.settings.mode);
+	// The to-do being timed, for its estimate.
+	const timed = liveQuery<TodoRow>(ONE_SQL, () => [timer.cursor?.itemId ?? ''], TODO_TABLES);
 
 	const log = liveQuery<SessionRow>(
 		SESSIONS_BETWEEN_SQL,
@@ -85,8 +94,7 @@
 	);
 
 	const tracked = $derived(c ? timer.trackedMs(c.itemId) : 0);
-	const estimateOf = (id: string) =>
-		[...todays.rows, ...later.rows].find((t) => t.id === id)?.duration_min ?? null;
+	const estimate = $derived(timed.rows[0]?.duration_min ?? null);
 
 	const estimates = $derived(
 		week.rows.map((r) => {
@@ -125,6 +133,18 @@
 	async function stopAndDone() {
 		if (!c) return;
 		await actions.setDone(c.itemId, true);
+	}
+	/** The session that is running is thrown away. What was tracked before it is kept. */
+	function discard() {
+		const min = minText(timer.elapsed - (c?.spentMs ?? 0));
+		if (confirm(`Stop, and throw away the ${min} since the timer was started last?`)) {
+			void timer.discard();
+		}
+	}
+	function removeSession(l: SessionRow) {
+		const what =
+			l.kind === 'break' ? 'this break' : `these ${minText(lengthOf(l))} of tracked time`;
+		if (confirm(`Take away ${what}? This cannot be undone.`)) void timer.removeSession(l.id);
 	}
 </script>
 
@@ -220,28 +240,44 @@
 							Start this block over
 						</button>
 						<button type="button" class="btn quiet" onclick={() => timer.stop()}>Stop</button>
+						{#if timer.running && !onBreak}
+							<button type="button" class="btn quiet" onclick={discard}>Stop and discard</button>
+						{/if}
 						<button type="button" class="btn end" onclick={stopAndDone}>Stop and mark done</button>
 					</div>
 
 					<p class="line">
-						This to-do: {minText(tracked)} tracked{estimateOf(c.itemId)
-							? ` of a ${durationText(estimateOf(c.itemId)!)} estimate`
+						This to-do: {minText(tracked)} tracked{estimate
+							? ` of a ${durationText(estimate)} estimate`
 							: ''}.
 					</p>
 				{:else}
 					<div class="k mono">NO TIMER IS SET</div>
-					{#if choices.length}
-						<div class="pick">
-							<label class="sr-only" for="t-pick">The to-do to time</label>
-							<select
-								id="t-pick"
-								class="serif"
-								value={picked?.id ?? ''}
-								onchange={(e) => (pickedId = e.currentTarget.value)}
-							>
-								{#each choices as t (t.id)}<option value={t.id}>{t.title}</option>{/each}
-							</select>
+					<div class="pick">
+						<label class="sr-only" for="t-find">Find the to-do to time</label>
+						<input
+							id="t-find"
+							type="search"
+							placeholder="Find a to-do by its name"
+							autocomplete="off"
+							bind:value={find}
+						/>
+						<div class="choices" role="group" aria-label="The to-do to time">
+							{#each choices.rows as t (t.id)}
+								<button
+									type="button"
+									class="choice"
+									class:on={t.id === picked?.id}
+									aria-pressed={t.id === picked?.id}
+									onclick={() => (pickedId = t.id)}
+								>
+									<span class="name">{t.title}</span>
+									<span class="mono day">{dayOf(t)}</span>
+								</button>
+							{/each}
 						</div>
+					</div>
+					{#if picked}
 						<div class="modes" role="group" aria-label="Kind of timer" data-area="tasks">
 							<button
 								type="button"
@@ -249,7 +285,7 @@
 								class:solid={mode === 'pomodoro'}
 								class:quiet={mode !== 'pomodoro'}
 								aria-pressed={mode === 'pomodoro'}
-								onclick={() => (mode = 'pomodoro')}
+								onclick={() => (modePick = 'pomodoro')}
 							>
 								Pomodoro, {s.focusMin} min blocks
 							</button>
@@ -259,7 +295,7 @@
 								class:solid={mode === 'stopwatch'}
 								class:quiet={mode !== 'stopwatch'}
 								aria-pressed={mode === 'stopwatch'}
-								onclick={() => (mode = 'stopwatch')}
+								onclick={() => (modePick = 'stopwatch')}
 							>
 								Stopwatch
 							</button>
@@ -268,8 +304,7 @@
 							<button
 								type="button"
 								class="btn solid big"
-								disabled={!picked}
-								onclick={() => picked && timer.start(picked.id, mode)}
+								onclick={() => timer.start(picked.id, mode)}
 							>
 								Start
 							</button>
@@ -278,10 +313,11 @@
 							Or press the start button on any to-do, or type
 							<span class="mono">/start</span> and a few words of its name in the bar.
 						</p>
-					{:else}
+					{:else if choices.ready}
 						<p class="line">
-							No open to-do has a day this week. Give one a day, and it can be timed from here or
-							from its row.
+							{find.trim()
+								? 'No open to-do has that in its name.'
+								: 'There is no open to-do to time. Add one in the bar above.'}
 						</p>
 					{/if}
 				{/if}
@@ -302,6 +338,29 @@
 							? clockText(timer.elapsed - (c?.spentMs ?? 0))
 							: minText(lengthOf(l))}
 					</span>
+					{#if l.ended_at !== null}
+						<button
+							type="button"
+							class="x"
+							aria-label={`Take away ${l.kind === 'break' ? 'the break' : (l.title ?? 'the time')} from ${clockTime(l.started_at)} to ${clockTime(l.ended_at)}`}
+							onclick={() => removeSession(l)}
+						>
+							<svg
+								aria-hidden="true"
+								width="10"
+								height="10"
+								viewBox="0 0 10 10"
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.6"
+								stroke-linecap="round"
+							>
+								<path d="M2 2l6 6M8 2l-6 6" />
+							</svg>
+						</button>
+					{:else}
+						<span class="x" aria-hidden="true"></span>
+					{/if}
 				</div>
 			{:else}
 				{#if log.ready}<p class="empty">Nothing was tracked today.</p>{/if}
@@ -515,17 +574,74 @@
 		font-size: 12px;
 		color: var(--ink);
 	}
-	.pick select {
+	.pick input {
 		width: 100%;
-		min-height: 52px;
-		margin: 6px 0 14px;
-		padding: 0 0 6px;
+		min-height: 44px;
+		margin: 6px 0 8px;
+		padding: 0 12px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-s);
+		background: var(--panel);
+	}
+	.choices {
+		display: flex;
+		flex-direction: column;
+		margin-bottom: 14px;
+	}
+	.choice {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: 44px;
+		padding: 0 12px;
 		border: 0;
-		border-bottom: 2px solid var(--tasks);
-		border-radius: 0;
-		background: transparent;
-		font-size: 24px;
+		border-left: 3px solid transparent;
+		border-top: 1px solid var(--line-3);
+		background: none;
+		font: inherit;
+		text-align: left;
+		color: var(--ink);
+	}
+	.choice:first-child {
+		border-top: 0;
+	}
+	.choice:hover {
+		background: var(--tasks-wash);
+	}
+	.choice.on {
+		border-left-color: var(--tasks);
+		background: var(--tasks-wash);
 		font-weight: 600;
+	}
+	.choice .name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.choice .day {
+		font-size: 12px;
+		font-weight: 400;
+		color: var(--muted);
+	}
+	.x {
+		flex: 0 0 32px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 32px;
+		margin-right: -8px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-s);
+		background: none;
+		color: var(--muted);
+	}
+	button.x:hover,
+	button.x:focus-visible {
+		color: var(--ink);
+		background: var(--line-3);
 	}
 	.log {
 		display: flex;
