@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: To buy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="9">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: {{n.mh}}; padding: 0 10px 0 {{n.pl}}; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-size: {{n.fs}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="display: {{n.sq}}; width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="#" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">7 TO BUY · 2 DECIDED · 1 WITH A DATE</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">To buy</h1>
+      </div>
+      <nav aria-label="Tasks views" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+        <a href="ToBuy-Clip.dc.html" style="display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 38px; padding: 0 14px; margin-right: 8px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>New clip</a>
+        <sc-for list="{{ views }}" as="v" hint-placeholder-count="8">
+          <a href="{{ v.href }}" aria-current="{{ v.cur }}" style="display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; background: {{v.bg}}; color: {{v.fg}}; font-weight: {{v.w}}; text-decoration: none">{{v.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid #3D6B35; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: #3D6B35; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">clipping to buy</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="/buy paste a link, or type what it is" style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="9">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <div style="flex: 1.7 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+          <section aria-label="{{ g.aria }}" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+            <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 style="margin: 0; font: inherit; font-weight: 500">{{g.title}}</h2><span style="margin-left: auto">{{g.sum}}</span></div>
+            <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+              <label style="display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0 14px; border-top: 1px solid #EFEBE1; background: {{r.bg}}; cursor: pointer">
+                <input type="checkbox" aria-label="Bought: {{r.name}}" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+                <span aria-hidden="true" style="flex: 0 0 44px; height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 8px; border: 1px {{r.thumbBs}} {{r.thumbBc}}; background: {{r.thumbBg}}">
+                  <sc-if value="{{ r.linked }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#8C8676" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="14" height="12" rx="2"/><circle cx="6.5" cy="7.5" r="1.3"/><path d="M2.5 13l4-3.5 3 2.5 2.5-2 3.5 3"/></svg></sc-if>
+                </span>
+                <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: {{r.w}}">{{r.name}}</span><span style="display: block; font-size: 12px; color: #6B6558">{{r.meta}}</span></span>
+                <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{r.tags}}</span>
+                <span style="flex: 0 0 92px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-radius: 6px; padding: 3px 0; background: {{r.slotBg}}; color: {{r.slotFg}}; border: 1px {{r.slotBs}} {{r.slotBc}}">{{r.slot}}</span>
+                <span style="flex: 0 0 64px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; font-weight: 500; color: {{r.priceFg}}">{{r.price}}</span>
+              </label>
+            </sc-for>
+          </section>
+        </sc-for>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border: 1px dashed #B5AE9C; border-radius: 10px; color: #4A453B">
+          <span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">to buy / bought</span> · Tick a row when you have bought it. It moves here, with the day and the price.</span>
+          <button type="button" style="min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Show bought</button>
+        </div>
+      </div>
+
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="b-detail" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="b-detail" style="margin: 0; font: inherit; font-weight: 500">to buy / selected</h2><span style="margin-left: auto">decided</span></div>
+          <div style="padding: 16px 16px 16px">
+            <div role="img" aria-label="Placeholder for the picture clipped from the page" style="display: flex; align-items: center; justify-content: center; height: 150px; border: 1px solid #E7E2D6; border-radius: 8px; background: #F1EEE6; color: #6B6558; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">picture from the page</div>
+            <h3 style="margin: 14px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 24px; line-height: 1.25; font-weight: 600">Film camera for Sam</h3>
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 14px">
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">PRICE</span><span><span style="font-weight: 600">$185</span> <span style="color: #6B6558">· as it was on the page on 14 Nov</span></span></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">FROM</span><a href="#">Lumen Supply, the page you clipped</a></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">BUY BY</span><span>Fri 11 Dec <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1B4A60; background: #DDECF2; border-radius: 6px; padding: 2px 6px">Sam's birthday, Sat 19 Dec</span></span></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">FOR</span><span style="display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 20px; height: 20px; border-radius: 10px; background: #1F1D18; color: #FFFFFF; font-size: 11px; font-weight: 600; line-height: 20px; text-align: center">S</span>@sam <span style="color: #6B6558">· a mention. Sam cannot see this.</span></span></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">NOTE</span><span>Takes 35 mm film. Get two rolls with it.</span></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">TAGS</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #5A2A4E">#gift</span></div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px">
+              <button type="button" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Open the page</button>
+              <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Mark bought</button>
+              <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Back to thinking</button>
+            </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="b-sum" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="b-sum" style="margin: 0; font: inherit; font-weight: 500">to buy / what it adds up to</h2></div>
+          <div style="display: flex; gap: 8px; padding: 14px 16px 16px">
+            <div style="flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #E7E2D6; border-radius: 8px"><div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 28px; line-height: 1.1; font-weight: 600">{{sumDecided}}</div><div style="margin-top: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6B6558">decided, 2 things</div></div>
+            <div style="flex: 1; min-width: 0; padding: 8px 10px; border: 1px solid #E7E2D6; border-radius: 8px"><div style="font-family: 'Source Serif 4', Georgia, serif; font-size: 28px; line-height: 1.1; font-weight: 600">{{sumThinking}}</div><div style="margin-top: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: #6B6558">thinking, 4 with a price</div></div>
+          </div>
+        </section>
+
+        <div style="padding: 12px 14px; border: 1px dashed #B5AE9C; border-radius: 10px; color: #4A453B">
+          <p style="margin: 0"><span style="font-weight: 600">To clip:</span> paste a link after <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">/buy</span>. The name, the price and the picture come from the page. No link? Type what it is.</p>
+          <p style="margin: 8px 0 0"><span style="font-weight: 600">Later:</span> a button in the browser, and Share on the phone.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1200}}'>
+class Component extends DCLogic {
+renderVals() {
+// name, shop and note, tags, price in dollars (0 = none), buy-by text, options
+const row = (name, meta, tagText, price, slot, opt) => {
+const o = opt || {};
+const dated = slot !== 'no date';
+return {
+name: name, meta: meta, tags: tagText, dollars: price, slot: slot,
+price: price > 0 ? '$' + price : 'no price', priceFg: price > 0 ? '#1F1D18' : '#6B6558',
+linked: !o.typed,
+thumbBs: o.typed ? 'dashed' : 'solid', thumbBc: o.typed ? '#B5AE9C' : '#E7E2D6', thumbBg: o.typed ? 'transparent' : '#F1EEE6',
+w: o.sel ? 600 : 500, bg: o.sel ? '#F4F8EF' : '#FFFFFF',
+slotBg: dated ? '#DDECF2' : 'transparent', slotFg: dated ? '#1B4A60' : '#6B6558',
+slotBs: dated ? 'solid' : 'dashed', slotBc: dated ? 'transparent' : '#B5AE9C'
+};
+};
+const decided = [
+row('Film camera for Sam', 'Lumen Supply · clipped 14 Nov · for @sam', '#gift', 185, 'by Fri 11 Dec', { sel: true }),
+row('Cast-iron pan, 26 cm', 'Kiln and Co · clipped 9 Nov', '#home', 48, 'no date')
+];
+const thinking = [
+row('Rain jacket', 'Northtrail · clipped 17 Nov · Try one on in a shop first', '#clothes', 129, 'no date'),
+row('Desk lamp with a warm bulb', 'Lumen Supply · clipped 12 Nov', '#home #desk', 64, 'no date'),
+row('Noise-cancelling headphones', 'Fieldhouse · clipped 2 Nov · Compare with the pair Maya has', '#desk', 279, 'no date'),
+row('Hiking socks, 3 pairs', 'Northtrail · clipped 17 Nov', '#clothes', 36, 'no date'),
+row('Standing desk mat', 'Typed, no link yet · added 20 Nov', '#desk', 0, 'no date', { typed: true })
+];
+const total = (list) => '$' + list.reduce((s, r) => s + r.dollars, 0);
+const groups = [
+{ title: 'to buy / decided', aria: 'Decided', rows: decided, sum: decided.length + ' · ' + total(decided) },
+{ title: 'to buy / thinking it over', aria: 'Thinking it over', rows: thinking, sum: thinking.length + ' · ' + total(thinking) }
+];
+
+const HERE = 'To buy';
+const NAV = [['Today', '#', '#1F1D18', true, '', 0], ['Inbox', '#', '#1F1D18', false, '7', 0], ['Tasks', 'Timer-Tasks.dc.html', '#3D6B35', true, '9', 0], ['Grocery', 'Main.dc.html', '#3D6B35', true, '15', 1], ['To buy', 'ToBuy.dc.html', '#3D6B35', true, '7', 1], ['Calendar', '#', '#2C6A86', true, '', 0], ['Journal', '#', '#B04E24', true, '', 0], ['Notes', '#', '#D9A521', true, '48', 0], ['Saved', '#', '#4A55A2', true, '23', 0]];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === HERE ? '#FFFFFF' : 'transparent', fg: x[0] === HERE ? '#1F1D18' : '#4A453B', w: x[0] === HERE || x[0] === 'Tasks' ? 600 : 400, mh: x[5] ? '36px' : '40px', pl: x[5] ? '30px' : '10px', fs: x[5] ? '13px' : '14px', sq: x[5] ? 'none' : 'block' }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const VIEWS = [['Today and week', 'Timer-Tasks.dc.html'], ['Habits', '#'], ['Grocery', 'Main.dc.html'], ['To buy', 'ToBuy.dc.html'], ['Time', 'Timer.dc.html'], ['By tag', '#'], ['Someday', '#'], ['Done', '#']];
+const views = VIEWS.map((v) => ({ label: v[0], href: v[1], cur: v[0] === HERE ? 'page' : undefined, bg: v[0] === HERE ? '#3D6B35' : '#F1EEE6', fg: v[0] === HERE ? '#FFFFFF' : '#1F1D18', w: v[0] === HERE ? 600 : 400 }));
+const MODE = '/buy';
+const MODES = [['search', '#1F1D18', '#FFFFFF'], ['/to-do', '#3D6B35', '#FFFFFF'], ['/grocery', '#3D6B35', '#FFFFFF'], ['/buy', '#3D6B35', '#FFFFFF'], ['/note', '#E3B84A', '#2B2003'], ['/journal', '#B04E24', '#FFFFFF'], ['/event', '#2C6A86', '#FFFFFF'], ['/save', '#4A55A2', '#FFFFFF'], ['#tag', '#7A3E6B', '#FFFFFF']];
+const tabs = MODES.map((m) => ({ label: m[0], bg: m[0] === MODE ? m[1] : '#F1EEE6', fg: m[0] === MODE ? m[2] : '#1F1D18' }));
+
+return { nav, tags, views, tabs, groups, sumDecided: total(decided), sumThinking: total(thinking) };
+}
+}
+</script>
+</body>
+</html>

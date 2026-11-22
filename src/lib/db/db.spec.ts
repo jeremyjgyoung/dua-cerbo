@@ -39,6 +39,74 @@ describe('migrations', () => {
 		const v = await driver.query<{ user_version: number }>('PRAGMA user_version');
 		expect(v[0].user_version).toBe(MIGRATIONS[MIGRATIONS.length - 1].version);
 	});
+
+	/** A database as the first version of the app left it, with a few rows that point at each other. */
+	async function versionOne() {
+		const driver = createNodeDriver();
+		await driver.open();
+		await migrate(driver, MIGRATIONS.slice(0, 1));
+		await driver.batch([
+			{
+				sql: `INSERT INTO items (id, kind, title, body, created_at, updated_at) VALUES ('n1', 'note', 'Trip notes', 'pack the tent', 1, 1)`
+			},
+			{
+				sql: `INSERT INTO items (id, kind, title, parent_id, created_at, updated_at) VALUES ('t1', 'todo', 'Book the train', 'n1', 2, 2)`
+			},
+			{ sql: `INSERT INTO todos (item_id, due_day) VALUES ('t1', '2026-11-20')` },
+			{ sql: `INSERT INTO tags (id, name, created_at) VALUES ('g1', 'travel', 1)` },
+			{ sql: `INSERT INTO item_tags (item_id, tag_id) VALUES ('t1', 'g1')` },
+			{ sql: `INSERT INTO links (id, from_id, to_id, created_at) VALUES ('l1', 't1', 'n1', 3)` }
+		]);
+		return driver;
+	}
+	const ITEMS = 'SELECT n, id, kind, title, body, parent_id, created_at FROM items ORDER BY n';
+	const FIND =
+		'SELECT i.id FROM items_fts f JOIN items i ON i.n = f.rowid WHERE items_fts MATCH ? ORDER BY i.n';
+
+	it('upgrade a version 1 database and keep its rows, its links and its search', async () => {
+		const driver = await versionOne();
+		const before = await driver.query(ITEMS);
+
+		expect(await migrate(driver, MIGRATIONS)).toBe(MIGRATIONS.length - 1);
+
+		expect(await driver.query(ITEMS)).toEqual(before);
+		expect(await driver.query('SELECT due_day FROM todos')).toEqual([{ due_day: '2026-11-20' }]);
+		expect(await driver.query(FIND, ['tent'])).toEqual([{ id: 'n1' }]);
+		expect(await driver.query(FIND, ['train'])).toEqual([{ id: 't1' }]);
+		// Foreign keys are on again, and nothing points at a row that is gone.
+		expect(await driver.query('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
+		expect(await driver.query('PRAGMA foreign_key_check')).toEqual([]);
+		await expect(
+			driver.batch([{ sql: `INSERT INTO todos (item_id) VALUES ('nobody')` }])
+		).rejects.toThrow();
+
+		// The search index follows a later edit, and a new kind of item is allowed.
+		await driver.batch([
+			{ sql: `UPDATE items SET title = 'Book the ferry' WHERE id = 't1'` },
+			{
+				sql: `INSERT INTO items (id, kind, title, created_at, updated_at) VALUES ('p1', 'project', 'Lisbon trip', 4, 4)`
+			}
+		]);
+		expect(await driver.query(FIND, ['train'])).toEqual([]);
+		expect(await driver.query(FIND, ['ferry'])).toEqual([{ id: 't1' }]);
+		expect(await driver.query(FIND, ['lisbon'])).toEqual([{ id: 'p1' }]);
+	});
+
+	it('roll back a rebuild that would leave a row pointing at nothing', async () => {
+		const driver = await versionOne();
+		const broken = {
+			version: 2,
+			foreignKeysOff: true,
+			sql: `DELETE FROM items WHERE id = 'n1';
+				CREATE TEMP TABLE fk_guard (broken INTEGER NOT NULL CHECK (broken = 0));
+				INSERT INTO fk_guard SELECT COUNT(*) FROM pragma_foreign_key_check;
+				DROP TABLE fk_guard;`
+		};
+		await expect(migrate(driver, [MIGRATIONS[0], broken])).rejects.toThrow();
+		expect(await driver.query(`SELECT id FROM items WHERE id = 'n1'`)).toEqual([{ id: 'n1' }]);
+		expect(await driver.query('PRAGMA user_version')).toEqual([{ user_version: 1 }]);
+		expect(await driver.query('PRAGMA foreign_keys')).toEqual([{ foreign_keys: 1 }]);
+	});
 });
 
 describe('writes', () => {

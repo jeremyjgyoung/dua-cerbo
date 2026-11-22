@@ -9,6 +9,7 @@
 	import { TAGS_ALL_SQL, TAGS_WITH_SQL, TAG_TABLES, type TagRow } from '#lib/data/tags.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
+	import { itemHref } from '#lib/design/links.js';
 	import { shortDay } from '#lib/utils/dates.js';
 	import PageHeader from './PageHeader.svelte';
 	import Panel from './Panel.svelte';
@@ -38,7 +39,16 @@
 		{ key: 'journal', kind: 'journal' },
 		{ key: 'saved', kind: 'saved' }
 	];
-	const ORDER: ItemKind[] = ['todo', 'event', 'note', 'journal', 'saved', 'capture'];
+	const ORDER: ItemKind[] = [
+		'project',
+		'todo',
+		'checklist',
+		'event',
+		'note',
+		'journal',
+		'saved',
+		'capture'
+	];
 	const groups = $derived(
 		ORDER.map((kind) => ({
 			kind,
@@ -48,16 +58,6 @@
 	);
 
 	const tagHref = (n: string) => resolve('/tags/[name]', { name: n });
-	const itemHref = (i: TagItemRow) =>
-		i.kind === 'todo'
-			? resolve('/tasks') + `?item=${i.id}`
-			: i.kind === 'note'
-				? resolve('/notes') + `?note=${i.id}`
-				: i.kind === 'saved'
-					? resolve('/saved') + `?item=${i.id}`
-					: i.kind === 'journal' && i.day
-						? resolve('/journal') + `?day=${i.day}`
-						: resolve(areaById(kindOf(i.kind).area).route as '/');
 	const split = (t: TagRow) =>
 		PARTS.filter((p) => t[p.key] > 0)
 			.map((p) => `${t[p.key]} ${areaById(kindOf(p.kind).area).label.toLowerCase()}`)

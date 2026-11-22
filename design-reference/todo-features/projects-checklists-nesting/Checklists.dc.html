@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Checklists</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="12">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: {{n.mh}}; padding: 0 10px 0 {{n.pl}}; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-size: {{n.fs}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="display: {{n.sq}}; width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="#" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">5 CHECKLISTS · 2 IN USE NOW · USED {{usedAll}} TIMES</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Checklists</h1>
+      </div>
+      <div role="group" aria-label="New and view" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+        <button type="button" style="display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 38px; padding: 0 14px; margin-right: 8px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>New checklist</button>
+        <button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">All 5</button>
+        <button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">In use 2</button>
+      </div>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid #3D6B35; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: #3D6B35; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">using a checklist</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="/checklist surf day sat" style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="7">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <div style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="c-all" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="c-all" style="margin: 0; font: inherit; font-weight: 500">checklists / all</h2><span style="margin-left: auto">5</span></div>
+          <sc-for list="{{ all }}" as="c" hint-placeholder-count="5">
+            <div style="display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 0 8px 0 0; border-top: 1px solid #EFEBE1; background: {{c.bg}}">
+              <button type="button" aria-pressed="{{ c.on }}" onClick="{{ c.pick }}" style="flex: 1; min-width: 0; min-height: 60px; padding: 6px 14px; border: 0; background: transparent; color: #1F1D18; font: inherit; text-align: left; cursor: pointer"><span style="display: block; font-weight: {{c.w}}">{{c.name}}</span><span style="display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{c.meta}}</span></button>
+              <a href="Checklist-Run.dc.html" aria-label="Use {{c.name}}" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none">Use it</a>
+            </div>
+          </sc-for>
+        </section>
+
+        <section aria-labelledby="c-use" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="c-use" style="margin: 0; font: inherit; font-weight: 500">checklists / in use now</h2><span style="margin-left: auto">2</span></div>
+          <a href="Checklist-Run.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 4px 14px; border-top: 1px solid #EFEBE1; color: #1F1D18; text-decoration: none">
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">Surf day</span><span style="display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">5 of 11 · 1 added, 1 left out this time</span></span>
+            <span style="flex: 0 0 82px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-radius: 6px; padding: 3px 0; background: #DDECF2; color: #1B4A60">Sat 07:00</span>
+          </a>
+          <a href="Project.dc.html" style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 4px 14px; border-top: 1px solid #EFEBE1; color: #1F1D18; text-decoration: none">
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">Pack <span style="font-weight: 400; color: #6B6558">· from Long trip packing</span></span><span style="display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">0 of 22 · in the project Lisbon trip</span></span>
+            <span style="flex: 0 0 82px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-radius: 6px; padding: 3px 0; background: #DDECF2; color: #1B4A60">Wed 13 Jan</span>
+          </a>
+          <p style="margin: 0; padding: 10px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B; font-size: 13px">Using a checklist makes a to-do with the things as its steps. It shows on Tasks on its day, like any other to-do.</p>
+        </section>
+
+        <div style="padding: 12px 14px; border: 1px dashed #B5AE9C; border-radius: 10px; color: #4A453B">
+          <p style="margin: 0">Any to-do with steps can be kept as a checklist: on the to-do, choose Save as a checklist.</p>
+        </div>
+      </div>
+
+      <div style="flex: 1.3 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="c-one" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="c-one" style="margin: 0; font: inherit; font-weight: 500">checklist / the list itself</h2><span style="margin-left: auto">{{selCount}}</span></div>
+
+          <div style="padding: 18px 18px 16px">
+            <label for="c-name" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Name of the checklist</label>
+            <input id="c-name" type="text" value="{{ selName }}" onChange="{{ noop }}" style="display: block; width: 100%; box-sizing: border-box; min-height: 44px; padding: 0 0 4px; border: 0; border-bottom: 2px solid #3D6B35; border-radius: 0; background: transparent; color: #1F1D18; font-family: 'Source Serif 4', Georgia, serif; font-size: 28px; font-weight: 600">
+            <div style="margin-top: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{selMeta}}</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px">
+              <a href="Checklist-Run.dc.html" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font-weight: 600; text-decoration: none">Use it today</a>
+              <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Use it on a day</button>
+              <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Copy it to a new checklist</button>
+            </div>
+          </div>
+
+          <sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+            <div>
+              <div style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 14px 0 18px; border-top: 1px solid #D9D3C4; background: #FBFAF6">
+                <h3 style="margin: 0; font-size: 13px; font-weight: 600">{{g.name}}</h3>
+                <span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{g.count}}</span>
+              </div>
+              <sc-for list="{{ g.items }}" as="it" hint-placeholder-count="4">
+                <div style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px 0 18px; border-top: 1px solid #EFEBE1">
+                  <svg aria-hidden="true" width="10" height="16" viewBox="0 0 10 16" fill="#8C8676"><circle cx="2" cy="3" r="1.4"/><circle cx="8" cy="3" r="1.4"/><circle cx="2" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="2" cy="13" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg>
+                  <span aria-hidden="true" style="flex: 0 0 16px; height: 16px; box-sizing: border-box; border: 1.5px solid #8C8676; border-radius: 4px"></span>
+                  <span style="flex: 1; min-width: 0">{{it.name}}</span>
+                  <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: {{it.noteFg}}">{{it.note}}</span>
+                  <button type="button" aria-label="Take {{it.name}} off the checklist" style="width: 36px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #4A453B; cursor: pointer"><svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 2l6 6M8 2l-6 6"/></svg></button>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+
+          <div style="display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 14px 0 38px; border-top: 1px solid #D9D3C4; color: #6B6558">
+            <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
+            <input type="text" aria-label="Add a thing to the checklist" placeholder="Add a thing, then Enter" style="flex: 1; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font: inherit">
+            <button type="button" style="min-height: 36px; padding: 0 12px; border: 1px dashed #B5AE9C; border-radius: 8px; background: transparent; color: #4A453B; font: inherit; cursor: pointer">Add a group</button>
+          </div>
+          <p style="margin: 0; padding: 10px 18px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B; font-size: 13px">A change here is for the next time you use it. A list already in use stays as it is.</p>
+        </section>
+
+        <sc-if value="{{ isSurf }}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; color: #4A453B">
+            <span style="flex: 1 1 220px">You left out <span style="color: #1F1D18; font-weight: 600">Key lock box</span> 9 of the last 14 times. Still want it on the list?</span>
+            <span style="display: inline-flex; gap: 8px">
+              <button type="button" style="min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Take it off</button>
+              <button type="button" style="min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #4A453B; font: inherit; cursor: pointer">Keep it</button>
+            </span>
+          </div>
+        </sc-if>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+state = { sel: 'surf' };
+renderVals() {
+const st = this.state || {};
+const selId = st.sel || 'surf';
+// A thing is a name, or [name, note, true when the note is a warning].
+const CLOTHES = ['T-shirts, 2', 'Jumper', 'Trousers', 'Underwear and socks, 3', 'Sleepwear', 'Rain jacket', 'Shoes for walking'];
+const WASH = ['Toothbrush and paste', 'Deodorant', 'Sunscreen', 'Any medicine'];
+const TECH = ['Phone charger', 'Headphones', 'Power bank', 'Book or reader'];
+const PAPERS = ['Wallet', 'Keys', 'Tickets'];
+const LISTS = [
+{ id: 'surf', name: 'Surf day', used: 14, last: 'Sat 14 Nov', groups: [
+['Board and gear', ['Board', 'Leash', 'Fins and fin key', 'Wax and comb', ['Wetsuit', 'sometimes · when the water is cold']]],
+['For after', ['Towel or poncho', 'Dry clothes', 'Water, 2 litres', 'Sunscreen']],
+['Car', ['Roof straps', ['Key lock box', 'left out 9 of 14 times', true]]]
+] },
+{ id: 'weekend', name: 'Weekend packing', used: 6, last: 'Fri 30 Oct', groups: [['Clothes', CLOTHES], ['Wash bag', WASH], ['Tech', TECH], ['Papers', PAPERS]] },
+{ id: 'long', name: 'Long trip packing', used: 2, last: 'Mon 3 Aug', groups: [['Clothes', CLOTHES.concat(['Laundry bag'])], ['Wash bag', WASH], ['Tech', TECH.concat(['Plug adapter'])], ['Papers', PAPERS.concat(['Passport', 'Travel insurance papers'])]] },
+{ id: 'house', name: 'Leaving the house for a week', used: 3, last: 'Mon 3 Aug', groups: [['Inside', ['Empty the fridge', 'Take out the bins', 'Water the plants', 'Close the windows', 'Turn the heating down', 'Unplug the chargers']], ['On the way out', ['Hold the mail', 'Leave a key with Sam', 'Lock the back door']]] },
+{ id: 'guests', name: 'Guests coming to stay', used: 1, last: 'Fri 9 Oct', groups: [['The room', ['Wash the sheets', 'Make the bed', 'Clear a shelf', 'Put towels out']], ['The rest', ['Find the spare key', 'Buy breakfast things', 'Write the wifi card']]] }
+];
+const sizeOf = (l) => l.groups.reduce((s, g) => s + g[1].length, 0);
+const times = (n) => (n === 1 ? 'used once' : 'used ' + n + ' times');
+const all = LISTS.map((l) => ({
+name: l.name, meta: sizeOf(l) + ' things · ' + times(l.used) + ' · last ' + l.last,
+on: l.id === selId, w: l.id === selId ? 600 : 500, bg: l.id === selId ? '#F4F8EF' : '#FFFFFF',
+pick: () => this.setState({ sel: l.id })
+}));
+const sel = LISTS.find((l) => l.id === selId) || LISTS[0];
+const groups = sel.groups.map((g) => ({
+name: g[0], count: g[1].length,
+items: g[1].map((it) => (typeof it === 'string' ? { name: it, note: '', noteFg: '#6B6558' } : { name: it[0], note: it[1], noteFg: it[2] ? '#7A3414' : '#6B6558' }))
+}));
+
+const HERE = 'Checklists';
+const NAV = [['Today', '#', '#1F1D18', true, '', 0], ['Inbox', '#', '#1F1D18', false, '7', 0], ['Tasks', 'Tasks-Nested.dc.html', '#3D6B35', true, '9', 0], ['Projects', 'Main.dc.html', '#3D6B35', true, '3', 1], ['Checklists', 'Checklists.dc.html', '#3D6B35', true, '5', 1], ['Habits', '#', '#3D6B35', true, '', 1], ['Grocery', '#', '#3D6B35', true, '15', 1], ['To buy', '#', '#3D6B35', true, '7', 1], ['Calendar', '#', '#2C6A86', true, '', 0], ['Journal', '#', '#B04E24', true, '', 0], ['Notes', '#', '#D9A521', true, '48', 0], ['Saved', '#', '#4A55A2', true, '23', 0]];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === HERE ? '#FFFFFF' : 'transparent', fg: x[0] === HERE ? '#1F1D18' : '#4A453B', w: x[0] === HERE || x[0] === 'Tasks' ? 600 : 400, mh: x[5] ? '36px' : '40px', pl: x[5] ? '30px' : '10px', fs: x[5] ? '13px' : '14px', sq: x[5] ? 'none' : 'block' }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const MODE = '/to-do';
+const MODES = [['search', '#1F1D18', '#FFFFFF'], ['/to-do', '#3D6B35', '#FFFFFF'], ['/note', '#E3B84A', '#2B2003'], ['/journal', '#B04E24', '#FFFFFF'], ['/event', '#2C6A86', '#FFFFFF'], ['/save', '#4A55A2', '#FFFFFF'], ['#tag', '#7A3E6B', '#FFFFFF']];
+const tabs = MODES.map((m) => ({ label: m[0], bg: m[0] === MODE ? m[1] : '#F1EEE6', fg: m[0] === MODE ? m[2] : '#1F1D18' }));
+
+return {
+nav, tags, tabs, all, groups,
+usedAll: LISTS.reduce((s, l) => s + l.used, 0),
+selName: sel.name, selCount: sizeOf(sel) + ' things',
+selMeta: times(sel.used) + ' · last on ' + sel.last + ' · ' + sel.groups.length + ' groups',
+isSurf: sel.id === 'surf',
+noop: () => {}
+};
+}
+}
+</script>
+</body>
+</html>

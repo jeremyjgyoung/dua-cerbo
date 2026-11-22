@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Tasks with nested to-dos</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="12">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: {{n.mh}}; padding: 0 10px 0 {{n.pl}}; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-size: {{n.fs}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="display: {{n.sq}}; width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="#" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">9 OPEN · 1 DONE TODAY · 3 WITH STEPS</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Tasks</h1>
+      </div>
+      <div role="group" aria-label="New and view" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+        <a href="New-Task.dc.html" style="display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 38px; padding: 0 14px; margin-right: 8px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>New to-do</a>
+        <button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Today and week</button>
+        <button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">By tag</button>
+        <button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Someday</button>
+        <button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Done</button>
+      </div>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid #3D6B35; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: #3D6B35; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">adding a to-do</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="/to-do sketch the tables &gt; draft the task data model" style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="7">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <div style="flex: 1.7 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <sc-for list="{{ groups }}" as="g" hint-placeholder-count="2">
+          <section aria-label="{{ g.aria }}" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+            <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 style="margin: 0; font: inherit; font-weight: 500">{{g.title}}</h2><span style="margin-left: auto">{{g.sum}}</span></div>
+            <sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="6">
+              <div style="display: flex; align-items: center; gap: 8px; min-height: {{r.mh}}px; padding: 0 14px 0 {{r.pad}}px; border-top: 1px solid #EFEBE1; background: {{r.bg}}; color: {{r.fg}}">
+                <sc-if value="{{ r.hasKids }}" hint-placeholder-val="{{ false }}"><button type="button" aria-expanded="{{ r.open }}" aria-label="{{ r.caretLabel }}" onClick="{{ r.flip }}" style="flex: 0 0 32px; height: 36px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #4A453B; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="transform: rotate({{r.rot}}deg)"><path d="M4 2l4 4-4 4"/></svg></button></sc-if>
+                <sc-if value="{{ r.noKids }}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="flex: 0 0 32px"></span></sc-if>
+                <label style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: {{r.mh}}px; cursor: pointer">
+                  <input type="checkbox" checked="{{ r.done }}" onChange="{{ r.toggle }}" style="flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+                  <span style="min-width: 0; font-weight: {{r.w}}"><span style="text-decoration: {{r.deco}}">{{r.title}}</span> <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{r.count}}</span></span>
+                </label>
+                <sc-if value="{{ r.hasChip }}" hint-placeholder-val="{{ false }}"><a href="{{ r.chipHref }}" style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: #F1EEE6; color: #1F1D18; font-size: 12px; white-space: nowrap; text-decoration: none"><span aria-hidden="true" style="width: 7px; height: 7px; box-sizing: border-box; border-radius: 2px; border: 1.5px solid #3D6B35"></span>{{r.chip}}</a></sc-if>
+                <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{r.tags}}</span>
+                <span style="flex: 0 0 36px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{r.est}}</span>
+                <span style="flex: 0 0 82px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-radius: 6px; padding: 3px 0; background: {{r.slotBg}}; color: {{r.slotFg}}; border: 1px {{r.slotBs}} {{r.slotBc}}">{{r.slot}}</span>
+              </div>
+            </sc-for>
+          </section>
+        </sc-for>
+
+        <div style="padding: 14px 16px; border: 1px dashed #B5AE9C; border-radius: 10px; color: #4A453B">
+          <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #27481F">tasks / how nesting works</div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px; margin-top: 8px">
+            <p style="margin: 0"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1F1D18; background: #F1EEE6; border-radius: 4px; padding: 1px 5px">Tab</span> puts a to-do under the one above it. <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1F1D18; background: #F1EEE6; border-radius: 4px; padding: 1px 5px">Shift Tab</span> takes it back out. You can also drag one onto another.</p>
+            <p style="margin: 0">A to-do with steps is done when its steps are. Tick it yourself and its open steps are ticked with it.</p>
+            <p style="margin: 0">Three levels deep at most. If you need more, it is a project.</p>
+            <p style="margin: 0">A step can have its own day. Then it shows on that day by itself, with the to-do it belongs to named beside it.</p>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="a-detail" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="a-detail" style="margin: 0; font: inherit; font-weight: 500">task / selected</h2><span style="margin-left: auto">{{selCount}}</span></div>
+          <div style="padding: 16px 16px 16px">
+            <h3 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 24px; line-height: 1.25; font-weight: 600">Draft the task data model</h3>
+
+            <div role="img" aria-label="{{ selCount }}" style="height: 8px; margin-top: 12px; border-radius: 3px; background: #E7E2D6; overflow: hidden"><div style="width: {{selPct}}%; height: 8px; background: #3D6B35"></div></div>
+
+            <div style="margin-top: 14px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558">STEPS</div>
+            <div style="margin-top: 4px">
+              <sc-for list="{{ selSteps }}" as="r" hint-placeholder-count="5">
+                <label style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding-left: {{r.stepPad}}px; color: {{r.fg}}; cursor: pointer">
+                  <input type="checkbox" checked="{{ r.done }}" onChange="{{ r.toggle }}" style="flex: 0 0 18px; width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+                  <span style="min-width: 0; text-decoration: {{r.deco}}">{{r.title}}</span>
+                </label>
+              </sc-for>
+              <input type="text" aria-label="Add a step to Draft the task data model" placeholder="Add a step" style="display: block; width: 100%; box-sizing: border-box; min-height: 40px; padding: 0 0 0 28px; border: 0; border-bottom: 1px solid #D9D3C4; background: transparent; color: #1F1D18; font: inherit">
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">WHEN</span><span>Today, 10:00 to 11:30 <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #1B4A60; background: #DDECF2; border-radius: 6px; padding: 2px 6px">on the calendar</span></span></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">ESTIMATE</span><span>90 min, for all the steps</span></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">IN</span><a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 6px; color: #1F1D18"><span aria-hidden="true" style="width: 8px; height: 8px; box-sizing: border-box; border-radius: 2px; border: 2px solid #3D6B35"></span>Dua Cerbo: sync › Build</a></div>
+              <div style="display: flex; gap: 12px"><span style="flex: 0 0 72px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558; padding-top: 3px">TAGS</span><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #5A2A4E">#dua-cerbo #sync</span></div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px">
+              <button type="button" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Start</button>
+              <button type="button" style="min-height: 40px; padding: 0 14px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Move</button>
+              <button type="button" onClick="{{ selToggle }}" style="min-height: 40px; padding: 0 14px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">{{selDoneLabel}}</button>
+            </div>
+          </div>
+        </section>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; color: #4A453B">
+          <span style="flex: 1 1 180px">Getting big? A to-do with steps can become a project. Its steps become the to-dos.</span>
+          <a href="New-Project.dc.html" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none">Make it a project</a>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; color: #4A453B">
+          <span style="flex: 1 1 180px">The same steps every time? Keep them as a checklist and use it again.</span>
+          <a href="Checklists.dc.html" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none">Save as a checklist</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+// done: the ticked to-dos that have no steps. A to-do with steps is done when all its steps are.
+state = { done: { landlord: true, m1: true, f1: true, s0: true, s1: true, s2: true, s3: true, s6: true }, shut: { flights: true, surf: true } };
+renderVals() {
+const st = this.state || {};
+const done = st.done || {};
+const shut = st.shut || {};
+const N = (id, title, o, kids) => Object.assign({ id: id, title: title, kids: kids || [] }, o || {});
+const SURF = ['Board', 'Leash', 'Fins and fin key', 'Wax and comb', 'Wetsuit', 'Reef booties', 'Towel or poncho', 'Dry clothes', 'Water, 2 litres', 'Sunscreen', 'Roof straps'];
+const TODAY = [
+N('landlord', 'Reply to landlord about the lease renewal', { tags: '#home', min: 15, slot: 'done 08:42' }),
+N('model', 'Draft the task data model', { tags: '#dua-cerbo #sync', min: 90, slot: '10:00', chip: 'Dua Cerbo: sync', chipHref: 'Main.dc.html' }, [
+N('m1', 'List the kinds of item'),
+N('m2', 'Sketch the tables', {}, [N('m2a', 'Decide how nesting is stored'), N('m2b', 'Decide how a checklist is stored')]),
+N('m3', 'Write up the open questions')
+]),
+N('review', 'Review sync engine pull request', { tags: '#sync', min: 45, slot: '14:00', chip: 'Dua Cerbo: sync', chipHref: 'Main.dc.html' }),
+N('outline', 'Outline post on medium-level primitives', { tags: '#writing', min: 60, slot: 'no time' }),
+N('dentist', 'Book dentist appointment', { tags: '#health', min: 10, slot: 'no time' })
+];
+const WEEK = [
+N('flights', 'Book flights', { tags: '#travel', min: 45, slot: 'Wed', chip: 'Lisbon trip', chipHref: 'Project.dc.html' }, [
+N('f1', 'Compare morning and evening flights'), N('f2', 'Check board bag fees'), N('f3', 'Pay, and add the flights to the calendar')
+]),
+N('sam', 'Call Sam about the weekend trip', { tags: '#home', min: 20, slot: 'Wed 17:30' }),
+N('review-w', 'Write the weekly review', { tags: '#writing #review', min: 45, slot: 'Fri 16:00' }),
+N('surf', 'Surf day', { tags: '#surf', min: 20, slot: 'Sat 07:00', chip: 'checklist', chipHref: 'Checklist-Run.dc.html' }, SURF.map((s, i) => N('s' + i, s)))
+];
+const SEL = 'model';
+const isDone = (n) => (n.kids.length ? n.kids.every(isDone) : !!done[n.id]);
+const leaves = (n) => (n.kids.length ? n.kids.reduce((a, k) => a.concat(leaves(k)), []) : [n.id]);
+const toggle = (n) => () => {
+const to = !isDone(n);
+const next = Object.assign({}, done);
+leaves(n).forEach((id) => { next[id] = to; });
+this.setState({ done: next });
+};
+const flip = (n) => () => this.setState({ shut: Object.assign({}, shut, { [n.id]: !shut[n.id] }) });
+const two = (m) => (m < 10 ? '0' : '') + m;
+const mins = (m) => (m >= 60 ? Math.floor(m / 60) + 'h' + two(m % 60) + 'm' : m + 'm');
+
+const rowsOf = (nodes, depth, out, all) => {
+nodes.forEach((n) => {
+const d = isDone(n);
+const has = n.kids.length > 0;
+const open = has && (all || !shut[n.id]);
+const slot = n.slot || '';
+const placed = slot !== '' && slot !== 'no time';
+out.push({
+title: n.title, done: d, toggle: toggle(n),
+hasKids: has, noKids: !has, open: open, flip: flip(n), rot: open ? 90 : 0,
+caretLabel: (open ? 'Hide the steps of ' : 'Show the steps of ') + n.title,
+count: has ? n.kids.filter(isDone).length + ' of ' + n.kids.length : '',
+chip: n.chip || '', hasChip: !!n.chip, chipHref: n.chipHref || '#',
+tags: n.tags || '', est: n.min ? mins(n.min) : '',
+slot: slot,
+slotBg: d || !placed ? 'transparent' : '#DDECF2', slotFg: d || !placed ? '#6B6558' : '#1B4A60',
+slotBs: slot === 'no time' ? 'dashed' : 'solid', slotBc: slot === 'no time' ? '#B5AE9C' : 'transparent',
+pad: 6 + depth * 28, stepPad: (depth - 1) * 28, mh: depth === 0 ? 46 : 40,
+deco: d ? 'line-through' : 'none', fg: d ? '#6B6558' : '#1F1D18',
+w: n.id === SEL ? 600 : 400, bg: n.id === SEL ? '#F4F8EF' : (depth === 0 ? '#FFFFFF' : '#FDFCF9')
+});
+if (open) rowsOf(n.kids, depth + 1, out, all);
+});
+return out;
+};
+const sumOf = (nodes) => mins(nodes.reduce((s, n) => s + (n.min || 0), 0));
+const groups = [
+{ title: 'tasks / today', aria: 'Today', rows: rowsOf(TODAY, 0, [], false), sum: TODAY.filter(isDone).length + ' of ' + TODAY.length + ' · ' + sumOf(TODAY) },
+{ title: 'tasks / later this week', aria: 'Later this week', rows: rowsOf(WEEK, 0, [], false), sum: WEEK.length + ' · ' + sumOf(WEEK) }
+];
+const sel = TODAY[1];
+const selLeaves = leaves(sel);
+const selDone = selLeaves.filter((id) => done[id]).length;
+
+const HERE = 'Tasks';
+const NAV = [['Today', '#', '#1F1D18', true, '', 0], ['Inbox', '#', '#1F1D18', false, '7', 0], ['Tasks', 'Tasks-Nested.dc.html', '#3D6B35', true, '9', 0], ['Projects', 'Main.dc.html', '#3D6B35', true, '3', 1], ['Checklists', 'Checklists.dc.html', '#3D6B35', true, '5', 1], ['Habits', '#', '#3D6B35', true, '', 1], ['Grocery', '#', '#3D6B35', true, '15', 1], ['To buy', '#', '#3D6B35', true, '7', 1], ['Calendar', '#', '#2C6A86', true, '', 0], ['Journal', '#', '#B04E24', true, '', 0], ['Notes', '#', '#D9A521', true, '48', 0], ['Saved', '#', '#4A55A2', true, '23', 0]];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === HERE ? '#FFFFFF' : 'transparent', fg: x[0] === HERE ? '#1F1D18' : '#4A453B', w: x[0] === HERE ? 600 : 400, mh: x[5] ? '36px' : '40px', pl: x[5] ? '30px' : '10px', fs: x[5] ? '13px' : '14px', sq: x[5] ? 'none' : 'block' }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const MODE = '/to-do';
+const MODES = [['search', '#1F1D18', '#FFFFFF'], ['/to-do', '#3D6B35', '#FFFFFF'], ['/note', '#E3B84A', '#2B2003'], ['/journal', '#B04E24', '#FFFFFF'], ['/event', '#2C6A86', '#FFFFFF'], ['/save', '#4A55A2', '#FFFFFF'], ['#tag', '#7A3E6B', '#FFFFFF']];
+const tabs = MODES.map((m) => ({ label: m[0], bg: m[0] === MODE ? m[1] : '#F1EEE6', fg: m[0] === MODE ? m[2] : '#1F1D18' }));
+
+return {
+nav, tags, tabs, groups,
+selSteps: rowsOf(sel.kids, 1, [], true),
+selCount: sel.kids.filter(isDone).length + ' of ' + sel.kids.length + ' steps done',
+selPct: Math.round(selDone / selLeaves.length * 100),
+selToggle: toggle(sel),
+selDoneLabel: isDone(sel) ? 'Open it again' : 'Mark done'
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Time and pomodoro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="9">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: {{n.mh}}; padding: 0 10px 0 {{n.pl}}; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-size: {{n.fs}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="display: {{n.sq}}; width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="#" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">{{todayTracked}} TRACKED TODAY · 1 POMODORO DONE · 2 TASKS</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Time</h1>
+      </div>
+      <nav aria-label="Tasks views" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+        <sc-for list="{{ views }}" as="v" hint-placeholder-count="8">
+          <a href="{{ v.href }}" aria-current="{{ v.cur }}" style="display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; background: {{v.bg}}; color: {{v.fg}}; font-weight: {{v.w}}; text-decoration: none">{{v.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid #1F1D18; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: #1F1D18; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">search</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="/start review sync engine, to time a to-do from any screen" style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="9">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <div style="flex: 1.7 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="t-now" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="t-now" style="margin: 0; font: inherit; font-weight: 500">time / now</h2><span style="margin-left: auto">{{stateWord}}</span></div>
+
+          <div style="padding: 20px 24px 22px">
+            <div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 24px">
+              <div style="flex: 1 1 300px; min-width: 0">
+                <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558">TIMING THIS TO-DO</div>
+                <h3 style="margin: 4px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 26px; line-height: 1.25; font-weight: 600">Draft the task data model</h3>
+                <div style="margin-top: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">#dua-cerbo #sync</div>
+              </div>
+              <div role="group" aria-label="Kind of timer" style="display: flex; gap: 4px">
+                <sc-for list="{{ kinds }}" as="k" hint-placeholder-count="2">
+                  <button type="button" aria-pressed="{{ k.on }}" onClick="{{ k.pick }}" style="min-height: 40px; padding: 0 14px; border: 0; border-radius: 8px; background: {{k.bg}}; color: {{k.fg}}; font: inherit; font-weight: {{k.w}}; cursor: pointer">{{k.label}}</button>
+                </sc-for>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 20px; margin-top: 22px">
+              <div role="timer" aria-label="{{ clockLabel }}" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 96px; line-height: 1; font-weight: 500; letter-spacing: -0.03em; color: {{clockFg}}">{{clock}}</div>
+              <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #4A453B">{{phaseLine}}</div>
+            </div>
+
+            <sc-if value="{{ isPomo }}" hint-placeholder-val="{{ true }}">
+              <div role="img" aria-label="{{ roundsLabel }}" style="display: flex; gap: 6px; margin-top: 18px">
+                <sc-for list="{{ rounds }}" as="rd" hint-placeholder-count="4">
+                  <div style="flex: 1; min-width: 0">
+                    <div style="height: 10px; border-radius: 3px; background: #E7E2D6; overflow: hidden"><div style="width: {{rd.pct}}%; height: 10px; background: #3D6B35"></div></div>
+                    <div style="margin-top: 6px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; color: {{rd.fg}}; font-weight: {{rd.w}}">{{rd.label}}</div>
+                  </div>
+                </sc-for>
+              </div>
+            </sc-if>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px">
+              <button type="button" onClick="{{ toggle }}" style="min-width: 120px; min-height: 48px; padding: 0 22px; border: 0; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">{{toggleLabel}}</button>
+              <sc-if value="{{ isPomo }}" hint-placeholder-val="{{ true }}">
+                <button type="button" onClick="{{ skip }}" style="min-height: 48px; padding: 0 16px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">{{skipLabel}}</button>
+              </sc-if>
+              <button type="button" onClick="{{ reset }}" style="min-height: 48px; padding: 0 16px; border: 1px solid #D9D3C4; border-radius: 8px; background: #FFFFFF; color: #1F1D18; font: inherit; cursor: pointer">Start over</button>
+              <button type="button" style="min-height: 48px; padding: 0 16px; margin-left: auto; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Stop and mark done</button>
+            </div>
+
+            <p style="display: flex; align-items: center; gap: 10px; margin: 18px 0 0; color: #4A453B"><span aria-hidden="true" style="flex: 0 0 8px; height: 8px; border-radius: 2px; background: #3D6B35"></span>{{taskLine}}</p>
+          </div>
+        </section>
+
+        <section aria-labelledby="t-log" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="t-log" style="margin: 0; font: inherit; font-weight: 500">time / today</h2><span style="margin-left: auto">{{todayTracked}} on to-dos</span></div>
+          <sc-for list="{{ log }}" as="l" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-top: 1px solid #EFEBE1; color: {{l.fg}}; background: {{l.bg}}">
+              <span style="flex: 0 0 96px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{l.span}}</span>
+              <span style="flex: 1; min-width: 0; font-weight: {{l.w}}">{{l.title}}</span>
+              <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{l.kind}}</span>
+              <span style="flex: 0 0 60px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{l.dur}}</span>
+            </div>
+          </sc-for>
+          <div style="padding: 10px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B; font-size: 13px">Breaks are kept, and they do not count as time on a to-do. The same blocks show on Calendar, under Activity.</div>
+        </section>
+      </div>
+
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="t-est" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="t-est" style="margin: 0; font: inherit; font-weight: 500">time / against the estimate</h2><span style="margin-left: auto">this week</span></div>
+          <sc-for list="{{ est }}" as="e" hint-placeholder-count="4">
+            <div style="padding: 10px 14px 12px; border-top: 1px solid #EFEBE1">
+              <div style="display: flex; align-items: baseline; justify-content: space-between; gap: 12px"><span style="min-width: 0; font-weight: {{e.w}}">{{e.title}}</span><span style="flex: 0 0 auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: {{e.fg}}">{{e.text}}</span></div>
+              <div aria-hidden="true" style="height: 8px; margin-top: 8px; border-radius: 3px; background: #E7E2D6; overflow: hidden"><div style="width: {{e.pct}}%; height: 8px; background: {{e.bar}}"></div></div>
+            </div>
+          </sc-for>
+          <p style="margin: 0; padding: 12px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B; font-size: 13px">Tasks tells you how far off your estimates run. With the timer, that comes from real time, not from a guess.</p>
+        </section>
+
+        <section aria-labelledby="t-set" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="t-set" style="margin: 0; font: inherit; font-weight: 500">time / pomodoro</h2><span style="margin-left: auto">your lengths</span></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 14px 4px">
+            <button type="button" style="display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 52px; padding: 0 14px; border: 1px solid #D9D3C4; border-radius: 8px; background: #FFFFFF; color: #1F1D18; font: inherit; text-align: left; cursor: pointer"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; color: #6B6558">FOCUS</span><span style="font-weight: 500">{{focusMin}} min</span></button>
+            <button type="button" style="display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 52px; padding: 0 14px; border: 1px solid #D9D3C4; border-radius: 8px; background: #FFFFFF; color: #1F1D18; font: inherit; text-align: left; cursor: pointer"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; color: #6B6558">BREAK</span><span style="font-weight: 500">{{breakMin}} min</span></button>
+            <button type="button" style="display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 52px; padding: 0 14px; border: 1px solid #D9D3C4; border-radius: 8px; background: #FFFFFF; color: #1F1D18; font: inherit; text-align: left; cursor: pointer"><span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 10px; letter-spacing: 0.08em; color: #6B6558">LONG BREAK</span><span style="font-weight: 500">{{longMin}} min, after 4</span></button>
+          </div>
+          <div style="margin-top: 10px">
+            <sc-for list="{{ opts }}" as="op" hint-placeholder-count="3">
+              <label style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-top: 1px solid #EFEBE1; cursor: pointer"><input type="checkbox" checked="{{ op.on }}" onChange="{{ op.toggle }}" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35"><span>{{op.label}}</span></label>
+            </sc-for>
+          </div>
+        </section>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border: 1px dashed #B5AE9C; border-radius: 10px; color: #4A453B">
+          <span style="flex: 1 1 180px">The timer keeps going when you leave this screen. It stays at the top of every screen until you stop it.</span>
+          <a href="Timer-Tasks.dc.html" style="display: inline-flex; align-items: center; min-height: 36px">See it on Tasks</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"focusMin":{"editor":"int","default":25,"min":5,"max":90,"step":5,"unit":"min","section":"Pomodoro"},"breakMin":{"editor":"int","default":5,"min":1,"max":30,"unit":"min","section":"Pomodoro"},"longMin":{"editor":"int","default":15,"min":5,"max":60,"step":5,"unit":"min","section":"Pomodoro"},"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+// left: seconds left in the block. up: seconds on the stopwatch.
+state = { mode: 'pomo', phase: 'focus', round: 2, left: 1104, up: 396, running: false };
+componentDidMount() { this.timer = setInterval(() => this.tick(), 1000); }
+componentWillUnmount() { clearInterval(this.timer); }
+lengths() {
+const p = this.props || {};
+return { focus: (p.focusMin ?? 25) * 60, brk: (p.breakMin ?? 5) * 60, long: (p.longMin ?? 15) * 60 };
+}
+tick() {
+const s = this.state;
+if (!s || !s.running) return;
+if (s.mode === 'watch') { this.setState({ up: s.up + 1 }); return; }
+if (s.left > 1) { this.setState({ left: s.left - 1 }); return; }
+this.nextBlock();
+}
+nextBlock() {
+const s = this.state;
+const L = this.lengths();
+if (s.phase === 'focus') this.setState({ phase: 'break', left: s.round === 4 ? L.long : L.brk });
+else this.setState({ phase: 'focus', round: s.round % 4 + 1, left: L.focus });
+}
+renderVals() {
+const s = this.state || {};
+const L = this.lengths();
+const isPomo = s.mode !== 'watch';
+const focus = s.phase !== 'break';
+const blockLen = focus ? L.focus : (s.round === 4 ? L.long : L.brk);
+const left = Math.min(s.left, blockLen);
+const two = (n) => (n < 10 ? '0' : '') + n;
+const mmss = (t) => (t >= 3600 ? Math.floor(t / 3600) + ':' + two(Math.floor(t % 3600 / 60)) : two(Math.floor(t / 60))) + ':' + two(t % 60);
+const mins = (m) => (m >= 60 ? Math.floor(m / 60) + 'h' + two(m % 60) + 'm' : m + 'm');
+
+// Minutes of this session that count for the to-do.
+const sessionMin = isPomo ? (focus ? Math.floor((blockLen - left) / 60) : Math.floor(L.focus / 60)) : Math.floor(s.up / 60);
+const taskMin = 50 + sessionMin;
+
+const rounds = [1, 2, 3, 4].map((i) => {
+const done = i < s.round || (i === s.round && !focus);
+const now = i === s.round && focus;
+return {
+pct: done ? 100 : (now ? Math.round((blockLen - left) / blockLen * 100) : 0),
+label: done ? i + ' done' : (now ? i + ' now' : String(i)),
+fg: now ? '#1F1D18' : '#6B6558', w: now ? 600 : 400
+};
+});
+
+const kinds = [['pomo', 'Pomodoro'], ['watch', 'Stopwatch']].map((k) => {
+const on = (k[0] === 'watch') === !isPomo;
+return { label: k[1], on: on, bg: on ? '#3D6B35' : '#F1EEE6', fg: on ? '#FFFFFF' : '#1F1D18', w: on ? 600 : 400, pick: () => this.setState({ mode: k[0], running: false }) };
+});
+
+const phaseLine = !isPomo
+? 'counting up, no breaks'
+: (focus ? 'focus · block ' + s.round + ' of 4 · ' + Math.round(L.focus / 60) + ' min' : (s.round === 4 ? 'long break' : 'break') + ' · then block ' + (s.round % 4 + 1));
+
+const log = [
+{ span: '08:30–08:42', title: 'Reply to landlord about the lease renewal', kind: 'stopwatch', dur: '12m' },
+{ span: '09:35–10:00', title: 'Draft the task data model', kind: 'block 1', dur: '25m' },
+{ span: '10:00–10:05', title: 'Break', kind: '', dur: '5m', rest: true },
+{ span: '10:05–now', title: 'Draft the task data model', kind: isPomo ? 'block ' + s.round : 'stopwatch', dur: mins(sessionMin), live: true }
+].map((l) => ({ span: l.span, title: l.title, kind: l.kind, dur: l.dur, fg: l.rest ? '#6B6558' : '#1F1D18', w: l.live ? 600 : 400, bg: l.live ? '#F4F8EF' : '#FFFFFF' }));
+
+const estRow = (title, got, want, live) => {
+const over = got > want;
+return {
+title: title, w: live ? 600 : 400,
+text: got === 0 ? 'not started · ' + mins(want) : (over ? mins(got) + ' · ' + mins(got - want) + ' over' : mins(got) + ' of ' + mins(want)),
+fg: over ? '#7A3414' : '#4A453B',
+pct: Math.min(100, Math.round(got / want * 100)),
+bar: over ? '#7A3414' : '#3D6B35'
+};
+};
+const est = [
+estRow('Draft the task data model', taskMin, 90, true),
+estRow('Reply to landlord about the lease renewal', 12, 15),
+estRow('Write the weekly review', 62, 45),
+estRow('Review sync engine pull request', 0, 45)
+];
+
+const HERE = 'Time';
+const NAV = [['Today', '#', '#1F1D18', true, '', 0], ['Inbox', '#', '#1F1D18', false, '7', 0], ['Tasks', 'Timer-Tasks.dc.html', '#3D6B35', true, '9', 0], ['Grocery', 'Main.dc.html', '#3D6B35', true, '15', 1], ['To buy', 'ToBuy.dc.html', '#3D6B35', true, '7', 1], ['Calendar', '#', '#2C6A86', true, '', 0], ['Journal', '#', '#B04E24', true, '', 0], ['Notes', '#', '#D9A521', true, '48', 0], ['Saved', '#', '#4A55A2', true, '23', 0]];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === 'Tasks' ? '#FFFFFF' : 'transparent', fg: x[0] === 'Tasks' ? '#1F1D18' : '#4A453B', w: x[0] === 'Tasks' ? 600 : 400, mh: x[5] ? '36px' : '40px', pl: x[5] ? '30px' : '10px', fs: x[5] ? '13px' : '14px', sq: x[5] ? 'none' : 'block' }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const VIEWS = [['Today and week', 'Timer-Tasks.dc.html'], ['Habits', '#'], ['Grocery', 'Main.dc.html'], ['To buy', 'ToBuy.dc.html'], ['Time', 'Timer.dc.html'], ['By tag', '#'], ['Someday', '#'], ['Done', '#']];
+const views = VIEWS.map((v) => ({ label: v[0], href: v[1], cur: v[0] === HERE ? 'page' : undefined, bg: v[0] === HERE ? '#3D6B35' : '#F1EEE6', fg: v[0] === HERE ? '#FFFFFF' : '#1F1D18', w: v[0] === HERE ? 600 : 400 }));
+const MODES = ['search', '/to-do', '/grocery', '/buy', '/note', '/journal', '/event', '/save', '#tag'];
+const tabs = MODES.map((m) => ({ label: m, bg: m === 'search' ? '#1F1D18' : '#F1EEE6', fg: m === 'search' ? '#FFFFFF' : '#1F1D18' }));
+
+const off = s.off || { next: true };
+const opts = [['bell', 'Ring a soft bell when a block ends'], ['brk', 'Start the break by itself'], ['next', 'Start the next focus block by itself']].map((o) => ({
+label: o[1], on: !off[o[0]],
+toggle: () => this.setState({ off: Object.assign({}, off, { [o[0]]: !off[o[0]] }) })
+}));
+
+return {
+nav, tags, views, tabs, kinds, rounds, log, est, isPomo, opts,
+clock: isPomo ? mmss(left) : mmss(s.up),
+clockLabel: isPomo ? mmss(left) + ' left' : mmss(s.up) + ' so far',
+clockFg: isPomo && !focus ? '#4A453B' : '#1F1D18',
+phaseLine,
+stateWord: s.running ? 'running' : 'paused',
+roundsLabel: 'Block ' + s.round + ' of 4',
+toggleLabel: s.running ? 'Pause' : 'Start',
+toggle: () => this.setState({ running: !s.running }),
+skipLabel: focus ? 'Go to the break' : 'Skip the break',
+skip: () => this.nextBlock(),
+reset: () => this.setState({ running: false, left: blockLen, up: 0 }),
+taskLine: 'This to-do: ' + mins(taskMin) + ' tracked of a 90m estimate.',
+todayTracked: mins(37 + sessionMin),
+focusMin: Math.round(L.focus / 60), breakMin: Math.round(L.brk / 60), longMin: Math.round(L.long / 60)
+};
+}
+}
+</script>
+</body>
+</html>

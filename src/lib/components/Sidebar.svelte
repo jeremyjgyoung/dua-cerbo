@@ -3,7 +3,7 @@
 	// On a narrow screen it becomes a bar at the bottom.
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { AREAS, type AreaId } from '#lib/design/kinds.js';
+	import { AREAS, TASK_VIEWS, type AreaId } from '#lib/design/kinds.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { NAV_COUNTS_SQL, type NavCounts } from '#lib/data/overview.js';
 	import {
@@ -41,8 +41,17 @@
 	);
 
 	const path = $derived(page.url.pathname);
-	const current = (route: string) =>
-		route === '/' ? path === '/' : path === route || path.startsWith(route + '/');
+	const under = (route: string) => path === route || path.startsWith(route + '/');
+	const subViews = TASK_VIEWS.filter((v) => v.inSidebar);
+	const subView = $derived(subViews.find((v) => under(v.route)));
+	/** An area is the current one unless one of the screens listed under it is. */
+	const current = (id: AreaId, route: string) =>
+		route === '/' ? path === '/' : under(route) && !(id === 'tasks' && subView);
+	/** How many things a screen under Tasks holds, when it has a number to show. */
+	const subCount = (id: string): number | null => {
+		const c = counts.rows[0] as unknown as Record<string, number | undefined> | undefined;
+		return c?.[id] ?? null;
+	};
 	const countFor = (id: AreaId): number | null => {
 		const c = counts.rows[0];
 		if (!c) return null;
@@ -85,12 +94,27 @@
 			<a
 				href={resolve(a.route as '/')}
 				data-area={a.id}
-				aria-current={current(a.route) ? 'page' : undefined}
+				aria-current={current(a.id, a.route) ? 'page' : undefined}
+				class:open={a.id === 'tasks' && !!subView}
 			>
 				<span class="square" class:hollow={a.id === 'inbox'} aria-hidden="true"></span>
 				<span class="label">{a.label}</span>
 				{#if n !== null}<span class="count mono">{n}</span>{/if}
 			</a>
+			{#if a.id === 'tasks'}
+				{#each subViews as v (v.id)}
+					{@const sn = subCount(v.id)}
+					<a
+						class="sub"
+						href={resolve(v.route as '/')}
+						data-area="tasks"
+						aria-current={subView?.id === v.id ? 'page' : undefined}
+					>
+						<span class="label">{v.label}</span>
+						{#if sn !== null}<span class="count mono">{sn}</span>{/if}
+					</a>
+				{/each}
+			{/if}
 		{/each}
 	</nav>
 
@@ -195,6 +219,16 @@
 	}
 	.areas a:hover {
 		color: var(--ink);
+	}
+	/* Tasks stays bold while one of its own screens is open. */
+	.areas a.open {
+		color: var(--ink);
+		font-weight: 600;
+	}
+	.areas a.sub {
+		min-height: 36px;
+		padding-left: 30px;
+		font-size: 13px;
 	}
 	.square {
 		width: 10px;
@@ -314,7 +348,8 @@
 		.brand,
 		.tags,
 		.people,
-		.foot {
+		.foot,
+		.areas a.sub {
 			display: none;
 		}
 		.areas {

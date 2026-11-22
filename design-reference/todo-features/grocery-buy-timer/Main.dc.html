@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Grocery list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="9">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: {{n.mh}}; padding: 0 10px 0 {{n.pl}}; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-size: {{n.fs}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="display: {{n.sq}}; width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="#" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">{{openN}} TO GET · {{doneN}} IN THE BASKET · FROM 2 RECIPES</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Grocery</h1>
+      </div>
+      <nav aria-label="Tasks views" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+        <a href="Grocery-Import.dc.html" style="display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 38px; padding: 0 14px; margin-right: 8px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>From a recipe</a>
+        <sc-for list="{{ views }}" as="v" hint-placeholder-count="8">
+          <a href="{{ v.href }}" aria-current="{{ v.cur }}" style="display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 8px; background: {{v.bg}}; color: {{v.fg}}; font-weight: {{v.w}}; text-decoration: none">{{v.label}}</a>
+        </sc-for>
+      </nav>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid #3D6B35; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: #3D6B35; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">adding to grocery</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="/grocery oat milk x2" style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="9">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; padding: 10px 14px; border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF">
+      <span id="store-label" style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558">SHOPPING AT</span>
+      <div role="group" aria-labelledby="store-label" style="display: flex; flex-wrap: wrap; gap: 4px">
+        <sc-for list="{{ stores }}" as="s" hint-placeholder-count="3">
+          <button type="button" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}" style="min-height: 40px; padding: 0 16px; border: 0; border-radius: 8px; background: {{s.bg}}; color: {{s.fg}}; font: inherit; font-weight: {{s.w}}; cursor: pointer">{{s.label}}</button>
+        </sc-for>
+      </div>
+      <span style="flex: 1 1 320px; min-width: 0; color: #4A453B">{{storeLine}}</span>
+      <a href="#order" style="display: inline-flex; align-items: center; min-height: 40px">Change the order</a>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <div style="flex: 1.7 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="g-list" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="g-list" style="margin: 0; font: inherit; font-weight: 500">grocery / in {{storeLower}} order</h2><span style="margin-left: auto">{{openN}} to get</span></div>
+
+          <sc-for list="{{ sections }}" as="sec" hint-placeholder-count="8">
+            <div>
+              <div style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 14px; border-top: 1px solid #D9D3C4; background: #FBFAF6">
+                <span aria-hidden="true" style="flex: 0 0 20px; height: 20px; border-radius: 5px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; line-height: 20px; text-align: center">{{sec.n}}</span>
+                <h3 style="margin: 0; font-size: 13px; font-weight: 600">{{sec.name}}</h3>
+                <span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{sec.count}}</span>
+              </div>
+              <sc-for list="{{ sec.items }}" as="it" hint-placeholder-count="2">
+                <label style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-top: 1px solid #EFEBE1; cursor: pointer">
+                  <input type="checkbox" checked="{{ it.done }}" onChange="{{ it.toggle }}" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+                  <span style="flex: 1; min-width: 0">{{it.name}}</span>
+                  <sc-if value="{{ it.fromRecipe }}" hint-placeholder-val="{{ false }}"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border-radius: 6px; background: #E3E6F6; color: #2B3270; font-size: 12px; white-space: nowrap"><span aria-hidden="true" style="width: 7px; height: 7px; border-radius: 2px; background: #4A55A2"></span>{{it.src}}</span></sc-if>
+                  <span style="flex: 0 0 64px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #4A453B">{{it.qty}}</span>
+                </label>
+              </sc-for>
+            </div>
+          </sc-for>
+
+          <sc-if value="{{ hasBasket }}" hint-placeholder-val="{{ true }}">
+            <div>
+              <div style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px 0 14px; border-top: 1px solid #D9D3C4; background: #FBFAF6">
+                <h3 style="margin: 0; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 500; color: #4A453B">in the basket · {{doneN}}</h3>
+                <button type="button" onClick="{{ clearBasket }}" style="margin-left: auto; min-height: 36px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Clear the basket</button>
+              </div>
+              <sc-for list="{{ basket }}" as="it" hint-placeholder-count="3">
+                <label style="display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-top: 1px solid #EFEBE1; color: #6B6558; cursor: pointer">
+                  <input type="checkbox" checked="{{ it.done }}" onChange="{{ it.toggle }}" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+                  <span style="flex: 1; min-width: 0; text-decoration: line-through">{{it.name}}</span>
+                  <span style="flex: 0 0 64px; text-align: right; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{it.qty}}</span>
+                </label>
+              </sc-for>
+            </div>
+          </sc-if>
+        </section>
+      </div>
+
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="g-recipes" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="g-recipes" style="margin: 0; font: inherit; font-weight: 500">grocery / from recipes</h2><span style="margin-left: auto">2 on the list</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 8px 6px 14px; border-top: 1px solid #EFEBE1">
+            <span style="flex: 1; min-width: 0"><a href="#" style="display: inline-flex; align-items: center; gap: 6px; color: #1F1D18; font-weight: 500"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #4A55A2"></span>Lemon chicken traybake</a><span style="display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">4 things · serves 4 · in Saved</span></span>
+            <button type="button" style="min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #4A453B; font: inherit; cursor: pointer">Take off</button>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 6px 8px 6px 14px; border-top: 1px solid #EFEBE1">
+            <span style="flex: 1; min-width: 0"><a href="#" style="display: inline-flex; align-items: center; gap: 6px; color: #1F1D18; font-weight: 500"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 2px; background: #4A55A2"></span>Red lentil soup</a><span style="display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">6 things · serves 6 · in Saved</span></span>
+            <button type="button" style="min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: #4A453B; font: inherit; cursor: pointer">Take off</button>
+          </div>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B; font-size: 13px">
+            <span style="flex: 1 1 180px">Garlic is in both recipes. It is on the list once.</span>
+            <a href="Grocery-Import.dc.html" style="display: inline-flex; align-items: center; box-sizing: border-box; min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none">Add a recipe</a>
+          </div>
+        </section>
+
+        <section id="order" aria-labelledby="g-order" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="g-order" style="margin: 0; font: inherit; font-weight: 500">grocery / {{orderTitle}}</h2><span style="margin-left: auto">first to last</span></div>
+          <ol style="margin: 0; padding: 0; list-style: none">
+            <sc-for list="{{ order }}" as="o" hint-placeholder-count="8">
+              <li style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px 0 14px; border-top: 1px solid #EFEBE1">
+                <svg aria-hidden="true" width="10" height="16" viewBox="0 0 10 16" fill="#8C8676"><circle cx="2" cy="3" r="1.4"/><circle cx="8" cy="3" r="1.4"/><circle cx="2" cy="8" r="1.4"/><circle cx="8" cy="8" r="1.4"/><circle cx="2" cy="13" r="1.4"/><circle cx="8" cy="13" r="1.4"/></svg>
+                <span aria-hidden="true" style="flex: 0 0 20px; height: 20px; border-radius: 5px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; line-height: 20px; text-align: center">{{o.n}}</span>
+                <span style="flex: 1; min-width: 0">{{o.name}}</span>
+                <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{o.count}}</span>
+                <button type="button" aria-label="Move {{o.name}} earlier" disabled="{{ o.first }}" onClick="{{ o.up }}" style="width: 36px; height: 36px; padding: 0; border: 1px solid #D9D3C4; border-radius: 8px; background: #FFFFFF; color: #1F1D18; opacity: {{o.upO}}; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8l4-4 4 4"/></svg></button>
+                <button type="button" aria-label="Move {{o.name}} later" disabled="{{ o.last }}" onClick="{{ o.down }}" style="width: 36px; height: 36px; padding: 0; border: 1px solid #D9D3C4; border-radius: 8px; background: #FFFFFF; color: #1F1D18; opacity: {{o.downO}}; cursor: pointer"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4l4 4 4-4"/></svg></button>
+              </li>
+            </sc-for>
+          </ol>
+          <div style="padding: 12px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B; font-size: 13px">
+            <p style="margin: 0">Each store starts with its usual layout. Shops differ, so drag a section, or use the arrows, until it matches yours. The list follows.</p>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px">
+              <button type="button" onClick="{{ resetOrder }}" style="min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Back to the usual order</button>
+              <button type="button" style="min-height: 36px; padding: 0 12px; border: 1px dashed #B5AE9C; border-radius: 8px; background: transparent; color: #4A453B; font: inherit; cursor: pointer">Add a store</button>
+            </div>
+          </div>
+        </section>
+
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 14px; border: 1px dashed #B5AE9C; border-radius: 10px; color: #4A453B">
+          <span style="flex: 1 1 180px">In the store, the list on your phone keeps the same order and has bigger rows.</span>
+          <a href="Grocery-Phone.dc.html" style="display: inline-flex; align-items: center; min-height: 36px">See it</a>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1520}}'>
+class Component extends DCLogic {
+state = { store: 'wf', done: { eggs: true, oil: true, towels: true }, orders: {} };
+renderVals() {
+const st = this.state || {};
+const store = st.store || 'wf';
+const doneMap = st.done || {};
+const custom = st.orders || {};
+
+// The usual order of the sections in each store. A person can change any of them.
+const USUAL = {
+wf: ['Produce', 'Bakery', 'Meat and fish', 'Dairy and eggs', 'Frozen', 'Pantry', 'Drinks', 'Household'],
+costco: ['Household', 'Pantry', 'Drinks', 'Frozen', 'Meat and fish', 'Produce', 'Dairy and eggs', 'Bakery'],
+mine: ['Produce', 'Dairy and eggs', 'Bakery', 'Pantry', 'Meat and fish', 'Frozen', 'Drinks', 'Household']
+};
+const STORES = [['wf', 'Whole Foods'], ['costco', 'Costco'], ['mine', 'My own order']];
+const LINES = {
+wf: 'The usual walk through a Whole Foods: produce at the door, household last.',
+costco: 'The usual walk through a Costco: the dry aisles first, then the coolers and the bakery at the back.',
+mine: 'Your own order, for the shop on the corner or the market.'
+};
+const cur = custom[store] || USUAL[store];
+const storeName = STORES.find((s) => s[0] === store)[1];
+
+const ITEMS = [
+['lemons', 'Lemons', '3', 'Produce', 'Lemon chicken traybake'],
+['garlic', 'Garlic', '1 head', 'Produce', '2 recipes'],
+['carrots', 'Carrots', '4', 'Produce', 'Red lentil soup'],
+['spinach', 'Baby spinach', '1 bag', 'Produce', 'Red lentil soup'],
+['bananas', 'Bananas', '6', 'Produce', ''],
+['bread', 'Sourdough loaf', '1', 'Bakery', ''],
+['chicken', 'Chicken thighs', '8', 'Meat and fish', 'Lemon chicken traybake'],
+['oatmilk', 'Oat milk', '2', 'Dairy and eggs', ''],
+['yogurt', 'Greek yogurt', '500 g', 'Dairy and eggs', 'Lemon chicken traybake'],
+['eggs', 'Eggs', '12', 'Dairy and eggs', ''],
+['peas', 'Frozen peas', '1 bag', 'Frozen', ''],
+['lentils', 'Red lentils', '500 g', 'Pantry', 'Red lentil soup'],
+['stock', 'Vegetable stock', '1 l', 'Pantry', 'Red lentil soup'],
+['cumin', 'Ground cumin', '1 jar', 'Pantry', 'Red lentil soup'],
+['oil', 'Olive oil', '1', 'Pantry', ''],
+['water', 'Sparkling water', '12', 'Drinks', ''],
+['soap', 'Dish soap', '1', 'Household', ''],
+['towels', 'Paper towels', '6 rolls', 'Household', '']
+];
+const cleared = st.cleared || {};
+const items = ITEMS.filter((x) => !cleared[x[0]]).map((x) => ({
+id: x[0], name: x[1], qty: x[2], sec: x[3], src: x[4], fromRecipe: x[4] !== '',
+done: !!doneMap[x[0]],
+toggle: () => this.setState({ done: Object.assign({}, doneMap, { [x[0]]: !doneMap[x[0]] }) })
+}));
+const open = items.filter((i) => !i.done);
+const basket = items.filter((i) => i.done);
+const countIn = (name) => open.filter((i) => i.sec === name).length;
+
+const sections = cur.map((name, i) => ({ n: i + 1, name: name, items: open.filter((it) => it.sec === name), count: countIn(name) })).filter((s) => s.count > 0);
+
+const move = (i, d) => () => {
+const j = i + d;
+if (j < 0 || j >= cur.length) return;
+const next = cur.slice();
+const t = next[i]; next[i] = next[j]; next[j] = t;
+this.setState({ orders: Object.assign({}, custom, { [store]: next }) });
+};
+const order = cur.map((name, i) => ({
+n: i + 1, name: name, count: countIn(name) === 0 ? '' : countIn(name) + ' to get',
+first: i === 0, last: i === cur.length - 1,
+upO: i === 0 ? 0.35 : 1, downO: i === cur.length - 1 ? 0.35 : 1,
+up: move(i, -1), down: move(i, 1)
+}));
+
+const stores = STORES.map((s) => ({
+label: s[1], on: s[0] === store,
+bg: s[0] === store ? '#3D6B35' : '#F1EEE6', fg: s[0] === store ? '#FFFFFF' : '#1F1D18', w: s[0] === store ? 600 : 400,
+pick: () => this.setState({ store: s[0] })
+}));
+
+const HERE = 'Grocery';
+const NAV = [['Today', '#', '#1F1D18', true, '', 0], ['Inbox', '#', '#1F1D18', false, '7', 0], ['Tasks', 'Timer-Tasks.dc.html', '#3D6B35', true, '9', 0], ['Grocery', 'Main.dc.html', '#3D6B35', true, String(open.length), 1], ['To buy', 'ToBuy.dc.html', '#3D6B35', true, '7', 1], ['Calendar', '#', '#2C6A86', true, '', 0], ['Journal', '#', '#B04E24', true, '', 0], ['Notes', '#', '#D9A521', true, '48', 0], ['Saved', '#', '#4A55A2', true, '23', 0]];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === HERE ? '#FFFFFF' : 'transparent', fg: x[0] === HERE ? '#1F1D18' : '#4A453B', w: x[0] === HERE || x[0] === 'Tasks' ? 600 : 400, mh: x[5] ? '36px' : '40px', pl: x[5] ? '30px' : '10px', fs: x[5] ? '13px' : '14px', sq: x[5] ? 'none' : 'block' }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const VIEWS = [['Today and week', 'Timer-Tasks.dc.html'], ['Habits', '#'], ['Grocery', 'Main.dc.html'], ['To buy', 'ToBuy.dc.html'], ['Time', 'Timer.dc.html'], ['By tag', '#'], ['Someday', '#'], ['Done', '#']];
+const views = VIEWS.map((v) => ({ label: v[0], href: v[1], cur: v[0] === HERE ? 'page' : undefined, bg: v[0] === HERE ? '#3D6B35' : '#F1EEE6', fg: v[0] === HERE ? '#FFFFFF' : '#1F1D18', w: v[0] === HERE ? 600 : 400 }));
+const MODE = '/grocery';
+const MODES = [['search', '#1F1D18', '#FFFFFF'], ['/to-do', '#3D6B35', '#FFFFFF'], ['/grocery', '#3D6B35', '#FFFFFF'], ['/buy', '#3D6B35', '#FFFFFF'], ['/note', '#E3B84A', '#2B2003'], ['/journal', '#B04E24', '#FFFFFF'], ['/event', '#2C6A86', '#FFFFFF'], ['/save', '#4A55A2', '#FFFFFF'], ['#tag', '#7A3E6B', '#FFFFFF']];
+const tabs = MODES.map((m) => ({ label: m[0], bg: m[0] === MODE ? m[1] : '#F1EEE6', fg: m[0] === MODE ? m[2] : '#1F1D18' }));
+
+return {
+nav, tags, views, tabs, stores, sections, basket, order,
+storeLine: LINES[store], orderTitle: store === 'mine' ? 'my own order' : 'order at ' + storeName,storeLower: store === 'mine' ? 'your own' : storeName,
+openN: open.length, doneN: basket.length, hasBasket: basket.length > 0,
+clearBasket: () => { const c = Object.assign({}, cleared); basket.forEach((b) => { c[b.id] = true; }); this.setState({ cleared: c }); },
+resetOrder: () => this.setState({ orders: Object.assign({}, custom, { [store]: USUAL[store] }) })
+};
+}
+}
+</script>
+</body>
+</html>

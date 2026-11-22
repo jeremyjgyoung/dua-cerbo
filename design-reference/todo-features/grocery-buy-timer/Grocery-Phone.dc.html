@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Grocery list in the store</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 16px; line-height: 1.4">
+
+  <header style="padding: 14px 16px 0">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+      <a href="Main.dc.html" style="display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: #4A453B; font-size: 14px; text-decoration: none"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L4 6l4 4"/></svg>Tasks</a>
+      <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">{{doneN}} OF {{allN}} IN THE BASKET</span>
+    </div>
+    <h1 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 32px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Grocery</h1>
+    <div role="img" aria-label="{{ progressLabel }}" style="height: 6px; margin-top: 12px; border-radius: 3px; background: #E7E2D6; overflow: hidden"><div style="width: {{pct}}%; height: 6px; background: #3D6B35"></div></div>
+
+    <div role="group" aria-label="Shopping at" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; margin-top: 14px">
+      <sc-for list="{{ stores }}" as="s" hint-placeholder-count="3">
+        <button type="button" aria-pressed="{{ s.on }}" onClick="{{ s.pick }}" style="min-height: 44px; padding: 0 6px; border: 0; border-radius: 8px; background: {{s.bg}}; color: {{s.fg}}; font: inherit; font-size: 14px; font-weight: {{s.w}}; cursor: pointer">{{s.label}}</button>
+      </sc-for>
+    </div>
+  </header>
+
+  <div style="flex: 1; min-height: 0; overflow-y: auto; margin-top: 14px; border-top: 1px solid #D9D3C4; background: #FFFFFF">
+    <sc-for list="{{ sections }}" as="sec" hint-placeholder-count="4">
+      <div>
+        <div style="display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 16px; border-bottom: 1px solid #D9D3C4; background: #E6EEDD; color: #27481F">
+          <span aria-hidden="true" style="flex: 0 0 20px; height: 20px; border-radius: 5px; background: #3D6B35; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; line-height: 20px; text-align: center">{{sec.n}}</span>
+          <h2 style="margin: 0; font-size: 14px; font-weight: 600">{{sec.name}}</h2>
+          <span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">{{sec.count}}</span>
+        </div>
+        <sc-for list="{{ sec.items }}" as="it" hint-placeholder-count="3">
+          <label style="display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0 16px; border-bottom: 1px solid #EFEBE1; cursor: pointer">
+            <input type="checkbox" checked="{{ it.done }}" onChange="{{ it.toggle }}" style="width: 24px; height: 24px; margin: 0; accent-color: #3D6B35">
+            <span style="flex: 1; min-width: 0">{{it.name}}</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; color: #4A453B">{{it.qty}}</span>
+          </label>
+        </sc-for>
+      </div>
+    </sc-for>
+    <sc-if value="{{ hasBasket }}" hint-placeholder-val="{{ true }}">
+      <div>
+        <div style="display: flex; align-items: center; min-height: 34px; padding: 0 16px; border-bottom: 1px solid #D9D3C4; background: #FBFAF6; color: #4A453B; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">in the basket · {{doneN}}</div>
+        <sc-for list="{{ basket }}" as="it" hint-placeholder-count="3">
+          <label style="display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 0 16px; border-bottom: 1px solid #EFEBE1; color: #6B6558; cursor: pointer">
+            <input type="checkbox" checked="{{ it.done }}" onChange="{{ it.toggle }}" style="width: 24px; height: 24px; margin: 0; accent-color: #3D6B35">
+            <span style="flex: 1; min-width: 0; text-decoration: line-through">{{it.name}}</span>
+            <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">{{it.qty}}</span>
+          </label>
+        </sc-for>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="display: flex; align-items: center; gap: 8px; padding: 10px 16px 14px; border-top: 1px solid #D9D3C4; background: #FBFAF6">
+    <label for="add" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Add to the grocery list</label>
+    <input id="add" type="text" placeholder="Add: oat milk x2" style="flex: 1; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 0 14px; border: 2px solid #3D6B35; border-radius: 12px; background: #FFFFFF; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 16px">
+    <button type="button" aria-label="Add" style="flex: 0 0 48px; height: 48px; padding: 0; border: 0; border-radius: 12px; background: #3D6B35; color: #FFFFFF; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg></button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+state = { store: 'wf', done: { eggs: true, oil: true, towels: true } };
+renderVals() {
+const st = this.state || {};
+const store = st.store || 'wf';
+const doneMap = st.done || {};
+const ORDER = {
+wf: ['Produce', 'Bakery', 'Meat and fish', 'Dairy and eggs', 'Frozen', 'Pantry', 'Drinks', 'Household'],
+costco: ['Household', 'Pantry', 'Drinks', 'Frozen', 'Meat and fish', 'Produce', 'Dairy and eggs', 'Bakery'],
+mine: ['Produce', 'Dairy and eggs', 'Bakery', 'Pantry', 'Meat and fish', 'Frozen', 'Drinks', 'Household']
+};
+const STORES = [['wf', 'Whole Foods'], ['costco', 'Costco'], ['mine', 'My order']];
+const ITEMS = [
+['lemons', 'Lemons', '3', 'Produce'], ['garlic', 'Garlic', '1 head', 'Produce'], ['carrots', 'Carrots', '4', 'Produce'], ['spinach', 'Baby spinach', '1 bag', 'Produce'], ['bananas', 'Bananas', '6', 'Produce'],
+['bread', 'Sourdough loaf', '1', 'Bakery'], ['chicken', 'Chicken thighs', '8', 'Meat and fish'],
+['oatmilk', 'Oat milk', '2', 'Dairy and eggs'], ['yogurt', 'Greek yogurt', '500 g', 'Dairy and eggs'], ['eggs', 'Eggs', '12', 'Dairy and eggs'],
+['peas', 'Frozen peas', '1 bag', 'Frozen'],
+['lentils', 'Red lentils', '500 g', 'Pantry'], ['stock', 'Vegetable stock', '1 l', 'Pantry'], ['cumin', 'Ground cumin', '1 jar', 'Pantry'], ['oil', 'Olive oil', '1', 'Pantry'],
+['water', 'Sparkling water', '12', 'Drinks'], ['soap', 'Dish soap', '1', 'Household'], ['towels', 'Paper towels', '6 rolls', 'Household']
+];
+const items = ITEMS.map((x) => ({
+name: x[1], qty: x[2], sec: x[3], done: !!doneMap[x[0]],
+toggle: () => this.setState({ done: Object.assign({}, doneMap, { [x[0]]: !doneMap[x[0]] }) })
+}));
+const open = items.filter((i) => !i.done);
+const basket = items.filter((i) => i.done);
+const sections = ORDER[store].map((name, i) => {
+const list = open.filter((it) => it.sec === name);
+return { n: i + 1, name: name, items: list, count: list.length };
+}).filter((s) => s.count > 0);
+const stores = STORES.map((s) => ({
+label: s[1], on: s[0] === store,
+bg: s[0] === store ? '#3D6B35' : '#F1EEE6', fg: s[0] === store ? '#FFFFFF' : '#1F1D18', w: s[0] === store ? 600 : 400,
+pick: () => this.setState({ store: s[0] })
+}));
+return {
+stores, sections, basket,
+doneN: basket.length, allN: items.length, hasBasket: basket.length > 0,
+pct: Math.round(basket.length / items.length * 100),
+progressLabel: basket.length + ' of ' + items.length + ' in the basket'
+};
+}
+}
+</script>
+</body>
+</html>

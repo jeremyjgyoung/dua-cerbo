@@ -82,7 +82,9 @@
 					journal: '/journal A line about today',
 					event: '/event Dinner with Priya 19:00',
 					saved: '/save paste a link, then #tags',
-					capture: ''
+					capture: '',
+					project: '/project Name of the project',
+					checklist: '/checklist name of the list, then a day'
 				}[home]
 	);
 

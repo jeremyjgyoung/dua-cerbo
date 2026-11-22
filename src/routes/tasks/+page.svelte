@@ -8,6 +8,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import TaskRow from '#lib/components/TaskRow.svelte';
+	import TaskViews from '#lib/components/TaskViews.svelte';
 	import TodoDetail from '#lib/components/TodoDetail.svelte';
 	import { habitView } from '#lib/data/habit-view.js';
 	import { HABIT_DAYS_SQL, recordsByHabit, type HabitDayRow } from '#lib/data/habits.js';
@@ -105,10 +106,7 @@
 		</svg>
 		New to-do
 	</a>
-	<div class="views" role="group" aria-label="View" data-area="tasks">
-		<a class="btn solid" href={resolve('/tasks')} aria-current="page">Today and week</a>
-		<a class="btn quiet" href={resolve('/tasks/habits')}>Habits</a>
-	</div>
+	<TaskViews current="week" />
 </PageHeader>
 
 <Bar home="todo" />
@@ -207,11 +205,6 @@
 </div>
 
 <style>
-	.views {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-	}
 	.cols {
 		display: flex;
 		flex-wrap: wrap;

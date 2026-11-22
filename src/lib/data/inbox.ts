@@ -19,7 +19,8 @@ FROM items i
 WHERE i.kind = 'capture' AND i.deleted_at IS NULL
 ORDER BY i.created_at DESC, i.n DESC`;
 
-export type SortKind = Exclude<ItemKind, 'capture'>;
+/** What a capture can become. A project or a checklist is made on its own screen. */
+export type SortKind = Extract<ItemKind, 'todo' | 'note' | 'journal' | 'event' | 'saved'>;
 
 const URL_RE = /\bhttps?:\/\/\S+/i;
 const TIME_RE = /(^|\s)([01]?\d|2[0-3]):[0-5]\d(\s|$)/;

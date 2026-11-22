@@ -1,0 +1,23 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-21T14:00:00Z"},
+  "title": "Dua Cerbo — Checklists, Projects, Nested to-dos",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1000, "title": "Tasks · Projects", "expand": "fill", "is_interactive": true},
+    "Project.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1400, "title": "Project · One project", "expand": "fill", "is_interactive": true},
+    "New-Project.dc.html": {"x": 3040, "y": 0, "w": 1440, "h": 900, "title": "New · Project", "expand": "fill", "is_interactive": true},
+    "Tasks-Nested.dc.html": {"x": 0, "y": 2000, "w": 1440, "h": 1300, "title": "Tasks · Today and week, with nesting", "expand": "fill", "is_interactive": true},
+    "New-Task.dc.html": {"x": 1520, "y": 2000, "w": 1440, "h": 1040, "title": "New · To-do, with steps", "expand": "fill", "is_interactive": true},
+    "Checklists.dc.html": {"x": 0, "y": 3900, "w": 1440, "h": 1300, "title": "Tasks · Checklists", "expand": "fill", "is_interactive": true},
+    "Checklist-Run.dc.html": {"x": 1520, "y": 3900, "w": 1440, "h": 1200, "title": "Checklist · In use", "expand": "fill", "is_interactive": true}
+  },
+  "order": ["Main.dc.html", "Project.dc.html", "New-Project.dc.html", "Tasks-Nested.dc.html", "New-Task.dc.html", "Checklists.dc.html", "Checklist-Run.dc.html"],
+  "notes": {
+    "titleProjects": {"x": 0, "y": -300, "text": "Projects", "kind": "title1", "maxW": 4480},
+    "titleNested": {"x": 0, "y": 1700, "text": "Nested to-dos", "kind": "title1", "maxW": 2960},
+    "titleChecklists": {"x": 0, "y": 3600, "text": "Checklists", "kind": "title1", "maxW": 2960}
+  },
+  "designSystems": []
+}

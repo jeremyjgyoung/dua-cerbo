@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workbench: Projects</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+body{margin:0}
+a{color:#27481F}a:hover{color:#1F1D18}
+</style>
+</helmet>
+<div style="min-height: 100vh; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #FBFAF6; color: #1F1D18; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+  <aside style="flex: 1 1 230px; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 24px 14px 18px; background: #F4F1E9; border-right: 1px solid #E7E2D6">
+    <div style="display: flex; align-items: center; gap: 8px; padding: 0 10px; font-family: 'Source Serif 4', Georgia, serif; font-size: 20px; font-weight: 600">
+      <svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="#3D6B35" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13c0-6 4-10 10-10 0 6-4 10-10 10zM3 13l5-5"/></svg>
+      Dua Cerbo
+    </div>
+    <nav aria-label="Sections" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="12">
+        <a href="{{ n.href }}" style="display: flex; align-items: center; gap: 10px; min-height: {{n.mh}}; padding: 0 10px 0 {{n.pl}}; border-radius: 8px; background: {{n.bg}}; color: {{n.fg}}; font-size: {{n.fs}}; font-weight: {{n.w}}; text-decoration: none"><span aria-hidden="true" style="display: {{n.sq}}; width: 10px; height: 10px; box-sizing: border-box; border-radius: 3px; border: 2px solid {{n.c}}; background: {{n.fill}}"></span>{{n.label}}<span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; font-weight: 400; color: #6B6558">{{n.count}}</span></a>
+      </sc-for>
+    </nav>
+    <nav aria-label="Top tags" style="display: flex; flex-direction: column; gap: 2px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px">
+      <div style="padding: 0 10px 6px; font-size: 11px; letter-spacing: 0.08em; color: #6B6558">TOP TAGS</div>
+      <sc-for list="{{ tags }}" as="tg" hint-placeholder-count="5">
+        <a href="#" style="display: flex; justify-content: space-between; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 8px; color: #1F1D18; text-decoration: none"><span><span style="color: #7A3E6B">#</span>{{tg.name}}</span><span style="color: #6B6558">{{tg.count}}</span></a>
+      </sc-for>
+      <a href="#" style="display: flex; align-items: center; min-height: 34px; padding: 0 10px; color: #5A2A4E">all 14 tags</a>
+    </nav>
+    <div style="margin-top: auto; padding: 0 10px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">saved on this device 09:24<br>review due Fri</div>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 36px 28px">
+
+    <div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 32px">
+      <div>
+        <div style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; letter-spacing: 0.04em; color: #6B6558">3 ACTIVE · {{openN}} OPEN TO-DOS · 2 WITH A DATE</div>
+        <h1 style="margin: 6px 0 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 40px; line-height: 1.1; font-weight: 600; letter-spacing: -0.01em">Projects</h1>
+      </div>
+      <div role="group" aria-label="New and view" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
+        <a href="New-Project.dc.html" style="display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 38px; padding: 0 14px; margin-right: 8px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font-weight: 600; text-decoration: none"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>New project</a>
+        <button type="button" aria-pressed="true" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #3D6B35; color: #FFFFFF; font: inherit; font-weight: 600; cursor: pointer">Active 3</button>
+        <button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Someday 1</button>
+        <button type="button" aria-pressed="false" style="min-height: 38px; padding: 0 14px; border: 0; border-radius: 8px; background: #F1EEE6; color: #1F1D18; font: inherit; cursor: pointer">Done 6</button>
+      </div>
+    </div>
+
+    <section aria-label="Search and add" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 18px; padding: 6px 8px 6px 12px; border: 2px solid #3D6B35; border-radius: 12px; background: #FFFFFF">
+      <span style="padding: 4px 10px; border-radius: 6px; background: #3D6B35; color: #FFFFFF; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; white-space: nowrap">adding a to-do</span>
+      <label for="bar" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Search, or type a slash to add</label>
+      <input id="bar" type="text" placeholder="/to-do check board bag fees +lisbon-trip" style="flex: 1 1 240px; min-width: 0; min-height: 44px; border: 0; background: transparent; color: #1F1D18; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 15px">
+      <div role="group" aria-label="What the bar can do" style="display: flex; flex-wrap: wrap; gap: 4px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">
+        <sc-for list="{{ tabs }}" as="tb" hint-placeholder-count="7">
+          <button type="button" style="min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: {{tb.bg}}; color: {{tb.fg}}; font: inherit; cursor: pointer">{{tb.label}}</button>
+        </sc-for>
+      </div>
+    </section>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px">
+
+      <div style="flex: 1.7 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+        <sc-for list="{{ projects }}" as="p" hint-placeholder-count="3">
+          <article style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+            <div style="padding: 16px 18px 14px">
+              <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px">
+                <h2 style="margin: 0; font-family: 'Source Serif 4', Georgia, serif; font-size: 24px; line-height: 1.25; font-weight: 600"><a href="Project.dc.html" style="color: #1F1D18; text-decoration: none">{{p.name}}</a></h2>
+                <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-radius: 6px; padding: 3px 8px; background: {{p.dueBg}}; color: {{p.dueFg}}; border: 1px {{p.dueBs}} {{p.dueBc}}">{{p.due}}</span>
+              </div>
+              <p style="margin: 4px 0 0; color: #4A453B">{{p.goal}}</p>
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 14px">
+                <div role="img" aria-label="{{ p.count }}" style="flex: 1 1 160px; max-width: 280px; height: 8px; border-radius: 3px; background: #E7E2D6; overflow: hidden"><div style="width: {{p.pct}}%; height: 8px; background: #3D6B35"></div></div>
+                <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #27481F">{{p.count}}</span>
+                <span style="margin-left: auto; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #5A2A4E">{{p.tags}}</span>
+              </div>
+              <div style="margin-top: 8px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{p.sections}}</div>
+            </div>
+            <label style="display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px 0 18px; border-top: 1px solid #EFEBE1; background: #FBFAF6; cursor: pointer">
+              <span style="flex: 0 0 34px; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: 0.06em; color: #6B6558">NEXT</span>
+              <input type="checkbox" style="width: 18px; height: 18px; margin: 0; accent-color: #3D6B35">
+              <span style="flex: 1; min-width: 0">{{p.next}} <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">{{p.nextSteps}}</span></span>
+              <span style="flex: 0 0 76px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-radius: 6px; padding: 3px 0; background: {{p.slotBg}}; color: {{p.slotFg}}; border: 1px {{p.slotBs}} {{p.slotBc}}">{{p.slot}}</span>
+            </label>
+          </article>
+        </sc-for>
+      </div>
+
+      <div style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <section aria-labelledby="p-week" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="p-week" style="margin: 0; font: inherit; font-weight: 500">projects / on your week</h2><span style="margin-left: auto">4 to-dos</span></div>
+          <sc-for list="{{ week }}" as="r" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 4px 14px; border-top: 1px solid #EFEBE1">
+              <span style="flex: 1; min-width: 0"><span style="display: block">{{r.title}}</span><span style="display: block; font-size: 12px; color: #6B6558">{{r.project}}</span></span>
+              <span style="flex: 0 0 76px; text-align: center; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; border-radius: 6px; padding: 3px 0; background: #DDECF2; color: #1B4A60">{{r.slot}}</span>
+            </div>
+          </sc-for>
+          <p style="margin: 0; padding: 10px 14px; border-top: 1px solid #EFEBE1; background: #FBFAF6; color: #4A453B; font-size: 13px">A to-do in a project shows on Today and week once it has a day. The rest wait in the project.</p>
+        </section>
+
+        <section aria-labelledby="p-some" style="border: 1px solid #D9D3C4; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 9px 14px; background: #E6EEDD; color: #27481F; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px"><span aria-hidden="true" style="width: 9px; height: 9px; border-radius: 2px; background: #3D6B35"></span><h2 id="p-some" style="margin: 0; font: inherit; font-weight: 500">projects / someday</h2><span style="margin-left: auto">1</span></div>
+          <div style="display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 4px 8px 4px 14px; border-top: 1px solid #EFEBE1">
+            <span style="flex: 1; min-width: 0"><span style="display: block">Learn to shape a surfboard</span><span style="display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px; color: #6B6558">0 of 4 to-dos</span></span>
+            <button type="button" style="min-height: 36px; padding: 0 12px; border: 1px solid #3D6B35; border-radius: 8px; background: #FFFFFF; color: #27481F; font: inherit; font-weight: 600; cursor: pointer">Make it active</button>
+          </div>
+        </section>
+
+        <div style="padding: 12px 14px; border: 1px dashed #B5AE9C; border-radius: 10px; color: #4A453B">
+          <p style="margin: 0">A project is a named list of to-dos, in sections you choose. Add to one from any screen with <span style="font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 12px">+name</span> in the bar.</p>
+          <p style="margin: 8px 0 0">A to-do that grows many steps can become a project. Its steps become the to-dos.</p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+// name, goal, sections as [name, done, all], next to-do, its steps, its slot, tags, due
+const P = [
+['Lisbon trip, January', 'A week away with Sam and Maya: three nights in Lisbon, four by the surf in Ericeira.', [['Decide', 3, 3], ['Book', 0, 4], ['Before leaving', 0, 3]], 'Book flights', '1 of 3 steps', 'Wed', '#travel', 'by Wed 13 Jan'],
+['Dua Cerbo: sync', 'Notes and to-dos on two devices without losing an edit.', [['Decide', 2, 3], ['Build', 1, 5], ['Test', 0, 2]], 'Draft the task data model', '1 of 3 steps', '10:00', '#dua-cerbo #sync', 'no date'],
+['Move the home office', 'Desk by the window, shelves up, cables out of sight.', [['Measure', 2, 2], ['Buy', 0, 3], ['Do', 0, 3]], 'Order the shelves', '', 'no time', '#home', 'by Sun 6 Dec']
+];
+let openN = 0;
+const projects = P.map((x) => {
+const done = x[2].reduce((s, sec) => s + sec[1], 0);
+const all = x[2].reduce((s, sec) => s + sec[2], 0);
+openN += all - done;
+const dated = x[7] !== 'no date';
+const placed = x[5] !== 'no time';
+return {
+name: x[0], goal: x[1],
+count: done + ' of ' + all + ' to-dos done', pct: Math.round(done / all * 100),
+sections: x[2].map((sec) => sec[0] + ' ' + sec[1] + '/' + sec[2]).join(' · '),
+next: x[3], nextSteps: x[4], slot: x[5], tags: x[6], due: x[7],
+dueBg: dated ? '#DDECF2' : 'transparent', dueFg: dated ? '#1B4A60' : '#6B6558', dueBs: dated ? 'solid' : 'dashed', dueBc: dated ? 'transparent' : '#B5AE9C',
+slotBg: placed ? '#DDECF2' : 'transparent', slotFg: placed ? '#1B4A60' : '#6B6558', slotBs: placed ? 'solid' : 'dashed', slotBc: placed ? 'transparent' : '#B5AE9C'
+};
+});
+const week = [
+['Draft the task data model', 'Dua Cerbo: sync', '10:00'],
+['Review sync engine pull request', 'Dua Cerbo: sync', '14:00'],
+['Book flights', 'Lisbon trip, January', 'Wed'],
+['Book the first three nights in Lisbon', 'Lisbon trip, January', 'Thu']
+].map((x) => ({ title: x[0], project: x[1], slot: x[2] }));
+
+const HERE = 'Projects';
+const NAV = [['Today', '#', '#1F1D18', true, '', 0], ['Inbox', '#', '#1F1D18', false, '7', 0], ['Tasks', 'Tasks-Nested.dc.html', '#3D6B35', true, '9', 0], ['Projects', 'Main.dc.html', '#3D6B35', true, '3', 1], ['Checklists', 'Checklists.dc.html', '#3D6B35', true, '5', 1], ['Habits', '#', '#3D6B35', true, '', 1], ['Grocery', '#', '#3D6B35', true, '15', 1], ['To buy', '#', '#3D6B35', true, '7', 1], ['Calendar', '#', '#2C6A86', true, '', 0], ['Journal', '#', '#B04E24', true, '', 0], ['Notes', '#', '#D9A521', true, '48', 0], ['Saved', '#', '#4A55A2', true, '23', 0]];
+const nav = NAV.map((x) => ({ label: x[0], href: x[1], c: x[2], fill: x[3] ? x[2] : 'transparent', count: x[4], bg: x[0] === HERE ? '#FFFFFF' : 'transparent', fg: x[0] === HERE ? '#1F1D18' : '#4A453B', w: x[0] === HERE || x[0] === 'Tasks' ? 600 : 400, mh: x[5] ? '36px' : '40px', pl: x[5] ? '30px' : '10px', fs: x[5] ? '13px' : '14px', sq: x[5] ? 'none' : 'block' }));
+const tags = [['dua-cerbo', 29], ['writing', 16], ['home', 13], ['sync', 9], ['health', 6]].map((x) => ({ name: x[0], count: x[1] }));
+const MODE = '/to-do';
+const MODES = [['search', '#1F1D18', '#FFFFFF'], ['/to-do', '#3D6B35', '#FFFFFF'], ['/note', '#E3B84A', '#2B2003'], ['/journal', '#B04E24', '#FFFFFF'], ['/event', '#2C6A86', '#FFFFFF'], ['/save', '#4A55A2', '#FFFFFF'], ['#tag', '#7A3E6B', '#FFFFFF']];
+const tabs = MODES.map((m) => ({ label: m[0], bg: m[0] === MODE ? m[1] : '#F1EEE6', fg: m[0] === MODE ? m[2] : '#1F1D18' }));
+
+return { nav, tags, tabs, projects, week, openN };
+}
+}
+</script>
+</body>
+</html>

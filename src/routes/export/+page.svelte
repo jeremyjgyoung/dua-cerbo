@@ -14,7 +14,16 @@
 		() => [],
 		['items']
 	);
-	const ORDER: ItemKind[] = ['todo', 'event', 'journal', 'note', 'saved', 'capture'];
+	const ORDER: ItemKind[] = [
+		'todo',
+		'project',
+		'checklist',
+		'event',
+		'journal',
+		'note',
+		'saved',
+		'capture'
+	];
 	const rows = $derived(
 		ORDER.map((kind) => ({
 			kind,

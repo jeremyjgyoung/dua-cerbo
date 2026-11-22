@@ -1,7 +1,6 @@
 <script lang="ts">
 	// The links of one item: what it links to, what links to it, and a field to add a link.
 	// A link can go to any kind of item.
-	import { resolve } from '$app/paths';
 	import { actions } from '#lib/actions.js';
 	import {
 		LINKS_FROM_SQL,
@@ -13,7 +12,8 @@
 	import { SEARCH_SQL, ftsQuery, type Hit } from '#lib/data/search.js';
 	import { db } from '#lib/db/index.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
-	import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
+	import { kindOf, type ItemKind } from '#lib/design/kinds.js';
+	import { itemHref } from '#lib/design/links.js';
 
 	let { itemId }: { itemId: string } = $props();
 
@@ -42,14 +42,7 @@
 		};
 	});
 
-	const hrefFor = (kind: ItemKind, id: string) =>
-		kind === 'todo'
-			? resolve('/tasks') + `?item=${id}`
-			: kind === 'note'
-				? resolve('/notes') + `?note=${id}`
-				: kind === 'saved'
-					? resolve('/saved') + `?item=${id}`
-					: resolve(areaById(kindOf(kind).area).route as '/');
+	const hrefFor = (kind: ItemKind, id: string) => itemHref({ kind, id });
 
 	async function link(h: Hit) {
 		await actions.addLink(itemId, h.id);

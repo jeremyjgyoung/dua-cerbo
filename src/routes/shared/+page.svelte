@@ -1,7 +1,6 @@
 <script lang="ts">
 	// Shared: the one screen that lists everything you share, by person.
 	// It reads the `shares` table, which stays empty until accounts exist.
-	import { resolve } from '$app/paths';
 	import Bar from '#lib/bar/Bar.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
@@ -15,7 +14,7 @@
 		type ShareRow
 	} from '#lib/data/people.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
-	import { areaById, kindOf } from '#lib/design/kinds.js';
+	import { itemHref } from '#lib/design/links.js';
 
 	const shares = liveQuery<ShareRow>(SHARES_SQL, () => [], SHARE_TABLES);
 	const people = liveQuery<PersonRow>(PEOPLE_TOP_SQL, () => [50], PEOPLE_TABLES);
@@ -29,10 +28,7 @@
 		}
 		return groups;
 	});
-	const itemHref = (s: ShareRow) =>
-		s.kind === 'todo'
-			? resolve('/tasks') + `?item=${s.item_id}`
-			: resolve(areaById(kindOf(s.kind).area).route as '/');
+	const shareHref = (s: ShareRow) => itemHref({ kind: s.kind, id: s.item_id });
 </script>
 
 <svelte:head><title>Shared · Dua Cerbo</title></svelte:head>
@@ -58,7 +54,7 @@
 					<div class="group">
 						<PersonChip handle={g.handle} count={g.items.length} />
 						{#each g.items as s (s.id)}
-							<a class="row" href={itemHref(s)}>
+							<a class="row" href={shareHref(s)}>
 								<span class="text">{s.title}</span>
 								<span class="mono role">{s.role === 'edit' ? 'can edit' : 'can view'}</span>
 							</a>

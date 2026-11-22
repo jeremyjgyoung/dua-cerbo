@@ -10,6 +10,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
+	import TaskViews from '#lib/components/TaskViews.svelte';
 	import { habitView, shareDone, windowStates } from '#lib/data/habit-view.js';
 	import {
 		HABIT_DAYS_SQL,
@@ -142,10 +143,7 @@
 		</svg>
 		New habit
 	</a>
-	<div class="views" role="group" aria-label="View" data-area="tasks">
-		<a class="btn quiet" href={resolve('/tasks')}>Today and week</a>
-		<a class="btn solid" href={resolve('/tasks/habits')} aria-current="page">Habits</a>
-	</div>
+	<TaskViews current="habits" />
 </PageHeader>
 
 <Bar home="todo" />
@@ -321,11 +319,6 @@
 </div>
 
 <style>
-	.views {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-	}
 	.stack {
 		display: flex;
 		flex-direction: column;

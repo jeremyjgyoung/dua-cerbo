@@ -82,7 +82,18 @@ export const TO_MARKDOWN: Record<ItemKind, (item: ExportItem) => string> = {
 			`# ${item.title}\n`,
 			item.body
 		),
-	capture: (item) => withBody(header(item, []), item.title, item.body)
+	capture: (item) => withBody(header(item, []), item.title, item.body),
+	project: (item) =>
+		withBody(
+			header(item, [
+				['due', item.due_day],
+				['status', item.status],
+				['done', item.done_at ? toDay(new Date(item.done_at)) : null]
+			]),
+			`# ${item.title}\n`,
+			item.body
+		),
+	checklist: (item) => withBody(header(item, []), `# ${item.title}\n`, item.body)
 };
 
 export const toMarkdown = (item: ExportItem): string => TO_MARKDOWN[item.kind](item);

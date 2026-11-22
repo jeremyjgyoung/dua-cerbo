@@ -1,7 +1,6 @@
 <script lang="ts">
 	// Calendar, Activity mode: when you made and changed things, over the last 7 days.
 	// A filled mark is a new item. An outlined mark is an edit. The colour is the area.
-	import { resolve } from '$app/paths';
 	import Bar from '#lib/bar/Bar.svelte';
 	import ModeSwitch from '#lib/components/ModeSwitch.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -14,7 +13,8 @@
 		type Mark
 	} from '#lib/data/calendar.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
-	import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
+	import { kindOf, type ItemKind } from '#lib/design/kinds.js';
+	import { itemHref } from '#lib/design/links.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import {
 		addDays,
@@ -118,14 +118,7 @@
 		[m.detail ? `changed: ${m.detail}` : '', m.minutes >= 2 ? `${m.minutes} min` : '']
 			.filter(Boolean)
 			.join(' · ');
-	const hrefFor = (m: Mark) =>
-		m.kind === 'todo'
-			? resolve('/tasks') + `?item=${m.itemId}`
-			: m.kind === 'note'
-				? resolve('/notes') + `?note=${m.itemId}`
-				: m.kind === 'saved'
-					? resolve('/saved') + `?item=${m.itemId}`
-					: resolve(areaById(kindOf(m.kind).area).route as '/');
+	const hrefFor = (m: Mark) => itemHref({ kind: m.kind, id: m.itemId });
 
 	const sums = $derived(
 		KINDS.map((k) => {

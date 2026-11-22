@@ -5,7 +5,8 @@
 export type AreaId =
 	'today' | 'inbox' | 'tasks' | 'calendar' | 'journal' | 'notes' | 'saved' | 'tags' | 'people';
 
-export type ItemKind = 'todo' | 'event' | 'journal' | 'note' | 'saved' | 'capture';
+export type ItemKind =
+	'todo' | 'event' | 'journal' | 'note' | 'saved' | 'capture' | 'project' | 'checklist';
 
 export interface Area {
 	id: AreaId;
@@ -106,7 +107,52 @@ export const KINDS: Kind[] = [
 		timed: false,
 		table: 'media'
 	},
-	{ kind: 'capture', area: 'inbox', noun: 'capture', where: 'the inbox', timed: false, table: null }
+	{
+		kind: 'capture',
+		area: 'inbox',
+		noun: 'capture',
+		where: 'the inbox',
+		timed: false,
+		table: null
+	},
+	// A project is a named list of to-dos. A checklist is a list that is used again and again.
+	// Both live under Tasks. Their bar commands are in COMMANDS below: they have no button in the bar.
+	{
+		kind: 'project',
+		area: 'tasks',
+		noun: 'project',
+		where: 'Projects',
+		timed: false,
+		table: 'projects'
+	},
+	{
+		kind: 'checklist',
+		area: 'tasks',
+		noun: 'checklist',
+		where: 'Checklists',
+		timed: false,
+		table: null
+	}
+];
+
+/** Every kind an item may have. The database trusts this list: it has no list of its own. */
+export const ITEM_KINDS: readonly ItemKind[] = KINDS.map((k) => k.kind);
+
+/**
+ * The screens under Tasks. The sidebar shows them as indented links and every Tasks screen shows
+ * them as one row of tabs, so a new screen is one new entry here.
+ */
+export interface TaskView {
+	id: string;
+	label: string;
+	route: string;
+	/** The first one is Tasks itself, so the sidebar does not list it a second time. */
+	inSidebar: boolean;
+}
+
+export const TASK_VIEWS: TaskView[] = [
+	{ id: 'week', label: 'Today and week', route: '/tasks', inSidebar: false },
+	{ id: 'habits', label: 'Habits', route: '/tasks/habits', inSidebar: true }
 ];
 
 export const kindOf = (kind: ItemKind): Kind => KINDS.find((k) => k.kind === kind)!;

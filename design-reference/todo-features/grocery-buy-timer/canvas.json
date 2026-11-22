@@ -1,0 +1,23 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-21T12:00:00Z"},
+  "title": "Dua Cerbo — Grocery, To Buy, Timer",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1520, "title": "Tasks · Grocery", "expand": "fill", "is_interactive": true},
+    "Grocery-Import.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1100, "title": "Grocery · From a recipe", "expand": "fill", "is_interactive": true},
+    "Grocery-Phone.dc.html": {"x": 3040, "y": 0, "w": 390, "h": 844, "title": "Grocery · In the store, phone", "is_interactive": true},
+    "ToBuy.dc.html": {"x": 0, "y": 2120, "w": 1440, "h": 1200, "title": "Tasks · To buy", "expand": "fill", "is_interactive": true},
+    "ToBuy-Clip.dc.html": {"x": 1520, "y": 2120, "w": 1440, "h": 900, "title": "New · Clip", "expand": "fill", "is_interactive": true},
+    "Timer.dc.html": {"x": 0, "y": 3920, "w": 1440, "h": 1160, "title": "Tasks · Time", "expand": "fill", "is_interactive": true},
+    "Timer-Tasks.dc.html": {"x": 1520, "y": 3920, "w": 1440, "h": 1160, "title": "Tasks · With the timer running", "expand": "fill", "is_interactive": true}
+  },
+  "order": ["Main.dc.html", "Grocery-Import.dc.html", "Grocery-Phone.dc.html", "ToBuy.dc.html", "ToBuy-Clip.dc.html", "Timer.dc.html", "Timer-Tasks.dc.html"],
+  "notes": {
+    "titleGrocery": {"x": 0, "y": -300, "text": "Grocery list", "kind": "title1", "maxW": 3430},
+    "titleBuy": {"x": 0, "y": 1820, "text": "To buy", "kind": "title1", "maxW": 2960},
+    "titleTimer": {"x": 0, "y": 3620, "text": "Timer and pomodoro", "kind": "title1", "maxW": 2960}
+  },
+  "designSystems": []
+}

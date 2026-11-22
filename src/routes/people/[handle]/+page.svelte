@@ -34,7 +34,16 @@
 
 	const person = $derived(personRows.rows[0] ?? null);
 
-	const ORDER: ItemKind[] = ['todo', 'event', 'note', 'journal', 'saved', 'capture'];
+	const ORDER: ItemKind[] = [
+		'project',
+		'todo',
+		'checklist',
+		'event',
+		'note',
+		'journal',
+		'saved',
+		'capture'
+	];
 	const groups = $derived(
 		ORDER.map((kind) => ({
 			kind,

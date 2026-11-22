@@ -6,7 +6,15 @@ import type { Driver } from './driver';
 export interface Migration {
 	version: number;
 	sql: string;
+	/**
+	 * True for a migration that rebuilds a table other tables point at.
+	 * SQLite can only do that with foreign keys off, and they cannot be turned off inside a transaction.
+	 * The file asks for it with a first line of `-- foreign_keys: off`, and must check the keys itself before it ends.
+	 */
+	foreignKeysOff: boolean;
 }
+
+const KEYS_OFF = /^\s*--\s*foreign_keys:\s*off\b/i;
 
 /** Turns { './migrations/0001_init.sql': '...' } into an ordered list. */
 export function toMigrations(files: Record<string, string>): Migration[] {
@@ -14,7 +22,7 @@ export function toMigrations(files: Record<string, string>): Migration[] {
 		.map(([path, sql]) => {
 			const m = /(\d+)[^/]*\.sql$/.exec(path);
 			if (!m) throw new Error(`Migration file name has no number: ${path}`);
-			return { version: Number(m[1]), sql };
+			return { version: Number(m[1]), sql, foreignKeysOff: KEYS_OFF.test(sql) };
 		})
 		.sort((a, b) => a.version - b.version);
 }
@@ -26,7 +34,17 @@ export async function migrate(driver: Driver, migrations: Migration[]): Promise<
 	let ran = 0;
 	for (const m of migrations) {
 		if (m.version <= current) continue;
-		await driver.batch([{ sql: m.sql }, { sql: `PRAGMA user_version = ${m.version}` }]);
+		const batch = [{ sql: m.sql }, { sql: `PRAGMA user_version = ${m.version}` }];
+		if (m.foreignKeysOff) {
+			await driver.query('PRAGMA foreign_keys = OFF');
+			try {
+				await driver.batch(batch);
+			} finally {
+				await driver.query('PRAGMA foreign_keys = ON');
+			}
+		} else {
+			await driver.batch(batch);
+		}
 		ran++;
 	}
 	return ran;
