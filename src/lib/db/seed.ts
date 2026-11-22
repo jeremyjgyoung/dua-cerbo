@@ -3,6 +3,7 @@
 // so the history and the search index are real.
 
 import { addItem, type NewItem } from '#lib/data/add.js';
+import { addBuy } from '#lib/data/buy.js';
 import {
 	RUN_SQL,
 	addChecklist,
@@ -47,6 +48,7 @@ export async function hasSample(db: Db): Promise<boolean> {
 /** The tables that hold items, in an order that lets each be emptied before the ones it points at. */
 const TABLES = [
 	'change_log',
+	'buys',
 	'grocery_sources',
 	'grocery_items',
 	'store_sections',
@@ -781,6 +783,64 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		// A few things are in the basket already.
 		for (const name of ['Eggs', 'Paper towels']) await setGot(db, deviceId, ids[name], true);
 	}
+
+	// ---- To buy: things clipped to buy later ----
+	await addBuy(db, deviceId, {
+		title: 'Film camera for Sam',
+		url: 'https://example.com/shop/film-camera',
+		shop: 'Lumen Supply',
+		priceCents: 18500,
+		state: 'decided',
+		dueDay: addDays(today, 21),
+		tags: ['gift'],
+		people: ['sam'],
+		note: 'Takes 35 mm film. Get two rolls with it.',
+		at: at(-6, '21:10')
+	});
+	await addBuy(db, deviceId, {
+		title: 'Cast-iron pan, 26 cm',
+		url: 'https://example.com/shop/cast-iron-pan',
+		shop: 'Kiln and Co',
+		priceCents: 4800,
+		state: 'decided',
+		tags: ['home'],
+		at: at(-11, '12:30')
+	});
+	await addBuy(db, deviceId, {
+		title: 'Rain jacket',
+		url: 'https://example.com/shop/rain-jacket',
+		shop: 'Northtrail',
+		priceCents: 12900,
+		tags: ['clothes'],
+		note: 'Try one on in a shop first.',
+		at: at(-3, '19:20')
+	});
+	await addBuy(db, deviceId, {
+		title: 'Desk lamp with a warm bulb',
+		url: 'https://example.com/shop/desk-lamp',
+		shop: 'Lumen Supply',
+		priceCents: 6400,
+		tags: ['home', 'desk'],
+		at: at(-8, '08:15')
+	});
+	await addBuy(db, deviceId, {
+		title: 'Noise-cancelling headphones',
+		url: 'https://example.com/shop/headphones',
+		shop: 'Fieldhouse',
+		priceCents: 27900,
+		tags: ['desk'],
+		note: 'Compare with the pair Marta has.',
+		at: at(-18, '13:00')
+	});
+	await addBuy(db, deviceId, {
+		title: 'Hiking socks, 3 pairs',
+		url: 'https://example.com/shop/hiking-socks',
+		shop: 'Northtrail',
+		priceCents: 3600,
+		tags: ['clothes'],
+		at: at(-3, '19:25')
+	});
+	await addBuy(db, deviceId, { title: 'Standing desk mat', tags: ['desk'], at: at(0, '08:10') });
 
 	// ---- Inbox ----
 	for (const text of [

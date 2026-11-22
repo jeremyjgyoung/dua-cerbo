@@ -25,6 +25,7 @@
 		type PersonHit,
 		type TagHit
 	} from '#lib/data/search.js';
+	import { parseClip, priceText } from '#lib/data/buy.js';
 	import { CHECKLISTS_SQL } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
 	import { FIND_TODO_SQL } from '#lib/data/tasks.js';
@@ -110,6 +111,7 @@
 					saved: '/save paste a link, then #tags',
 					capture: '',
 					grocery: '/grocery oat milk x2',
+					buy: '/buy rain jacket $129',
 					project: '/project Name of the project',
 					checklist: '/checklist name of the list, then a day'
 				}[home]
@@ -195,6 +197,13 @@
 		parsed.mode === 'add' && parsed.kind!.kind === 'grocery' ? parseIngredient(parsed.title) : null
 	);
 
+	/** For "/buy rain jacket $129 https://…": the name, the price, the link and the day. */
+	const clip = $derived(
+		parsed.mode === 'add' && parsed.kind!.kind === 'buy'
+			? parseClip(parsed.title, clock.today)
+			: null
+	);
+
 	const dayLabel = $derived.by(() => {
 		if (parsed.day === undefined) return null;
 		if (parsed.day === null) return 'someday';
@@ -239,6 +248,25 @@
 				repeat: p.repeat
 			};
 			const extra = [...p.tags.map((t) => '#' + t), ...p.people.map((x) => '@' + x)].join(' ');
+			if (kind.kind === 'buy') {
+				if (!clip || (!clip.name && !clip.url)) return;
+				await actions.addBuy({
+					title: clip.name,
+					url: clip.url,
+					priceCents: clip.price?.cents,
+					currency: clip.price?.currency,
+					dueDay: clip.dueDay,
+					tags: p.tags,
+					people: p.people
+				});
+				const price = clip.price ? ' ' + priceText(clip.price.cents, clip.price.currency) : '';
+				bar.note = {
+					text: `clipped to To buy: ${clip.name || clip.url}${price}`,
+					area: kind.area
+				};
+				bar.text = '';
+				return;
+			}
 			if (kind.kind === 'grocery') {
 				if (!thing) return;
 				await actions.addGrocery({ name: thing.name, amount: thing.amount, unit: thing.unit });
@@ -361,7 +389,17 @@
 					<span class="quiet">adds a</span>
 					<span class="chip kind">{parsed.isHabit ? 'habit' : kind.noun}</span>
 					<span class="quiet">to {kind.where}:</span>
-					{#if thing}
+					{#if clip}
+						{#if clip.name}<span class="chip">{clip.name}</span>{/if}
+						{#if clip.price}
+							<span class="chip">{priceText(clip.price.cents, clip.price.currency)}</span>
+						{/if}
+						{#if clip.url}<span class="chip dashed">with its link</span>{/if}
+						{#if clip.dueWord}<span class="chip time">by {clip.dueWord}</span>{/if}
+						{#if !clip.name && !clip.url}<span class="quiet">
+								type what it is, or paste a link
+							</span>{/if}
+					{:else if thing}
 						<span class="chip">{thing.name}</span>
 						{#if thing.amount !== null}
 							<span class="chip">{amountText(thing.amount, thing.unit)}</span>
@@ -444,7 +482,7 @@
 						{k.command}
 					</button>
 				{/each}
-				<span class="end quiet">short forms: /t /g /n /j /e /s /p /c</span>
+				<span class="end quiet">short forms: /t /g /b /n /j /e /s /p /c</span>
 			{:else if parsed.mode === 'tag'}
 				<span class="quiet">
 					{tagHits.length ? `${tagHits.length} found` : 'no tag has this name'}

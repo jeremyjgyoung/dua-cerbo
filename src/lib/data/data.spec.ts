@@ -145,8 +145,8 @@ describe('with the sample data', () => {
 			likeContains('sa'),
 			8
 		]);
-		// A to-do, a project and a to-do in that project mention Sam.
-		expect(people).toEqual([{ handle: 'sam', name: 'Sam', n: 3 }]);
+		// A to-do, a project, a to-do in that project and a gift to buy mention Sam.
+		expect(people).toEqual([{ handle: 'sam', name: 'Sam', n: 4 }]);
 	});
 
 	it('a tag shows its items from every area', async () => {

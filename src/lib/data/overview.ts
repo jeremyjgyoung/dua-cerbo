@@ -20,8 +20,10 @@ SELECT
 		WHERE i.deleted_at IS NULL AND i.kind = 'project' AND p.status = 'active' AND p.done_at IS NULL) AS projects,
 	(SELECT COUNT(*) FROM items WHERE kind = 'checklist' AND deleted_at IS NULL) AS checklists,
 	(SELECT COUNT(*) FROM items i JOIN grocery_items g ON g.item_id = i.id
-		WHERE i.deleted_at IS NULL AND g.cleared_at IS NULL AND g.got_at IS NULL) AS grocery`;
-export const TASK_VIEW_TABLES = ['items', 'projects', 'grocery_items'] as const;
+		WHERE i.deleted_at IS NULL AND g.cleared_at IS NULL AND g.got_at IS NULL) AS grocery,
+	(SELECT COUNT(*) FROM items i JOIN todos t ON t.item_id = i.id
+		WHERE i.deleted_at IS NULL AND i.kind = 'buy' AND t.done_at IS NULL) AS buy`;
+export const TASK_VIEW_TABLES = ['items', 'projects', 'grocery_items', 'todos'] as const;
 
 export interface NavCounts {
 	inbox: number;

@@ -25,6 +25,8 @@ export interface ExportItem {
 	url?: string | null;
 	media_kind?: string | null;
 	status?: string | null;
+	price?: string | null;
+	shop?: string | null;
 }
 
 type Fields = [string, string | null | undefined][];
@@ -94,6 +96,18 @@ export const TO_MARKDOWN: Record<ItemKind, (item: ExportItem) => string> = {
 			item.body
 		),
 	checklist: (item) => withBody(header(item, []), `# ${item.title}\n`, item.body),
+	buy: (item) =>
+		withBody(
+			header(item, [
+				['url', item.url],
+				['price', item.price],
+				['shop', item.shop],
+				['buy by', item.due_day],
+				['bought', item.done_at ? toDay(new Date(item.done_at)) : null]
+			]),
+			`- [${item.done_at ? 'x' : ' '}] ${item.title}\n`,
+			item.body
+		),
 	grocery: (item) => withBody(header(item, []), `- [ ] ${item.title}\n`, item.body)
 };
 

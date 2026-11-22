@@ -8,6 +8,8 @@ import { PEOPLE_COL, TAGS_COL, tagItem } from './refs';
 
 export interface TodoRow {
 	id: string;
+	/** 'todo', or 'buy' for a clip that shows on the day to buy it by. */
+	kind: string;
 	title: string;
 	body: string;
 	created_at: number;
@@ -52,8 +54,8 @@ export const OWN_ROW = `(t.due_day IS NOT NULL OR NOT ${IS_STEP})`;
 
 const LIVE_STEPS = `FROM items c JOIN todos ct ON ct.item_id = c.id WHERE c.parent_id = i.id AND c.kind = 'todo' AND c.deleted_at IS NULL`;
 
-const SELECT = `
-SELECT i.id, i.title, i.body, i.created_at, i.updated_at,
+const COLUMNS = `
+SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at,
 	t.done_at, t.due_day, t.due_time, t.duration_min, t.repeat,
 	${TAGS_COL} AS tags,
 	${PEOPLE_COL} AS people,
@@ -66,7 +68,10 @@ SELECT i.id, i.title, i.body, i.created_at, i.updated_at,
 	(SELECT u.checklist_id FROM checklist_uses u WHERE u.todo_id = i.id) AS checklist_id,
 	(SELECT cl.title FROM checklist_uses u JOIN items cl ON cl.id = u.checklist_id WHERE u.todo_id = i.id) AS checklist
 FROM items i JOIN todos t ON t.item_id = i.id
-WHERE i.deleted_at IS NULL AND i.kind = 'todo'`;
+WHERE i.deleted_at IS NULL`;
+const SELECT = `${COLUMNS} AND i.kind = 'todo'`;
+/** For the lists of a day: to-dos, and things to buy that have that day. */
+const SELECT_DAY = `${COLUMNS} AND i.kind IN ('todo', 'buy')`;
 
 export const TODO_TABLES = [
 	'items',
@@ -80,14 +85,14 @@ export const TODO_TABLES = [
 ] as const;
 
 /** Open to-dos due today or earlier, plus the ones done today. Habits are not in this list. */
-export const TODAY_SQL = `${SELECT}
+export const TODAY_SQL = `${SELECT_DAY}
 	AND t.repeat IS NULL AND ${OWN_ROW}
 	AND ((t.done_at IS NULL AND t.due_day <= ?) OR (t.done_at >= ? AND t.done_at < ?))
 ORDER BY (t.done_at IS NULL), t.done_at, (t.due_time IS NULL), t.due_time, i.created_at, i.n`;
 export const todayParams = (today: Day): SqlValue[] => [today, ...dayRange(today)];
 
 /** Open to-dos in the days after today, up to `last`. */
-export const UPCOMING_SQL = `${SELECT}
+export const UPCOMING_SQL = `${SELECT_DAY}
 	AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day > ? AND t.due_day <= ?
 ORDER BY t.due_day, (t.due_time IS NULL), t.due_time, i.created_at, i.n`;
 

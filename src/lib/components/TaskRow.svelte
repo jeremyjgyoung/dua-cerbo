@@ -53,6 +53,9 @@
 	});
 	const placed = $derived(!done && todo.due_time !== null);
 	const count = $derived(stepCount(todo));
+	// A thing to buy that has this day opens on the To buy screen.
+	const isClip = $derived(todo.kind === 'buy');
+	const link = $derived(isClip ? resolve('/tasks/buy') + `?item=${todo.id}` : href);
 	// A step has no time of its own unless it was given a day.
 	const plain = $derived(depth > 0 && !done && !todo.due_day);
 </script>
@@ -100,8 +103,8 @@
 		onchange={(c: boolean) => void actions.setDone(todo.id, c)}
 	/>
 	<span class="what">
-		{#if href}
-			<a class="title" {href} aria-current={selected ? 'true' : undefined}>{todo.title}</a>
+		{#if link}
+			<a class="title" href={link} aria-current={selected ? 'true' : undefined}>{todo.title}</a>
 		{:else}
 			<span class="title">{todo.title}</span>
 		{/if}
@@ -113,6 +116,7 @@
 			<span class="mark" aria-hidden="true"></span>{todo.project}
 		</a>
 	{/if}
+	{#if isClip}<span class="project"><span class="mark" aria-hidden="true"></span>to buy</span>{/if}
 	{#if todo.checklist_id}
 		<a class="project" href={resolve('/tasks/checklists/use/[id]', { id: todo.id })}>
 			<svg

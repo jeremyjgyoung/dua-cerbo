@@ -19,6 +19,7 @@ import {
 	type NewRecipe
 } from './data/grocery';
 import { sortCapture, type SortKind } from './data/inbox';
+import { addBuy, updateBuy, type BuyPatch, type NewBuy } from './data/buy';
 import {
 	addChecklist,
 	addForThisTime,
@@ -136,6 +137,8 @@ export const actions = {
 	decide: (stepId: string, choice: 'list' | 'once' | null) =>
 		decide(db(), device(), stepId, choice),
 	saveAsChecklist: (todoId: string) => saveAsChecklist(db(), device(), todoId),
+	addBuy: (b: NewBuy) => addBuy(db(), device(), b),
+	updateBuy: (id: string, patch: BuyPatch) => updateBuy(db(), device(), id, patch),
 	addGrocery: (g: NewGrocery) => addGrocery(db(), device(), g),
 	setGot: (id: string, got: boolean) => setGot(db(), device(), id, got),
 	setSection: (id: string, section: string) => setSection(db(), device(), id, section),

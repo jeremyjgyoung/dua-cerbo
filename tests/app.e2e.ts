@@ -321,6 +321,55 @@ test('the grocery list follows the store, has a basket, and takes a recipe', asy
 	await expect(page.getByText(/from 2 recipes/)).toBeVisible();
 });
 
+test('a clip to buy keeps its price and link, and is ticked when bought', async ({ page }) => {
+	await open(page, '/tasks/buy');
+	await expect(page.getByRole('heading', { level: 1, name: 'To buy' })).toBeVisible({
+		timeout: 20_000
+	});
+	const decided = page.locator('section', {
+		has: page.getByRole('heading', { name: 'to buy / decided' })
+	});
+	const thinking = page.locator('section', {
+		has: page.getByRole('heading', { name: 'to buy / thinking it over' })
+	});
+	await expect(decided.getByText('2 · $233')).toBeVisible();
+
+	// The bar clips a thing with its price, its link and a day.
+	await bar(page).fill('/buy tent pegs $12 https://example.com/shop/pegs by fri #camping');
+	await expect(page.getByText('clipping to buy')).toBeVisible();
+	await expect(page.getByText('with its link')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('clipped to To buy: tent pegs $12')).toBeVisible();
+	await thinking.getByRole('link', { name: 'tent pegs' }).click();
+	await expect(page.locator('#b-title')).toHaveValue('tent pegs');
+	await expect(page.locator('#b-shop')).toHaveValue('example.com');
+	await expect(page.getByRole('link', { name: 'Open the page' })).toHaveAttribute(
+		'href',
+		'https://example.com/shop/pegs'
+	);
+
+	// Decide, then buy.
+	await page.getByRole('button', { name: 'I have decided' }).click();
+	await expect(decided.getByRole('link', { name: 'tent pegs' })).toBeVisible();
+	await expect(decided.getByText('3 · $245')).toBeVisible();
+	await decided.getByRole('checkbox', { name: 'Bought: tent pegs' }).click();
+	await expect(decided.getByRole('link', { name: 'tent pegs' })).toBeHidden();
+	await page.getByRole('button', { name: 'Show them' }).click();
+	await expect(
+		page
+			.locator('section', { has: page.getByRole('heading', { name: 'to buy / bought' }) })
+			.getByRole('link', { name: 'tent pegs' })
+	).toBeVisible();
+
+	// The quiet screen makes a clip with no link.
+	await page.goto('/tasks/buy/new');
+	await page.getByLabel('What is it?').fill('Bike lights');
+	await page.getByLabel('PRICE').fill('€35');
+	await page.getByRole('button', { name: /Clip it/ }).click();
+	await expect(page.locator('#b-title')).toHaveValue('Bike lights');
+	await expect(page.locator('#b-price')).toHaveValue('€35');
+});
+
 test('the new to-do screen adds a to-do', async ({ page }) => {
 	await open(page, '/tasks/new');
 	await page.getByLabel('What needs doing?').fill('Water the fern');
@@ -512,6 +561,14 @@ test('screens for the eye', async ({ page }, info) => {
 		timeout: 20_000
 	});
 	await page.screenshot({ path: info.outputPath('grocery.png'), fullPage: true });
+	await page.goto('/tasks/buy');
+	await expect(page.getByRole('heading', { level: 1, name: 'To buy' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('buy.png'), fullPage: true });
+	await page.goto('/tasks/buy/new');
+	await expect(page.getByLabel('What is it?')).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('buy-new.png'), fullPage: true });
 	await page.goto('/tasks/grocery/recipe');
 	await expect(page.getByLabel('The recipe', { exact: true })).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('grocery-recipe.png'), fullPage: true });
