@@ -3,6 +3,21 @@
 
 import { addItem, type NewItem } from './data/add';
 import { setHabitDay, type Record } from './data/habits';
+import {
+	addGrocery,
+	addRecipe,
+	addStore,
+	clearBasket,
+	moveStoreSection,
+	removeGrocery,
+	resetOrder,
+	setGot,
+	setSection,
+	setStore,
+	takeOffRecipe,
+	type NewGrocery,
+	type NewRecipe
+} from './data/grocery';
 import { sortCapture, type SortKind } from './data/inbox';
 import {
 	addChecklist,
@@ -52,6 +67,7 @@ import {
 	type TodoPatch
 } from './data/tasks';
 import { db, device } from './db';
+import type { Section } from './grocery/sections';
 import type { Day } from './utils/dates';
 
 export const actions = {
@@ -119,5 +135,17 @@ export const actions = {
 		addForThisTime(db(), device(), useId, name, group),
 	decide: (stepId: string, choice: 'list' | 'once' | null) =>
 		decide(db(), device(), stepId, choice),
-	saveAsChecklist: (todoId: string) => saveAsChecklist(db(), device(), todoId)
+	saveAsChecklist: (todoId: string) => saveAsChecklist(db(), device(), todoId),
+	addGrocery: (g: NewGrocery) => addGrocery(db(), device(), g),
+	setGot: (id: string, got: boolean) => setGot(db(), device(), id, got),
+	setSection: (id: string, section: string) => setSection(db(), device(), id, section),
+	removeGrocery: (id: string) => removeGrocery(db(), device(), id),
+	clearBasket: () => clearBasket(db(), device()),
+	addRecipe: (r: NewRecipe) => addRecipe(db(), device(), r),
+	takeOffRecipe: (title: string) => takeOffRecipe(db(), device(), title),
+	setStore: (storeId: string) => setStore(db(), storeId),
+	moveStoreSection: (storeId: string, order: readonly Section[], section: Section, by: -1 | 1) =>
+		moveStoreSection(db(), storeId, order, section, by),
+	resetOrder: (storeId: string) => resetOrder(db(), storeId),
+	addStore: (name: string, order: readonly Section[]) => addStore(db(), device(), name, order)
 };

@@ -261,6 +261,66 @@ test('a checklist is used, changed for this time, and the change can go back to 
 	await expect(page.getByText(/0 of 9 done/)).toBeVisible();
 });
 
+test('the grocery list follows the store, has a basket, and takes a recipe', async ({ page }) => {
+	await open(page, '/tasks/grocery');
+	await expect(page.getByRole('heading', { level: 1, name: 'Grocery' })).toBeVisible({
+		timeout: 20_000
+	});
+	const list = page.locator('section', {
+		has: page.getByRole('heading', { name: /^grocery \/ in / })
+	});
+	const first = list.locator('.section h3').first();
+
+	// Whole Foods starts with produce. Costco starts with the dry aisles.
+	await expect(first).toHaveText('Produce');
+	await page.getByRole('button', { name: 'Costco' }).click();
+	await expect(page.getByRole('heading', { name: 'grocery / in costco order' })).toBeVisible();
+	await expect(first).toHaveText('Household');
+
+	// A section moves, the list follows, and the usual order comes back.
+	await page.getByRole('button', { name: 'Move Pantry earlier' }).click();
+	await expect(first).toHaveText('Pantry');
+	await page.getByRole('button', { name: 'Back to the usual order' }).click();
+	await expect(first).toHaveText('Household');
+
+	// The bar adds to a thing that is already on the list.
+	await bar(page).fill('/grocery oat milk x2');
+	await expect(page.getByText('adding to grocery')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('added to Grocery: oat milk 2, in Dairy and eggs')).toBeVisible();
+	await expect(list.locator('.row', { hasText: 'Oat milk' }).locator('.qty')).toHaveText('4');
+
+	// A tick puts a thing in the basket, and the basket can be cleared.
+	await list.getByRole('checkbox', { name: 'Got: Oat milk' }).click();
+	await expect(list.getByText('in the basket · 3')).toBeVisible();
+	await list.getByRole('button', { name: 'Clear the basket' }).click();
+	await expect(page.getByText(/0 in the basket/)).toBeVisible();
+
+	// A recipe, for six instead of four. Things most kitchens have start unticked.
+	await page.getByRole('link', { name: 'From a recipe' }).click();
+	await page
+		.getByLabel('The recipe', { exact: true })
+		.selectOption({ label: 'Sheet-pan gnocchi with sausage' });
+	await expect(page.getByText('written for 4')).toBeVisible();
+	await page.getByRole('button', { name: 'One more' }).click();
+	await page.getByRole('button', { name: 'One more' }).click();
+	await expect(page.getByText('The amounts are changed from 4 to 6.')).toBeVisible();
+	await expect(page.locator('.thing', { hasText: 'potato gnocchi' }).locator('.amount')).toHaveText(
+		'750 g'
+	);
+	await page.getByRole('button', { name: /Add 7 to the grocery list/ }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Grocery' })).toBeVisible();
+	await expect(page.getByText(/from 3 recipes/)).toBeVisible();
+	await expect(list.locator('.row', { hasText: 'Potato gnocchi' })).toBeVisible();
+
+	// Taking the recipe off takes away what only it needed.
+	await page
+		.getByRole('button', { name: 'Take Sheet-pan gnocchi with sausage off the list' })
+		.click();
+	await expect(list.locator('.row', { hasText: 'Potato gnocchi' })).toBeHidden();
+	await expect(page.getByText(/from 2 recipes/)).toBeVisible();
+});
+
 test('the new to-do screen adds a to-do', async ({ page }) => {
 	await open(page, '/tasks/new');
 	await page.getByLabel('What needs doing?').fill('Water the fern');
@@ -447,6 +507,14 @@ test('screens for the eye', async ({ page }, info) => {
 		.click();
 	await expect(page.getByRole('heading', { name: 'this time / about' })).toBeVisible();
 	await page.screenshot({ path: info.outputPath('checklist-use.png'), fullPage: true });
+	await page.goto('/tasks/grocery');
+	await expect(page.getByRole('heading', { level: 1, name: 'Grocery' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('grocery.png'), fullPage: true });
+	await page.goto('/tasks/grocery/recipe');
+	await expect(page.getByLabel('The recipe', { exact: true })).toBeVisible({ timeout: 20_000 });
+	await page.screenshot({ path: info.outputPath('grocery-recipe.png'), fullPage: true });
 	await page.goto('/people/sam');
 	await expect(page.getByText('Nothing is shared with Sam.')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('person.png'), fullPage: true });
@@ -502,5 +570,10 @@ test('screens for the eye', async ({ page }, info) => {
 		timeout: 20_000
 	});
 	await page.screenshot({ path: info.outputPath('habits-phone.png'), fullPage: true });
+	await page.goto('/tasks/grocery');
+	await expect(page.getByRole('heading', { level: 1, name: 'Grocery' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('grocery-phone.png'), fullPage: true });
 	expect(true).toBe(true);
 });

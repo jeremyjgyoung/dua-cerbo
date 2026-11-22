@@ -11,9 +11,11 @@ import {
 	useChecklist,
 	type RunStep
 } from '#lib/data/checklists.js';
+import { addGrocery, addRecipe, setGot } from '#lib/data/grocery.js';
 import { isDue } from '#lib/data/habits.js';
 import { PROJECT_SECTIONS_SQL, addProject, type SectionRow } from '#lib/data/projects.js';
 import { addStep, setDone } from '#lib/data/tasks.js';
+import { parseRecipeText } from '#lib/grocery/ingredients.js';
 import { addDays, fromDay, toDay, type Day } from '#lib/utils/dates.js';
 import type { Db } from './driver';
 import { Tx } from './tx';
@@ -45,6 +47,10 @@ export async function hasSample(db: Db): Promise<boolean> {
 /** The tables that hold items, in an order that lets each be emptied before the ones it points at. */
 const TABLES = [
 	'change_log',
+	'grocery_sources',
+	'grocery_items',
+	'store_sections',
+	'stores',
 	'checklist_steps',
 	'checklist_uses',
 	'checklist_things',
@@ -694,6 +700,87 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		tags: ['sync', 'reading'],
 		at: at(-1, '13:30')
 	});
+
+	// ---- Recipes, kept in Saved with the tag "recipe", and the grocery list ----
+	const recipe = async (title: string, serves: number, ingredients: string[], madeOn: number) => {
+		const body = `Serves ${serves}\n\n## Ingredients\n\n${ingredients.map((i) => `- ${i}`).join('\n')}`;
+		const id = await add({
+			kind: 'saved',
+			title,
+			body,
+			mediaKind: 'article',
+			status: 'going',
+			tags: ['recipe'],
+			at: at(madeOn, '19:40')
+		});
+		return { itemId: id, title, ...parseRecipeText(body) };
+	};
+	const traybake = await recipe(
+		'Lemon chicken traybake',
+		4,
+		['3 lemons', '8 chicken thighs', '500 g greek yogurt', '1 head garlic', '2 tbsp olive oil'],
+		-9
+	);
+	const soup = await recipe(
+		'Red lentil soup',
+		6,
+		[
+			'500 g red lentils',
+			'4 carrots',
+			'1 bag baby spinach',
+			'1 l vegetable stock',
+			'1 jar ground cumin',
+			'1 head garlic'
+		],
+		-6
+	);
+	await recipe(
+		'Sheet-pan gnocchi with sausage',
+		4,
+		[
+			'500 g potato gnocchi',
+			'6 italian sausages',
+			'300 g cherry tomatoes',
+			'1 red onion',
+			'1 bag baby spinach',
+			'50 g parmesan',
+			'3 cloves garlic',
+			'2 tbsp olive oil',
+			'Salt and pepper'
+		],
+		-2
+	);
+	{
+		const byHand: [string, number | null, string][] = [
+			['Bananas', 6, ''],
+			['Sourdough loaf', 1, ''],
+			['Oat milk', 2, ''],
+			['Eggs', 12, ''],
+			['Frozen peas', 1, 'bag'],
+			['Sparkling water', 12, ''],
+			['Dish soap', null, ''],
+			['Paper towels', 6, 'roll']
+		];
+		const ids: Record<string, string> = {};
+		for (const [name, amount, unit] of byHand) {
+			ids[name] = (await addGrocery(db, deviceId, { name, amount, unit, at: at(-1, '18:00') }))!;
+		}
+		const oil = (ing: { name: string }) => ing.name !== 'olive oil';
+		await addRecipe(db, deviceId, {
+			itemId: traybake.itemId,
+			title: traybake.title,
+			serves: traybake.serves,
+			things: traybake.ingredients.filter(oil)
+		});
+		await addRecipe(db, deviceId, {
+			itemId: soup.itemId,
+			title: soup.title,
+			serves: soup.serves,
+			things: soup.ingredients
+		});
+		// A few things are in the basket already.
+		for (const name of ['Eggs', 'Paper towels']) await setGot(db, deviceId, ids[name], true);
+	}
 
 	// ---- Inbox ----
 	for (const text of [

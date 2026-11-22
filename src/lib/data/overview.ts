@@ -18,8 +18,10 @@ export const TASK_VIEW_COUNTS_SQL = `
 SELECT
 	(SELECT COUNT(*) FROM projects p JOIN items i ON i.id = p.item_id
 		WHERE i.deleted_at IS NULL AND i.kind = 'project' AND p.status = 'active' AND p.done_at IS NULL) AS projects,
-	(SELECT COUNT(*) FROM items WHERE kind = 'checklist' AND deleted_at IS NULL) AS checklists`;
-export const TASK_VIEW_TABLES = ['items', 'projects'] as const;
+	(SELECT COUNT(*) FROM items WHERE kind = 'checklist' AND deleted_at IS NULL) AS checklists,
+	(SELECT COUNT(*) FROM items i JOIN grocery_items g ON g.item_id = i.id
+		WHERE i.deleted_at IS NULL AND g.cleared_at IS NULL AND g.got_at IS NULL) AS grocery`;
+export const TASK_VIEW_TABLES = ['items', 'projects', 'grocery_items'] as const;
 
 export interface NavCounts {
 	inbox: number;

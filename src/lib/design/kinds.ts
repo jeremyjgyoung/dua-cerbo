@@ -6,7 +6,7 @@ export type AreaId =
 	'today' | 'inbox' | 'tasks' | 'calendar' | 'journal' | 'notes' | 'saved' | 'tags' | 'people';
 
 export type ItemKind =
-	'todo' | 'event' | 'journal' | 'note' | 'saved' | 'capture' | 'project' | 'checklist';
+	'todo' | 'event' | 'journal' | 'note' | 'saved' | 'capture' | 'project' | 'checklist' | 'grocery';
 
 export interface Area {
 	id: AreaId;
@@ -117,6 +117,18 @@ export const KINDS: Kind[] = [
 		timed: false,
 		table: null
 	},
+	// A thing on the grocery list. It lives under Tasks, and it is never a task of a day.
+	{
+		kind: 'grocery',
+		area: 'tasks',
+		noun: 'thing',
+		command: '/grocery',
+		aliases: ['/g'],
+		modeLabel: 'adding to grocery',
+		where: 'Grocery',
+		timed: false,
+		table: 'grocery_items'
+	},
 	// A project is a named list of to-dos. A checklist is a list that is used again and again.
 	// Both live under Tasks. Their commands work when typed, and have no button in the bar.
 	{
@@ -165,7 +177,8 @@ export const TASK_VIEWS: TaskView[] = [
 	{ id: 'week', label: 'Today and week', route: '/tasks', inSidebar: false },
 	{ id: 'projects', label: 'Projects', route: '/tasks/projects', inSidebar: true },
 	{ id: 'checklists', label: 'Checklists', route: '/tasks/checklists', inSidebar: true },
-	{ id: 'habits', label: 'Habits', route: '/tasks/habits', inSidebar: true }
+	{ id: 'habits', label: 'Habits', route: '/tasks/habits', inSidebar: true },
+	{ id: 'grocery', label: 'Grocery', route: '/tasks/grocery', inSidebar: true }
 ];
 
 export const kindOf = (kind: ItemKind): Kind => KINDS.find((k) => k.kind === kind)!;

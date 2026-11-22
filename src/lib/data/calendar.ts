@@ -137,6 +137,7 @@ WHERE c.at >= ? AND c.at < ?
 	AND NOT (c.tbl = 'todos' AND c.col IS 'done_at')
 	AND NOT (c.tbl = 'items' AND c.col IS 'deleted_at')
 	AND NOT ${IS_STEP}
+	AND i.kind <> 'grocery'
 ORDER BY c.at, c.seq`;
 
 export const ACTIVITY_TABLES = ['change_log', 'items'] as const;

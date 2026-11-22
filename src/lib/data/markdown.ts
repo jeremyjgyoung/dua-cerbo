@@ -93,7 +93,8 @@ export const TO_MARKDOWN: Record<ItemKind, (item: ExportItem) => string> = {
 			`# ${item.title}\n`,
 			item.body
 		),
-	checklist: (item) => withBody(header(item, []), `# ${item.title}\n`, item.body)
+	checklist: (item) => withBody(header(item, []), `# ${item.title}\n`, item.body),
+	grocery: (item) => withBody(header(item, []), `- [ ] ${item.title}\n`, item.body)
 };
 
 export const toMarkdown = (item: ExportItem): string => TO_MARKDOWN[item.kind](item);

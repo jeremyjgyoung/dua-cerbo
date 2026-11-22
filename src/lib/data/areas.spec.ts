@@ -201,12 +201,13 @@ describe('saved', () => {
 	it('filters by type, counts each type, and changes the status', async () => {
 		const db = await openTestDb();
 		await seed(db, DEVICE, NOW);
-		expect(await db.query<SavedItemRow>(SAVED_SQL, ['', ''])).toHaveLength(4);
+		// Four things to read or watch, and three recipes.
+		expect(await db.query<SavedItemRow>(SAVED_SQL, ['', ''])).toHaveLength(7);
 		const videos = await db.query<SavedItemRow>(SAVED_SQL, ['video', 'video']);
 		expect(videos.map((v) => v.title)).toEqual(['Talk: local-first software']);
 		const kinds = await db.query<{ media_kind: string; n: number }>(SAVED_KINDS_SQL);
 		expect(Object.fromEntries(kinds.map((k) => [k.media_kind, k.n]))).toEqual({
-			article: 1,
+			article: 4,
 			book: 1,
 			podcast: 1,
 			video: 1

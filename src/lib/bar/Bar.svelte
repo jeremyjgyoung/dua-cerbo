@@ -28,6 +28,8 @@
 	import { CHECKLISTS_SQL } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
 	import { FIND_TODO_SQL } from '#lib/data/tasks.js';
+	import { amountText, parseIngredient } from '#lib/grocery/ingredients.js';
+	import { sectionFor } from '#lib/grocery/sections.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { durationText, shortDay } from '#lib/utils/dates.js';
 	import PersonChip from '#lib/components/PersonChip.svelte';
@@ -107,6 +109,7 @@
 					event: '/event Dinner with Priya 19:00',
 					saved: '/save paste a link, then #tags',
 					capture: '',
+					grocery: '/grocery oat milk x2',
 					project: '/project Name of the project',
 					checklist: '/checklist name of the list, then a day'
 				}[home]
@@ -187,6 +190,11 @@
 		return some.length ? some : COMMAND_KINDS;
 	});
 
+	/** For "/grocery oat milk x2": the thing, with its amount read out of the words. */
+	const thing = $derived(
+		parsed.mode === 'add' && parsed.kind!.kind === 'grocery' ? parseIngredient(parsed.title) : null
+	);
+
 	const dayLabel = $derived.by(() => {
 		if (parsed.day === undefined) return null;
 		if (parsed.day === null) return 'someday';
@@ -231,6 +239,17 @@
 				repeat: p.repeat
 			};
 			const extra = [...p.tags.map((t) => '#' + t), ...p.people.map((x) => '@' + x)].join(' ');
+			if (kind.kind === 'grocery') {
+				if (!thing) return;
+				await actions.addGrocery({ name: thing.name, amount: thing.amount, unit: thing.unit });
+				const amount = amountText(thing.amount, thing.unit);
+				bar.note = {
+					text: `added to Grocery: ${thing.name}${amount ? ' ' + amount : ''}, in ${sectionFor(thing.name)}`,
+					area: kind.area
+				};
+				bar.text = '';
+				return;
+			}
 			if (kind.kind === 'checklist') {
 				// A name that is known uses that checklist. A new name makes a new checklist.
 				bar.text = '';
@@ -342,7 +361,13 @@
 					<span class="quiet">adds a</span>
 					<span class="chip kind">{parsed.isHabit ? 'habit' : kind.noun}</span>
 					<span class="quiet">to {kind.where}:</span>
-					{#if parsed.title}<span class="chip">{parsed.title}</span>{:else}<span class="quiet">
+					{#if thing}
+						<span class="chip">{thing.name}</span>
+						{#if thing.amount !== null}
+							<span class="chip">{amountText(thing.amount, thing.unit)}</span>
+						{/if}
+						<span class="quiet">in {sectionFor(thing.name)}</span>
+					{:else if parsed.title}<span class="chip">{parsed.title}</span>{:else}<span class="quiet">
 							type what it is
 						</span>{/if}
 				{/if}
@@ -419,7 +444,7 @@
 						{k.command}
 					</button>
 				{/each}
-				<span class="end quiet">short forms: /t /n /j /e /s /p /c</span>
+				<span class="end quiet">short forms: /t /g /n /j /e /s /p /c</span>
 			{:else if parsed.mode === 'tag'}
 				<span class="quiet">
 					{tagHits.length ? `${tagHits.length} found` : 'no tag has this name'}

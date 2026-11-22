@@ -15,6 +15,8 @@ export function itemHref(item: { kind: ItemKind; id: string; day?: string | null
 			return resolve('/journal') + (item.day ? `?day=${item.day}` : '');
 		case 'project':
 			return resolve('/tasks/projects/[id]', { id: item.id });
+		case 'grocery':
+			return resolve('/tasks/grocery');
 		case 'checklist':
 			return resolve('/tasks/checklists') + `?list=${item.id}`;
 		default:

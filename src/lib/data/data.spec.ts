@@ -158,7 +158,7 @@ describe('with the sample data', () => {
 
 	it('the sidebar counts are right', async () => {
 		const [counts] = await db.query<NavCounts>(NAV_COUNTS_SQL);
-		expect(counts).toEqual({ inbox: 3, tasks: 9, notes: 5, saved: 4 });
+		expect(counts).toEqual({ inbox: 3, tasks: 9, notes: 5, saved: 7 });
 	});
 });
 
