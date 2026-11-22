@@ -14,6 +14,7 @@
 		GROUPS_SQL,
 		THINGS_SQL,
 		inGroups,
+		lastUseDay,
 		oftenLeftOut,
 		type ChecklistRow,
 		type GroupRow,
@@ -30,7 +31,10 @@
 
 	// The selected checklist is in the address, so the back button works.
 	const picked = $derived(page.url.searchParams.get('list'));
-	const selected = $derived(lists.rows.find((l) => l.id === picked) ?? lists.rows[0]);
+	// With no checklist in the address, the first one shows. With one that is not there
+	// (it was deleted), the screen says so: it must not show another list in its place.
+	const selected = $derived(picked ? lists.rows.find((l) => l.id === picked) : lists.rows[0]);
+	const gone = $derived(!!picked && lists.ready && !selected);
 	const selectedId = $derived(selected?.id ?? '');
 	const groups = liveQuery<GroupRow>(GROUPS_SQL, () => [selectedId], CHECKLIST_TABLES);
 	const things = liveQuery<ThingRow>(THINGS_SQL, () => [selectedId], CHECKLIST_TABLES);
@@ -43,7 +47,7 @@
 	const times = (n: number) =>
 		n === 0 ? 'not used yet' : n === 1 ? 'used once' : `used ${n} times`;
 	const lastText = (l: ChecklistRow) => {
-		const day = l.last_use_day ?? (l.last_use_at ? toDay(new Date(l.last_use_at)) : null);
+		const day = lastUseDay(l, (ms) => toDay(new Date(ms)));
 		if (!day) return '';
 		// A use that is still to come is the next one, not the last one.
 		return day > today ? ` · next ${dateText(day)}` : ` · last ${dateText(day)}`;
@@ -66,10 +70,12 @@
 		(document.getElementById('c-name') as HTMLInputElement | null)?.select();
 	}
 	async function copy() {
+		if (!selected) return;
 		const id = await actions.copyChecklist(selectedId, `${selected.title}, a copy`);
 		await goto(hrefFor(id));
 	}
 	async function remove() {
+		if (!selected) return;
 		if (!confirm(`Delete the checklist "${selected.title}"? The to-dos made from it stay.`)) return;
 		await actions.deleteItem(selectedId);
 		await goto(resolve('/tasks/checklists'));
@@ -80,7 +86,7 @@
 	};
 	function saveName(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
-		if (value && value !== selected.title) void actions.updateItem(selectedId, { title: value });
+		if (value && value !== selected?.title) void actions.updateItem(selectedId, { title: value });
 	}
 	function saveThing(t: ThingRow, field: 'name' | 'note', e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
@@ -424,6 +430,14 @@
 					</span>
 				</div>
 			{/if}
+		{:else if gone}
+			<Panel area="tasks" title="checklist / the list itself">
+				<p class="empty">
+					That checklist is gone: it was deleted. The to-dos that were made from it are still on
+					Tasks.
+					<a href={resolve('/tasks/checklists')}>See the checklists you have</a>
+				</p>
+			</Panel>
 		{/if}
 	</div>
 </div>

@@ -36,6 +36,7 @@
 	let tagText = $state('');
 	let repeat = $state(page.url.searchParams.get('repeat') ?? '');
 	let saving = $state(false);
+	let problem = $state('');
 	// A checklist can give the steps. The to-do is then a use of that checklist.
 	const checklists = liveQuery<ChecklistRow>(CHECKLISTS_SQL, () => [], CHECKLIST_TABLES);
 	let listId = $state('');
@@ -120,6 +121,7 @@
 		const name = title.trim();
 		if (!name || saving) return;
 		saving = true;
+		problem = '';
 		if (fromList && !isHabit) {
 			// A to-do made from a checklist: its steps are the things, and typed steps are added for this time.
 			const useId = await actions.useChecklist(fromList.id, {
@@ -128,11 +130,18 @@
 				time: time || null,
 				projectId: project?.id
 			});
-			if (!useId) return;
+			if (!useId) {
+				// The checklist has no things, or it was deleted in another tab.
+				saving = false;
+				problem = `${fromList.title} has nothing on it, so there are no steps to copy.`;
+				return;
+			}
 			if (tags.length || estimate) {
+				// Tags typed here are added to the ones the checklist gives. They do not replace them.
+				const fromTags = (fromList.tags ?? '').split(' ').filter(Boolean);
 				await actions.updateTodo(useId, {
 					duration_min: Number(estimate) || undefined,
-					tags: tags.length ? tags : undefined
+					tags: tags.length ? [...new Set([...fromTags, ...tags])] : undefined
 				});
 			}
 			const extra = draft.trim() ? [...steps, draft.trim()] : steps;
@@ -307,6 +316,7 @@
 										class:solid={c.id === listId}
 										class:quiet={c.id !== listId}
 										aria-pressed={c.id === listId}
+										disabled={c.things === 0}
 										onclick={() => pickList(c.id)}
 									>
 										{c.title} · {c.things}
@@ -319,6 +329,7 @@
 			{/if}
 
 			<p class="where"><span class="square" aria-hidden="true"></span>{where}{stepLine}</p>
+			{#if problem}<p class="where" role="alert">{problem}</p>{/if}
 
 			<div class="buttons">
 				<button type="submit" class="btn solid" disabled={title.trim() === '' || saving}>

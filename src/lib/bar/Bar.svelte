@@ -309,6 +309,12 @@
 						time: p.time
 					});
 					if (id) await goto(resolve('/tasks/checklists/use/[id]', { id }));
+					else {
+						bar.note = {
+							text: `${checklist.title} has nothing on it yet, so it was not used`,
+							area: 'tasks'
+						};
+					}
 				} else {
 					const id = await actions.addChecklist({ title: p.title, tags: p.tags });
 					await goto(resolve('/tasks/checklists') + `?list=${id}`);

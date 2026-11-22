@@ -15,6 +15,7 @@ import {
 	copyChecklist,
 	decide,
 	inGroups,
+	lastUseDay,
 	leaveOut,
 	moveThing,
 	oftenLeftOut,
@@ -37,6 +38,10 @@ import {
 	TODAY_SQL,
 	USES_OPEN_SQL,
 	addStep,
+	canHoldSteps,
+	deleteItem,
+	nestOut,
+	nestUnder,
 	setDone,
 	stepsParams,
 	todayParams,
@@ -253,6 +258,129 @@ describe('using a checklist', () => {
 		// "Keep it" stops the question.
 		await updateThing(db, DEVICE, id, lock.id, { kept: true });
 		expect(oftenLeftOut(await thingsOf(db, id))).toBeNull();
+	});
+});
+
+describe('a checklist in use, at its edges', () => {
+	it('can start with things left out, the same as leaving them out afterwards', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const things = await thingsOf(db, id);
+		const wetsuit = things.find((t) => t.name === 'Wetsuit')!;
+
+		const a = (await useChecklist(db, DEVICE, id, { title: 'Bali trip', skip: [wetsuit.id] }))!;
+		const b = (await useChecklist(db, DEVICE, id, {}))!;
+		await leaveOut(db, DEVICE, (await run(db, b)).find((s) => s.title === 'Wetsuit')!.id);
+
+		const shape = (rows: RunStep[]) =>
+			rows.map((s) => [s.title, s.group_name, s.deleted_at !== null, s.thing_id]);
+		expect(shape(await run(db, a))).toEqual(shape(await run(db, b)));
+		expect((await one(db, a)).title).toBe('Bali trip');
+		expect((await one(db, a)).steps).toBe(4);
+		// The thing counts as offered and left out, so the checklist can ask about it.
+		expect((await thingsOf(db, id)).find((t) => t.name === 'Wetsuit')).toMatchObject({
+			offered: 2,
+			left_out: 2
+		});
+		// It can be put back.
+		await putBack(db, DEVICE, (await run(db, a)).find((s) => s.title === 'Wetsuit')!.id);
+		expect((await one(db, a)).steps).toBe(5);
+	});
+
+	it('is not made when there is nothing to do', async () => {
+		const db = await openTestDb();
+		const empty = await addChecklist(db, DEVICE, { title: 'Empty', at: NOW });
+		expect(await useChecklist(db, DEVICE, empty, {})).toBeNull();
+		const id = await surfDay(db);
+		const all = (await thingsOf(db, id)).map((t) => t.id);
+		expect(await useChecklist(db, DEVICE, id, { skip: all })).toBeNull();
+		expect((await list(db, id)).uses).toBe(0);
+		expect((await list(db, empty)).uses).toBe(0);
+	});
+
+	it('takes a choice back when the change it was about is undone', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const use = (await useChecklist(db, DEVICE, id, {}))!;
+		const leash = (await run(db, use)).find((s) => s.title === 'Leash')!;
+
+		// Left out, then "take it off the checklist", then put back after all.
+		await leaveOut(db, DEVICE, leash.id);
+		await decide(db, DEVICE, leash.id, 'list');
+		expect(names(await thingsOf(db, id))).not.toContain('Leash');
+		await putBack(db, DEVICE, leash.id);
+		expect(names(await thingsOf(db, id))).toContain('Leash');
+		expect((await run(db, use)).find((s) => s.id === leash.id)!.decision).toBeNull();
+		expect((await list(db, id)).body).toContain('- Leash');
+
+		// Added, then "add it to the checklist", then left out after all.
+		const wax = (await addForThisTime(db, DEVICE, use, 'Wax', 'Board and gear'))!;
+		await decide(db, DEVICE, wax, 'list');
+		expect(names(await thingsOf(db, id))).toContain('Wax');
+		await leaveOut(db, DEVICE, wax);
+		expect(names(await thingsOf(db, id))).not.toContain('Wax');
+		expect(runChanges(await run(db, use))).toEqual([]);
+
+		// Leaving a thing of the checklist out keeps the choice that is made about it afterwards.
+		await leaveOut(db, DEVICE, leash.id);
+		await decide(db, DEVICE, leash.id, 'once');
+		expect((await run(db, use)).find((s) => s.id === leash.id)!.decision).toBe('once');
+	});
+
+	it('shows steps that were added on Tasks, and keeps its steps flat', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const use = (await useChecklist(db, DEVICE, id, {}))!;
+		const [board, leash] = await run(db, use);
+
+		// "Add a step" on the to-do: it is on the use screen too, as a thing added this time.
+		const extra = (await addStep(db, DEVICE, use, 'Sunscreen', NOW + 1000))!;
+		const steps = await run(db, use);
+		expect(steps.map((s) => s.title)).toContain('Sunscreen');
+		expect(steps.filter((s) => s.deleted_at === null)).toHaveLength((await one(db, use)).steps);
+		expect(runChanges(steps).map((c) => [c.step.title, c.kind])).toEqual([['Sunscreen', 'added']]);
+		// It can go on the checklist like any other added thing.
+		await decide(db, DEVICE, extra, 'list');
+		expect(names(await thingsOf(db, id))).toContain('Sunscreen');
+		await decide(db, DEVICE, extra, null);
+		expect(names(await thingsOf(db, id))).not.toContain('Sunscreen');
+
+		// A step of a use takes no steps, and is not moved under another step or out of the use.
+		expect(await canHoldSteps(db, board.id)).toBe(false);
+		expect(await addStep(db, DEVICE, board.id, 'Wax it')).toBeNull();
+		expect(await nestUnder(db, DEVICE, leash.id, board.id)).toBe(false);
+		expect(await nestOut(db, DEVICE, leash.id)).toBe(false);
+		expect((await run(db, use)).map((s) => s.title)).toContain('Leash');
+	});
+
+	it('lives on when its checklist is deleted, and no longer changes it', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const use = (await useChecklist(db, DEVICE, id, {}))!;
+		expect((await one(db, use)).checklist).toBe('Surf day');
+		await deleteItem(db, DEVICE, id);
+
+		const todo = await one(db, use);
+		expect([todo.checklist, todo.checklist_id]).toEqual([null, id]);
+		const leash = (await run(db, use)).find((s) => s.title === 'Leash')!;
+		await leaveOut(db, DEVICE, leash.id);
+		await decide(db, DEVICE, leash.id, 'list');
+		expect(names(await thingsOf(db, id))).toContain('Leash');
+		expect((await run(db, use)).find((s) => s.id === leash.id)!.decision).toBeNull();
+		// Ticking and putting back still work.
+		await putBack(db, DEVICE, leash.id);
+		await setDone(db, DEVICE, use, true);
+		expect((await one(db, use)).done_at).not.toBeNull();
+	});
+
+	it('counts a use with no day by the day it was made', () => {
+		const dayOf = (ms: number) => (ms >= NOW ? TODAY : '2026-11-10');
+		expect(lastUseDay({ last_use_at: null, last_use_day: null }, dayOf)).toBeNull();
+		expect(lastUseDay({ last_use_at: NOW, last_use_day: null }, dayOf)).toBe(TODAY);
+		// An older use has a day, the newest has none: the newest is the last use.
+		expect(lastUseDay({ last_use_at: NOW, last_use_day: '2026-11-14' }, dayOf)).toBe(TODAY);
+		// A use that is planned for a later day is the one to show.
+		expect(lastUseDay({ last_use_at: NOW, last_use_day: '2026-11-28' }, dayOf)).toBe('2026-11-28');
 	});
 });
 

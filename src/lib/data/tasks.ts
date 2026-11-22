@@ -66,7 +66,8 @@ SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at,
 	t.project_id, t.section_id,
 	(SELECT pr.title FROM items pr WHERE pr.id = t.project_id AND pr.deleted_at IS NULL) AS project,
 	(SELECT u.checklist_id FROM checklist_uses u WHERE u.todo_id = i.id) AS checklist_id,
-	(SELECT cl.title FROM checklist_uses u JOIN items cl ON cl.id = u.checklist_id WHERE u.todo_id = i.id) AS checklist
+	(SELECT cl.title FROM checklist_uses u JOIN items cl ON cl.id = u.checklist_id
+		WHERE u.todo_id = i.id AND cl.deleted_at IS NULL) AS checklist
 FROM items i JOIN todos t ON t.item_id = i.id
 WHERE i.deleted_at IS NULL`;
 const SELECT = `${COLUMNS} AND i.kind = 'todo'`;
@@ -338,7 +339,7 @@ export async function addStep(
 ): Promise<string | null> {
 	const name = title.trim();
 	if (!name) return null;
-	if ((await levelOf(db, parentId)) >= MAX_LEVELS - 1) return null;
+	if (!(await canHoldSteps(db, parentId))) return null;
 	const tx = new Tx(deviceId, at);
 	const id = newId(at);
 	tx.insert(
@@ -356,10 +357,24 @@ export async function addStep(
 	return id;
 }
 
-/** True when a to-do can take a step: it exists and is not at the deepest level. */
+const STEP_OF_USE_SQL = `
+SELECT 1 AS ok FROM items i JOIN checklist_uses u ON u.todo_id = i.parent_id WHERE i.id = ?`;
+
+/**
+ * True for a step of a to-do that was made from a checklist. Such steps stay flat, one for
+ * each thing: no steps under them, and they are not moved in or out.
+ */
+async function isStepOfUse(db: Db, id: string): Promise<boolean> {
+	return (await db.query(STEP_OF_USE_SQL, [id])).length > 0;
+}
+
+/**
+ * True when a to-do can take a step: it exists, is not at the deepest level, and is not a
+ * step of a checklist in use.
+ */
 export async function canHoldSteps(db: Db, id: string): Promise<boolean> {
 	const level = await levelOf(db, id);
-	return level >= 0 && level < MAX_LEVELS - 1;
+	return level >= 0 && level < MAX_LEVELS - 1 && !(await isStepOfUse(db, id));
 }
 
 /** Call after a new open step was put under `parentId`: it places the step last and opens the to-dos above. */
@@ -381,7 +396,7 @@ export async function settleNewStep(
 /**
  * Moves a to-do under another to-do, as its last step. It then follows that to-do's day.
  * Returns false, and changes nothing, when that would go deeper than three levels,
- * or would put a to-do under itself.
+ * would put a to-do under itself, or would move a step of a checklist in use.
  */
 export async function nestUnder(
 	db: Db,
@@ -390,6 +405,7 @@ export async function nestUnder(
 	parentId: string
 ): Promise<boolean> {
 	if (id === parentId) return false;
+	if ((await isStepOfUse(db, id)) || (await isStepOfUse(db, parentId))) return false;
 	const down = await db.query<Knot>(DOWN_SQL, [id]);
 	if (down.length === 0 || down.some((k) => k.id === parentId)) return false;
 	const height = Math.max(...down.map((k) => k.level));
@@ -420,6 +436,7 @@ export async function nestUnder(
 export async function nestOut(db: Db, deviceId: string, id: string): Promise<boolean> {
 	const up = await db.query<Knot>(UP_SQL, [id]);
 	if (up.length < 2) return false;
+	if (await isStepOfUse(db, id)) return false;
 	const parent = up[1];
 	const tx = new Tx(deviceId);
 	tx.update('items', { id }, { parent_id: parent.parent_id }, id);

@@ -51,6 +51,20 @@ export const CHECKLIST_TABLES = [
 	'tags'
 ] as const;
 
+/**
+ * The day of the use that counts as the last one: the latest day a use has, or the day the
+ * newest use was made, whichever is later. A use with no day counts by when it was made.
+ * `dayOf` turns a moment into a day.
+ */
+export function lastUseDay(
+	l: Pick<ChecklistRow, 'last_use_at' | 'last_use_day'>,
+	dayOf: (ms: number) => Day
+): Day | null {
+	const made = l.last_use_at ? dayOf(l.last_use_at) : null;
+	if (!l.last_use_day) return made;
+	return made && made > l.last_use_day ? made : l.last_use_day;
+}
+
 /** Every checklist, the most used first. */
 export const CHECKLISTS_SQL = `${SELECT} ORDER BY uses DESC, i.created_at, i.n`;
 export const CHECKLIST_SQL = `${SELECT} AND i.id = ?`;
@@ -397,12 +411,15 @@ export interface UseOptions {
 	title?: string;
 	projectId?: string | null;
 	sectionId?: string | null;
+	/** Things (by ID) that are not needed this time. They are there as "left out this time". */
+	skip?: string[];
 	at?: number;
 }
 
 /**
  * Makes a to-do from a checklist, with one step for each thing, in one write.
- * Returns the ID of the to-do, or null when there is no such checklist.
+ * Returns the ID of the to-do, or null when there is no such checklist, or no thing to do
+ * (the checklist is empty, or every thing was skipped).
  */
 export async function useChecklist(
 	db: Db,
@@ -414,6 +431,8 @@ export async function useChecklist(
 	if (!list) return null;
 	const groups = await db.query<GroupRow>(GROUPS_SQL, [checklistId]);
 	const things = await db.query<ThingRow>(THINGS_SQL, [checklistId]);
+	const skip = new Set(opt.skip ?? []);
+	if (!things.some((t) => !skip.has(t.id))) return null;
 	const at = opt.at ?? Date.now();
 	const tx = new Tx(deviceId, at);
 	const id = newId(at);
@@ -447,7 +466,17 @@ export async function useChecklist(
 			const stepId = newId(at + n);
 			tx.insert(
 				'items',
-				{ id: stepId, kind: 'todo', title: t.name, parent_id: id, created_at: at, updated_at: at },
+				{
+					id: stepId,
+					kind: 'todo',
+					title: t.name,
+					parent_id: id,
+					created_at: at,
+					updated_at: at,
+					// A thing that is not needed this time is there, left out: it can be put back,
+					// and it counts when the checklist asks if the thing is still wanted.
+					deleted_at: skip.has(t.id) ? at : undefined
+				},
 				stepId
 			);
 			tx.insert('todos', { item_id: stepId, position: n }, stepId);
@@ -478,14 +507,18 @@ export interface RunStep {
 	decided_thing_id: string | null;
 }
 
-/** Every step of one use, the left-out ones too, in the order of the checklist. */
+/**
+ * Every step of one use, the left-out ones too, in the order of the checklist.
+ * The steps are the to-dos under the use. A step that was added on Tasks has no row in
+ * `checklist_steps`: it reads as a thing added for this time, in no group.
+ */
 export const RUN_SQL = `
-SELECT s.todo_id AS id, i.title, t.done_at, i.deleted_at, t.position,
-	s.thing_id, s.group_name, s.decision, s.decided_thing_id
-FROM checklist_steps s
-JOIN items i ON i.id = s.todo_id
-JOIN todos t ON t.item_id = s.todo_id
-WHERE s.use_id = ?
+SELECT i.id, i.title, t.done_at, i.deleted_at, t.position,
+	s.thing_id, COALESCE(s.group_name, '') AS group_name, s.decision, s.decided_thing_id
+FROM items i
+JOIN todos t ON t.item_id = i.id
+LEFT JOIN checklist_steps s ON s.todo_id = i.id
+WHERE i.parent_id = ? AND i.kind = 'todo'
 ORDER BY t.position, i.created_at, i.n`;
 
 export const RUN_TABLES = ['items', 'todos', 'checklist_steps', 'checklist_uses'] as const;
@@ -520,21 +553,76 @@ export function runChanges(steps: readonly RunStep[]): RunChange[] {
 	return out;
 }
 
+interface UseOf {
+	use_id: string;
+	checklist_id: string;
+	/** 0 when the checklist was deleted. The use lives on, and no longer changes the checklist. */
+	live: number;
+}
+
+/** The use a step belongs to: the to-do above it, when that to-do was made from a checklist. */
 const useOf = async (db: Db, stepId: string) =>
 	(
-		await db.query<{ use_id: string; checklist_id: string }>(
-			`SELECT s.use_id, u.checklist_id FROM checklist_steps s JOIN checklist_uses u ON u.todo_id = s.use_id WHERE s.todo_id = ?`,
+		await db.query<UseOf>(
+			`SELECT i.parent_id AS use_id, u.checklist_id, (cl.deleted_at IS NULL) AS live
+			FROM items i
+			JOIN checklist_uses u ON u.todo_id = i.parent_id
+			JOIN items cl ON cl.id = u.checklist_id
+			WHERE i.id = ? AND i.kind = 'todo'`,
 			[stepId]
 		)
 	)[0];
+
+const stepOf = async (db: Db, useId: string, stepId: string) =>
+	(await db.query<RunStep>(RUN_SQL, [useId])).find((s) => s.id === stepId);
+
+/**
+ * Takes back what the choice "the checklist changes too" did for a step: the thing it put on
+ * the checklist comes off, or the thing it took off comes back.
+ */
+function takeBack(tx: Tx, step: RunStep, checklistId: string): void {
+	if (step.decision !== 'list') return;
+	if (step.decided_thing_id) {
+		tx.update(
+			'checklist_things',
+			{ id: step.decided_thing_id },
+			{ deleted_at: tx.at },
+			checklistId
+		);
+	} else if (step.thing_id) {
+		tx.update('checklist_things', { id: step.thing_id }, { deleted_at: null }, checklistId);
+	}
+}
+
+/**
+ * A step that is left out or put back is no longer the change a choice was made about
+ * (see `runChanges`), so the choice goes, and with it what it did to the checklist.
+ * Without this the checklist stayed changed with no way to undo it.
+ */
+function dropChoice(tx: Tx, step: RunStep | undefined, use: UseOf): boolean {
+	if (!step?.decision) return false;
+	takeBack(tx, step, use.checklist_id);
+	tx.update(
+		'checklist_steps',
+		{ todo_id: step.id },
+		{ decision: null, decided_thing_id: null },
+		step.id
+	);
+	return step.decision === 'list';
+}
 
 /** Leaves a thing out of this use. If it was the last open one, the to-do is done. */
 export async function leaveOut(db: Db, deviceId: string, stepId: string): Promise<void> {
 	const use = await useOf(db, stepId);
 	if (!use) return;
+	const step = await stepOf(db, use.use_id, stepId);
 	const tx = new Tx(deviceId);
 	tx.update('items', { id: stepId }, { deleted_at: tx.at }, stepId);
+	// Only a thing that was added this time loses its choice here: for a thing of the
+	// checklist, being left out is the change the choice is about.
+	const changed = step?.thing_id === null && dropChoice(tx, step, use);
 	await tx.commit(db);
+	if (changed) await refreshBody(db, deviceId, use.checklist_id);
 	await closeIfComplete(db, deviceId, use.use_id);
 }
 
@@ -542,14 +630,13 @@ export async function leaveOut(db: Db, deviceId: string, stepId: string): Promis
 export async function putBack(db: Db, deviceId: string, stepId: string): Promise<void> {
 	const use = await useOf(db, stepId);
 	if (!use) return;
+	const step = await stepOf(db, use.use_id, stepId);
 	const tx = new Tx(deviceId);
 	tx.update('items', { id: stepId }, { deleted_at: null }, stepId);
-	const step = await db.query<{ done_at: number | null }>(
-		'SELECT done_at FROM todos WHERE item_id = ?',
-		[stepId]
-	);
-	if (step[0]?.done_at === null) await reopenFrom(db, tx, use.use_id);
+	const changed = step?.thing_id !== null && dropChoice(tx, step, use);
+	if (step?.done_at === null) await reopenFrom(db, tx, use.use_id);
 	await tx.commit(db);
+	if (changed) await refreshBody(db, deviceId, use.checklist_id);
 }
 
 /** Adds a thing to this use only. It goes last in the group it is given. */
@@ -595,32 +682,22 @@ export async function decide(
 	choice: 'list' | 'once' | null
 ): Promise<void> {
 	const use = await useOf(db, stepId);
-	const step = (await db.query<RunStep>(RUN_SQL, [use?.use_id ?? ''])).find((s) => s.id === stepId);
-	if (!use || !step) return;
+	// A checklist that was deleted is not changed any more.
+	if (!use || !use.live) return;
+	const step = await stepOf(db, use.use_id, stepId);
+	if (!step) return;
 	const tx = new Tx(deviceId);
-	const patch: { decision: typeof choice; decided_thing_id?: string | null } = { decision: choice };
+	let decidedThing: string | null = null;
 
 	// First take back what an earlier "list" choice did.
-	if (step.decision === 'list') {
-		if (step.decided_thing_id) {
-			tx.update(
-				'checklist_things',
-				{ id: step.decided_thing_id },
-				{ deleted_at: tx.at },
-				use.checklist_id
-			);
-			patch.decided_thing_id = null;
-		} else if (step.thing_id) {
-			tx.update('checklist_things', { id: step.thing_id }, { deleted_at: null }, use.checklist_id);
-		}
-	}
+	takeBack(tx, step, use.checklist_id);
 	if (choice === 'list') {
 		if (step.thing_id === null) {
 			const group = await db.query<{ id: string }>(
 				'SELECT id FROM checklist_groups WHERE checklist_id = ? AND name = ? AND deleted_at IS NULL',
 				[use.checklist_id, step.group_name]
 			);
-			patch.decided_thing_id = await insertThing(
+			decidedThing = await insertThing(
 				db,
 				tx,
 				use.checklist_id,
@@ -632,7 +709,18 @@ export async function decide(
 			tx.update('checklist_things', { id: step.thing_id }, { deleted_at: tx.at }, use.checklist_id);
 		}
 	}
-	tx.update('checklist_steps', { todo_id: stepId }, patch, stepId);
+	// A step that was added on Tasks has no row yet.
+	tx.upsert(
+		'checklist_steps',
+		{ todo_id: stepId },
+		{
+			use_id: use.use_id,
+			group_name: step.group_name,
+			decision: choice,
+			decided_thing_id: decidedThing
+		},
+		stepId
+	);
 	await tx.commit(db);
 	await refreshBody(db, deviceId, use.checklist_id);
 }

@@ -72,8 +72,9 @@
 				? 'On the checklist from now on.'
 				: 'Off the checklist from now on.'
 			: 'Only this time. The checklist stays as it was.';
+	// `checklist` is the name of the checklist, and null once the checklist was deleted.
 	const listHref = $derived(
-		resolve('/tasks/checklists') + (todo?.checklist_id ? `?list=${todo.checklist_id}` : '')
+		resolve('/tasks/checklists') + (todo?.checklist ? `?list=${todo.checklist_id}` : '')
 	);
 </script>
 
@@ -179,7 +180,11 @@
 								</span>
 							</span>
 						</div>
-						{#if c.step.decision}
+						{#if !todo.checklist}
+							<div class="decided">
+								<span>The checklist is gone, so this is for this time only.</span>
+							</div>
+						{:else if c.step.decision}
 							<div class="decided">
 								<span>{result(c)}</span>
 								<button
