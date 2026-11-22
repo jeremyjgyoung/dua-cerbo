@@ -4,6 +4,7 @@
 
 import type { ItemKind } from '#lib/design/kinds.js';
 import { shortDay, toMinutes, type Day } from '#lib/utils/dates.js';
+import { IS_STEP } from './tasks';
 
 // ---- plan ----
 
@@ -34,7 +35,7 @@ export interface PlanTodoRow {
 export const PLAN_TODOS_SQL = `
 SELECT i.id, i.title, t.due_day, t.due_time, t.duration_min, t.done_at
 FROM items i JOIN todos t ON t.item_id = i.id
-WHERE i.deleted_at IS NULL AND t.repeat IS NULL AND t.due_day >= ? AND t.due_day <= ?
+WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.due_day >= ? AND t.due_day <= ?
 ORDER BY t.due_day, t.due_time`;
 
 export const PLAN_TABLES = ['items', 'events', 'todos'] as const;
@@ -135,6 +136,7 @@ WHERE c.at >= ? AND c.at < ?
 	AND c.tbl <> 'habit_days'
 	AND NOT (c.tbl = 'todos' AND c.col IS 'done_at')
 	AND NOT (c.tbl = 'items' AND c.col IS 'deleted_at')
+	AND NOT ${IS_STEP}
 ORDER BY c.at, c.seq`;
 
 export const ACTIVITY_TABLES = ['change_log', 'items'] as const;

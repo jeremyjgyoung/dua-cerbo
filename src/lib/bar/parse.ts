@@ -40,6 +40,11 @@ export interface Parsed {
 	isHabit: boolean;
 	/** In add mode: the text after the command. Used when the mode is changed by a button. */
 	rest: string;
+	/**
+	 * For a to-do: the words after ">", which name the to-do it goes under as a step.
+	 * "/to-do sketch the tables > draft the data model".
+	 */
+	under: string | null;
 	/** The words as typed that were read as an estimate, time, day or repeat rule. */
 	words: { duration?: string; time?: string; day?: string; repeat?: string };
 }
@@ -53,6 +58,7 @@ const REPEAT =
 const DAY =
 	/(^|\s)(today|tomorrow|someday|mon(?:day)?|tue(?:sday)?|wed(?:nesday)?|thu(?:rsday)?|fri(?:day)?|sat(?:urday)?|sun(?:day)?)(?=\s|$)/i;
 const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const UNDER = /\s>\s*([^>]*\S)\s*$/;
 
 const blank = (mode: BarMode): Parsed => ({
 	mode,
@@ -70,6 +76,7 @@ const blank = (mode: BarMode): Parsed => ({
 	repeatLabel: null,
 	isHabit: false,
 	rest: '',
+	under: null,
 	words: {}
 });
 
@@ -110,6 +117,15 @@ export function parseBar(
 	out.kind = kind;
 	out.rest = t.slice(first.length).trim();
 	let rest = ' ' + out.rest;
+
+	if (kind.kind === 'todo') {
+		// Everything after the last ">" names the to-do this one goes under.
+		const u = UNDER.exec(rest);
+		if (u) {
+			out.under = u[1].replace(/\s+/g, ' ').trim().toLowerCase();
+			rest = rest.slice(0, u.index);
+		}
+	}
 
 	for (const m of rest.matchAll(TAG)) out.tags.push(m[2].toLowerCase());
 	rest = rest.replace(TAG, ' ');

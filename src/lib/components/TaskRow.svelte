@@ -3,6 +3,7 @@
 	import { actions } from '#lib/actions.js';
 	import type { TodoRow } from '#lib/data/tasks.js';
 	import { splitWords } from '#lib/data/refs.js';
+	import { stepCount } from '#lib/data/tree.js';
 	import { clockTime, durationText, shortDay } from '#lib/utils/dates.js';
 	import Check from './Check.svelte';
 	import PersonChip from './PersonChip.svelte';
@@ -12,7 +13,12 @@
 		href = undefined,
 		selected = false,
 		fresh = false,
-		showDay = false
+		showDay = false,
+		tree = false,
+		depth = 0,
+		hasSteps = false,
+		open = false,
+		ontoggle = undefined
 	}: {
 		todo: TodoRow;
 		/** Where the title links to. */
@@ -22,6 +28,14 @@
 		fresh?: boolean;
 		/** Show the day with the time, for lists that span several days. */
 		showDay?: boolean;
+		/** The row is in a list that shows steps: it keeps room for the arrow that opens them. */
+		tree?: boolean;
+		/** 0 for a to-do at the top of the list, 1 for a step, 2 for a step of a step. */
+		depth?: number;
+		hasSteps?: boolean;
+		/** Its steps are shown under it. */
+		open?: boolean;
+		ontoggle?: () => void;
 	} = $props();
 
 	const done = $derived(todo.done_at !== null);
@@ -34,19 +48,62 @@
 		return day || 'no time';
 	});
 	const placed = $derived(!done && todo.due_time !== null);
+	const count = $derived(stepCount(todo));
+	// A step has no time of its own unless it was given a day.
+	const plain = $derived(depth > 0 && !done && !todo.due_day);
 </script>
 
-<div class="row" class:done class:selected class:fresh>
+<div
+	class="row"
+	class:done
+	class:selected
+	class:fresh
+	class:step={depth > 0}
+	data-todo={todo.id}
+	style:padding-left={depth > 0 ? `${14 + depth * 28}px` : undefined}
+>
+	{#if tree}
+		{#if hasSteps}
+			<button
+				type="button"
+				class="caret"
+				aria-expanded={open}
+				aria-label={`${open ? 'Hide' : 'Show'} the steps of ${todo.title}`}
+				onclick={ontoggle}
+			>
+				<svg
+					class:open
+					aria-hidden="true"
+					width="12"
+					height="12"
+					viewBox="0 0 12 12"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="1.8"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+				>
+					<path d="M4 2l4 4-4 4" />
+				</svg>
+			</button>
+		{:else}
+			<span class="caret" aria-hidden="true"></span>
+		{/if}
+	{/if}
 	<Check
 		checked={done}
 		label={`Done: ${todo.title}`}
 		onchange={(c: boolean) => void actions.setDone(todo.id, c)}
 	/>
-	{#if href}
-		<a class="title" {href} aria-current={selected ? 'true' : undefined}>{todo.title}</a>
-	{:else}
-		<span class="title">{todo.title}</span>
-	{/if}
+	<span class="what">
+		{#if href}
+			<a class="title" {href} aria-current={selected ? 'true' : undefined}>{todo.title}</a>
+		{:else}
+			<span class="title">{todo.title}</span>
+		{/if}
+		{#if count}<span class="count mono">{count}</span>{/if}
+		{#if depth === 0 && todo.step_of}<span class="of">in {todo.step_of}</span>{/if}
+	</span>
 	{#if tags.length || people.length}
 		<span class="tags mono">
 			{#each tags as t (t)}<span>#{t}</span>{/each}
@@ -54,7 +111,7 @@
 		</span>
 	{/if}
 	<span class="est mono">{todo.duration_min ? durationText(todo.duration_min) : ''}</span>
-	<span class="slot mono" class:placed class:wide={showDay}>{slot}</span>
+	<span class="slot mono" class:placed class:wide={showDay} class:plain>{plain ? '' : slot}</span>
 </div>
 
 <style>
@@ -70,11 +127,45 @@
 	.row.fresh {
 		background: var(--tasks-wash);
 	}
-	.title {
+	.row.step {
+		min-height: 40px;
+	}
+	.caret {
+		flex: 0 0 28px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 34px;
+		margin: 0 -6px 0 -8px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-xs);
+		background: none;
+		color: var(--ink-2);
+	}
+	.caret svg {
+		transition: none;
+	}
+	.caret svg.open {
+		transform: rotate(90deg);
+	}
+	.what {
 		flex: 1;
 		min-width: 0;
+	}
+	.title {
 		color: inherit;
 		text-decoration: none;
+	}
+	.count,
+	.of {
+		margin-left: 6px;
+		font-size: 12px;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.done .title {
+		text-decoration: line-through;
 	}
 	a.title:hover {
 		text-decoration: underline;
@@ -84,9 +175,6 @@
 	}
 	.done {
 		color: var(--muted);
-	}
-	.done .title {
-		text-decoration: line-through;
 	}
 	.tags {
 		display: inline-flex;
@@ -123,11 +211,14 @@
 		background: var(--calendar-tint);
 		color: var(--calendar-dark);
 	}
-	.done .slot {
+	.done .slot,
+	.slot.plain {
 		border-color: transparent;
 	}
 	@media (max-width: 560px) {
-		.tags {
+		.tags,
+		.est:empty,
+		.slot.plain {
 			display: none;
 		}
 	}

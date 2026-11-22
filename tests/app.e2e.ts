@@ -103,6 +103,43 @@ test('ticking a to-do marks it done and a deep link loads directly', async ({ pa
 	await expect(page.getByText(/2 done today/)).toBeVisible();
 });
 
+test('steps sit under a to-do, and the last tick ticks the to-do too', async ({ page }) => {
+	await open(page, '/tasks');
+	const today = page.locator('section', {
+		has: page.getByRole('heading', { name: 'tasks / today' })
+	});
+	// The sample to-do with steps shows them, with a count.
+	await expect(today.getByText('1 of 3')).toBeVisible({ timeout: 20_000 });
+	await expect(today.getByRole('link', { name: 'Sketch the tables' })).toBeVisible();
+
+	// Add a step in the panel of the selected to-do.
+	await today.getByRole('link', { name: 'Book dentist appointment' }).click();
+	await expect(page.locator('#d-title')).toHaveValue('Book dentist appointment');
+	await page.getByLabel('Add a step').fill('Find the insurance card');
+	await page.getByLabel('Add a step').press('Enter');
+	await expect(today.getByRole('link', { name: 'Find the insurance card' })).toBeVisible();
+	await expect(today.getByText('0 of 1')).toBeVisible();
+
+	// Ticking its only step ticks the to-do.
+	const parent = today.getByRole('checkbox', { name: 'Done: Book dentist appointment' });
+	await today.getByRole('checkbox', { name: 'Done: Find the insurance card' }).click();
+	await expect(parent).toHaveAttribute('aria-checked', 'true');
+
+	// A step added from the bar opens the to-do again.
+	await bar(page).fill('/to-do call the clinic > book dentist');
+	await expect(page.getByText('as a step of')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(
+		page.getByText('added as a step of Book dentist appointment: call the clinic')
+	).toBeVisible();
+	await expect(parent).toHaveAttribute('aria-checked', 'false');
+	await expect(today.getByText('1 of 2')).toBeVisible();
+
+	// The arrow hides the steps.
+	await today.getByRole('button', { name: 'Hide the steps of Book dentist appointment' }).click();
+	await expect(today.getByRole('link', { name: 'call the clinic' })).toBeHidden();
+});
+
 test('the new to-do screen adds a to-do', async ({ page }) => {
 	await open(page, '/tasks/new');
 	await page.getByLabel('What needs doing?').fill('Water the fern');

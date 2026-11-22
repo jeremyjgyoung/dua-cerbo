@@ -19,6 +19,7 @@
 		type PersonHit,
 		type TagHit
 	} from '#lib/data/search.js';
+	import { FIND_TODO_SQL } from '#lib/data/tasks.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { durationText, shortDay } from '#lib/utils/dates.js';
 	import PersonChip from '#lib/components/PersonChip.svelte';
@@ -93,6 +94,8 @@
 	let hitTotal = $state(0);
 	let tagHits = $state.raw<TagHit[]>([]);
 	let personHits = $state.raw<PersonHit[]>([]);
+	/** The to-do that the words after ">" point at, or null when none matches. */
+	let parent = $state.raw<{ id: string; title: string } | null>(null);
 
 	$effect(() => {
 		const p = parsed;
@@ -102,6 +105,14 @@
 			let total = 0;
 			let t: TagHit[] = [];
 			let pe: PersonHit[] = [];
+			let above: { id: string; title: string } | null = null;
+			if (p.mode === 'add' && p.under) {
+				const found = await db().query<{ id: string; title: string }>(FIND_TODO_SQL, [
+					likeContains(p.under),
+					p.under
+				]);
+				above = found[0] ?? null;
+			}
 			if (p.mode === 'search') {
 				const q = ftsQuery(p.query);
 				if (q) {
@@ -120,6 +131,7 @@
 			hitTotal = total;
 			tagHits = t;
 			personHits = pe;
+			parent = above;
 		})().catch(() => {});
 		return () => {
 			dead = true;
@@ -165,7 +177,7 @@
 		if (p.mode === 'add') {
 			if (p.title === '') return;
 			const kind = p.kind!;
-			await actions.add({
+			const item = {
 				kind: kind.kind,
 				title: p.title,
 				tags: p.tags,
@@ -174,8 +186,28 @@
 				time: p.time,
 				durationMin: p.durationMin,
 				repeat: p.repeat
-			});
+			};
 			const extra = [...p.tags.map((t) => '#' + t), ...p.people.map((x) => '@' + x)].join(' ');
+			if (p.under) {
+				// Nothing is added until the words after ">" point at a to-do that can take a step.
+				const above = parent;
+				if (!above) return;
+				const id = await actions.addUnder(above.id, item);
+				if (!id) {
+					bar.note = {
+						text: `"${above.title}" is already three levels deep. It cannot take a step.`,
+						area: kind.area
+					};
+					return;
+				}
+				bar.note = {
+					text: `added as a step of ${above.title}: ${p.title}${extra ? ' ' + extra : ''}`,
+					area: kind.area
+				};
+				bar.text = '';
+				return;
+			}
+			await actions.add(item);
 			bar.note = {
 				text: `added to ${p.isHabit ? 'Tasks as a habit' : kind.where}: ${p.title}${extra ? ' ' + extra : ''}`,
 				area: kind.area
@@ -235,6 +267,13 @@
 				{#if parsed.title}<span class="chip">{parsed.title}</span>{:else}<span class="quiet">
 						type what it is
 					</span>{/if}
+				{#if parsed.under}
+					{#if parent}
+						<span class="quiet">as a step of</span><span class="chip tasks">{parent.title}</span>
+					{:else}
+						<span class="chip dashed">no to-do is called "{parsed.under}"</span>
+					{/if}
+				{/if}
 				{#each parsed.tags as t (t)}<span class="chip tag">#{t}</span>{/each}
 				{#each parsed.people as p (p)}<PersonChip handle={p} link={false} />{/each}
 				{#if parsed.durationMin}

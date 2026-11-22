@@ -9,7 +9,17 @@ import { saveJournal } from './data/journal';
 import { updatePerson, type PersonPatch } from './data/people';
 import { updateMedia, type MediaPatch } from './data/saved';
 import { renameTag } from './data/tags';
-import { deleteItem, setDone, updateTodo, type TodoPatch } from './data/tasks';
+import {
+	addStep,
+	canHoldSteps,
+	deleteItem,
+	nestOut,
+	nestUnder,
+	setDone,
+	settleNewStep,
+	updateTodo,
+	type TodoPatch
+} from './data/tasks';
 import { db, device } from './db';
 import type { Day } from './utils/dates';
 
@@ -19,6 +29,26 @@ export const actions = {
 	updateTodo: (id: string, patch: TodoPatch) => updateTodo(db(), device(), id, patch),
 	updateItem: (id: string, patch: ItemPatch) => updateItem(db(), device(), id, patch),
 	deleteItem: (id: string) => deleteItem(db(), device(), id),
+	addStep: (parentId: string, title: string) => addStep(db(), device(), parentId, title),
+	nestUnder: (id: string, parentId: string) => nestUnder(db(), device(), id, parentId),
+	nestOut: (id: string) => nestOut(db(), device(), id),
+	/**
+	 * Adds a to-do as a step of another, with all the fields a to-do can have.
+	 * Without a day word it has no day and follows the to-do above it.
+	 * Returns null when that to-do cannot take a step.
+	 */
+	async addUnder(parentId: string, item: NewItem): Promise<string | null> {
+		if (!(await canHoldSteps(db(), parentId))) return null;
+		const id = await addItem(db(), device(), {
+			...item,
+			kind: 'todo',
+			parentId,
+			day: item.day === undefined ? null : item.day,
+			repeat: null
+		});
+		await settleNewStep(db(), device(), id, parentId);
+		return id;
+	},
 	setHabitDay: (id: string, day: Day, state: Record) => setHabitDay(db(), device(), id, day, state),
 	saveJournal: (day: Day, body: string) => saveJournal(db(), device(), day, body),
 	updatePerson: (id: string, patch: PersonPatch) => updatePerson(db(), device(), id, patch),

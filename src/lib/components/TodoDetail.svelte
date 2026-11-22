@@ -2,21 +2,53 @@
 	// The selected to-do: its fields, its history, and what you can do with it.
 	import { actions } from '#lib/actions.js';
 	import { splitWords } from '#lib/data/refs.js';
-	import { HISTORY_SQL, historyLines, type ChangeRow, type TodoRow } from '#lib/data/tasks.js';
+	import {
+		HISTORY_SQL,
+		STEPS_SQL,
+		TODO_TABLES,
+		historyLines,
+		stepsParams,
+		type ChangeRow,
+		type TodoRow
+	} from '#lib/data/tasks.js';
+	import { buildTree, flatten } from '#lib/data/tree.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { addDays, shortDay, toDay } from '#lib/utils/dates.js';
+	import Check from './Check.svelte';
 	import Panel from './Panel.svelte';
 	import PersonChip from './PersonChip.svelte';
 	import ShareLabel from './ShareLabel.svelte';
 
-	let { todo, ondeleted }: { todo: TodoRow; ondeleted: () => void } = $props();
+	let {
+		todo,
+		ondeleted,
+		linkTo = undefined
+	}: {
+		todo: TodoRow;
+		ondeleted: () => void;
+		/** Where a step's title links to, so a step can be selected from here. */
+		linkTo?: (id: string) => string;
+	} = $props();
 
 	const today = $derived(clock.today);
 	const history = liveQuery<ChangeRow>(HISTORY_SQL, () => [todo.id], ['change_log']);
 	const lines = $derived(historyLines(history.rows, today, (ms) => toDay(new Date(ms))));
 	const people = $derived(splitWords(todo.people));
 	const done = $derived(todo.done_at !== null);
+
+	// Its steps, at every level, in the order to show them.
+	const below = liveQuery<TodoRow>(STEPS_SQL, () => stepsParams([todo.id]), TODO_TABLES);
+	const stepRows = $derived(flatten(buildTree([todo], below.rows)).slice(1));
+	let newStep = $state('');
+	let tooDeep = $state(false);
+	async function addStep(e: SubmitEvent) {
+		e.preventDefault();
+		if (!newStep.trim()) return;
+		const id = await actions.addStep(todo.id, newStep);
+		tooDeep = id === null;
+		if (id) newStep = '';
+	}
 
 	const ESTIMATES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 	const tagText = $derived(
@@ -61,6 +93,57 @@
 				onblur={saveTitle}
 				onkeydown={blurOnEnter}
 			/>
+
+			{#if todo.step_of}
+				<p class="under">
+					<span>A step of <strong>{todo.step_of}</strong></span>
+					<button type="button" class="link" onclick={() => actions.nestOut(todo.id)}>
+						Move it out
+					</button>
+				</p>
+			{/if}
+
+			{#if todo.steps > 0}
+				<div
+					class="progress"
+					role="img"
+					aria-label={`${todo.steps_done} of ${todo.steps} steps done`}
+				>
+					<span style:width={`${Math.round((todo.steps_done / todo.steps) * 100)}%`}></span>
+				</div>
+			{/if}
+			<div class="steps-head mono">
+				STEPS{#if todo.steps > 0}&nbsp;· {todo.steps_done} OF {todo.steps}{/if}
+			</div>
+			<div class="steps">
+				{#each stepRows as r (r.todo.id)}
+					<div
+						class="step"
+						class:done={r.todo.done_at !== null}
+						style:padding-left={`${(r.depth - 1) * 26}px`}
+					>
+						<Check
+							checked={r.todo.done_at !== null}
+							label={`Done: ${r.todo.title}`}
+							onchange={(c: boolean) => void actions.setDone(r.todo.id, c)}
+						/>
+						{#if linkTo}
+							<a href={linkTo(r.todo.id)}>{r.todo.title}</a>
+						{:else}
+							<span>{r.todo.title}</span>
+						{/if}
+					</div>
+				{/each}
+				<form class="step-add" onsubmit={addStep}>
+					<label class="sr-only" for="d-step">Add a step</label>
+					<input id="d-step" type="text" placeholder="Add a step" bind:value={newStep} />
+				</form>
+				{#if tooDeep}
+					<p class="deep" role="status">
+						Three levels is the limit. If it needs more, make it a project.
+					</p>
+				{/if}
+			</div>
 
 			<div class="fields">
 				<div class="field">
@@ -208,6 +291,83 @@
 		font-size: 24px;
 		line-height: 1.25;
 		font-weight: 600;
+	}
+	.under {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px 12px;
+		margin-top: 8px;
+		color: var(--ink-2);
+		font-size: 13px;
+	}
+	.link {
+		min-height: 32px;
+		padding: 0 2px;
+		border: 0;
+		background: none;
+		color: var(--tasks-dark);
+		font: inherit;
+		text-decoration: underline;
+	}
+	.progress {
+		height: 8px;
+		margin-top: 12px;
+		border-radius: 3px;
+		background: var(--line-2);
+		overflow: hidden;
+	}
+	.progress span {
+		display: block;
+		height: 8px;
+		background: var(--tasks);
+	}
+	.steps-head {
+		margin-top: 14px;
+		font-size: 11px;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+	.steps {
+		margin-top: 4px;
+	}
+	.step {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 38px;
+	}
+	.step a,
+	.step span {
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+	}
+	.step a:hover {
+		text-decoration: underline;
+	}
+	.step.done {
+		color: var(--muted);
+	}
+	.step.done a,
+	.step.done span {
+		text-decoration: line-through;
+	}
+	.step-add input {
+		display: block;
+		width: 100%;
+		min-height: 38px;
+		padding: 0 0 0 28px;
+		border: 0;
+		border-bottom: 1px solid var(--line);
+		border-radius: 0;
+		background: transparent;
+	}
+	.deep {
+		margin-top: 6px;
+		font-size: 13px;
+		color: var(--journal-dark);
 	}
 	.fields {
 		display: flex;

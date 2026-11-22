@@ -99,4 +99,15 @@ describe('dayFromWord', () => {
 		expect(dayFromWord('Friday', FRI)).toBe('2026-11-27');
 		expect(dayFromWord('sat', FRI)).toBe('2026-11-21');
 	});
+
+	it('reads the words after ">" as the to-do to go under', () => {
+		const p = parseBar('/to-do sketch the tables 30m > Draft the task data model', FRI);
+		expect(p.title).toBe('sketch the tables');
+		expect(p.under).toBe('draft the task data model');
+		expect(p.durationMin).toBe(30);
+		// A tag after the ">" belongs to the name, and a note has no ">".
+		expect(parseBar('/to-do a > b #c', FRI).under).toBe('b #c');
+		expect(parseBar('/note a > b', FRI)).toMatchObject({ title: 'a > b', under: null });
+		expect(parseBar('/to-do plain', FRI).under).toBeNull();
+	});
 });

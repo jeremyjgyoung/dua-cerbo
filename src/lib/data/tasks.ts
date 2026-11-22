@@ -3,6 +3,7 @@
 import type { Db, SqlValue } from '#lib/db/driver.js';
 import { Tx, type Row } from '#lib/db/tx.js';
 import { clockTime, dayRange, durationText, shortDay, type Day } from '#lib/utils/dates.js';
+import { newId } from '#lib/utils/ids.js';
 import { PEOPLE_COL, TAGS_COL, tagItem } from './refs';
 
 export interface TodoRow {
@@ -18,13 +19,41 @@ export interface TodoRow {
 	repeat: string | null;
 	tags: string | null;
 	people: string | null;
+	/** The item it sits inside: a note, or the to-do it is a step of. */
+	parent_id: string | null;
+	/** Its place among the to-dos beside it. */
+	position: number;
+	/** The title of the to-do it is a step of. Null when it is not a step. */
+	step_of: string | null;
+	/** How many steps it has, and how many of them are done. */
+	steps: number;
+	steps_done: number;
 }
+
+/** A to-do can hold steps, and a step can hold steps: three levels and no more. */
+export const MAX_LEVELS = 3;
+
+/** True for a to-do that is a step of another to-do. (A to-do inside a note is not a step.) Use with the alias `i`. */
+export const IS_STEP = `EXISTS (SELECT 1 FROM items p WHERE p.id = i.parent_id AND p.kind = 'todo')`;
+
+/**
+ * The rule for lists and counts of days: a step shows and counts as its own row only when it has
+ * its own day. Otherwise it belongs to the to-do above it and is seen there.
+ * Use with the aliases `i` (items) and `t` (todos).
+ */
+export const OWN_ROW = `(t.due_day IS NOT NULL OR NOT ${IS_STEP})`;
+
+const LIVE_STEPS = `FROM items c JOIN todos ct ON ct.item_id = c.id WHERE c.parent_id = i.id AND c.kind = 'todo' AND c.deleted_at IS NULL`;
 
 const SELECT = `
 SELECT i.id, i.title, i.body, i.created_at, i.updated_at,
 	t.done_at, t.due_day, t.due_time, t.duration_min, t.repeat,
 	${TAGS_COL} AS tags,
-	${PEOPLE_COL} AS people
+	${PEOPLE_COL} AS people,
+	i.parent_id, t.position,
+	(SELECT p.title FROM items p WHERE p.id = i.parent_id AND p.kind = 'todo') AS step_of,
+	(SELECT COUNT(*) ${LIVE_STEPS}) AS steps,
+	(SELECT COUNT(*) ${LIVE_STEPS} AND ct.done_at IS NOT NULL) AS steps_done
 FROM items i JOIN todos t ON t.item_id = i.id
 WHERE i.deleted_at IS NULL AND i.kind = 'todo'`;
 
@@ -39,7 +68,7 @@ export const TODO_TABLES = [
 
 /** Open to-dos due today or earlier, plus the ones done today. Habits are not in this list. */
 export const TODAY_SQL = `${SELECT}
-	AND t.repeat IS NULL
+	AND t.repeat IS NULL AND ${OWN_ROW}
 	AND ((t.done_at IS NULL AND t.due_day <= ?) OR (t.done_at >= ? AND t.done_at < ?))
 ORDER BY (t.done_at IS NULL), t.done_at, (t.due_time IS NULL), t.due_time, i.created_at, i.n`;
 export const todayParams = (today: Day): SqlValue[] => [today, ...dayRange(today)];
@@ -50,7 +79,7 @@ export const UPCOMING_SQL = `${SELECT}
 ORDER BY t.due_day, (t.due_time IS NULL), t.due_time, i.created_at, i.n`;
 
 export const SOMEDAY_SQL = `${SELECT}
-	AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day IS NULL
+	AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day IS NULL AND NOT ${IS_STEP}
 ORDER BY i.created_at DESC`;
 
 export const HABITS_SQL = `${SELECT}
@@ -62,24 +91,255 @@ export const ONE_SQL = `${SELECT} AND i.id = ?`;
 /** The to-dos written inside one note. */
 export const CHILD_TODOS_SQL = `${SELECT} AND i.parent_id = ? ORDER BY i.created_at, i.n`;
 
+/**
+ * Every step under a set of to-dos, at any level. The one parameter is a JSON list of their IDs.
+ * The steps of one to-do come in the order the person gave them.
+ */
+export const STEPS_SQL = `
+WITH RECURSIVE tree (id, level) AS (
+	SELECT value, 1 FROM json_each(?)
+	UNION ALL
+	SELECT c.id, tree.level + 1 FROM items c JOIN tree ON c.parent_id = tree.id
+	WHERE c.kind = 'todo' AND c.deleted_at IS NULL AND tree.level < ${MAX_LEVELS}
+)
+${SELECT} AND i.id IN (SELECT id FROM tree WHERE level > 1)
+ORDER BY t.position, i.created_at, i.n`;
+export const stepsParams = (ids: readonly string[]): SqlValue[] => [JSON.stringify(ids)];
+
 /** When each to-do of the last days was done, for the "done" chart. */
 export const DONE_SINCE_SQL = `
 SELECT t.done_at FROM todos t JOIN items i ON i.id = t.item_id
-WHERE i.deleted_at IS NULL AND t.repeat IS NULL AND t.done_at >= ?`;
+WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.done_at >= ? AND ${OWN_ROW}`;
 
 /** How many to-dos were planned for the days in a range, done or not. */
 export const PLANNED_SQL = `
 SELECT COUNT(*) AS n FROM todos t JOIN items i ON i.id = t.item_id
-WHERE i.deleted_at IS NULL AND t.repeat IS NULL AND t.due_day >= ? AND t.due_day <= ?`;
+WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.due_day >= ? AND t.due_day <= ?`;
 
 export const OPEN_COUNT_SQL = `
 SELECT COUNT(*) AS n FROM todos t JOIN items i ON i.id = t.item_id
-WHERE i.deleted_at IS NULL AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day IS NOT NULL`;
+WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day IS NOT NULL`;
 
-export async function setDone(db: Db, deviceId: string, id: string, done: boolean): Promise<void> {
-	const tx = new Tx(deviceId);
-	tx.update('todos', { item_id: id }, { done_at: done ? tx.at : null }, id);
+interface Knot {
+	id: string;
+	parent_id: string | null;
+	level: number;
+	done_at: number | null;
+}
+
+/** A to-do and every step under it. The to-do itself is level 0. */
+const DOWN_SQL = `
+WITH RECURSIVE down (id, parent_id, level) AS (
+	SELECT id, parent_id, 0 FROM items WHERE id = ?
+	UNION ALL
+	SELECT c.id, c.parent_id, down.level + 1 FROM items c JOIN down ON c.parent_id = down.id
+	WHERE c.kind = 'todo' AND c.deleted_at IS NULL
+)
+SELECT down.id, down.parent_id, down.level, t.done_at
+FROM down JOIN todos t ON t.item_id = down.id ORDER BY down.level`;
+
+/** A to-do and the to-dos it is a step of, nearest first. The to-do itself is level 0. */
+const UP_SQL = `
+WITH RECURSIVE up (id, parent_id, level) AS (
+	SELECT id, parent_id, 0 FROM items WHERE id = ? AND kind = 'todo'
+	UNION ALL
+	SELECT p.id, p.parent_id, up.level + 1 FROM items p JOIN up ON p.id = up.parent_id
+	WHERE p.kind = 'todo' AND p.deleted_at IS NULL
+)
+SELECT up.id, up.parent_id, up.level, t.done_at
+FROM up JOIN todos t ON t.item_id = up.id ORDER BY up.level`;
+
+const KIDS_SQL = `
+SELECT c.id, t.done_at FROM items c JOIN todos t ON t.item_id = c.id
+WHERE c.parent_id = ? AND c.kind = 'todo' AND c.deleted_at IS NULL`;
+
+/** Opens again every done to-do above `id`: a to-do with an open step is not done. */
+async function reopenAbove(db: Db, tx: Tx, id: string): Promise<void> {
+	const up = await db.query<Knot>(UP_SQL, [id]);
+	for (const a of up.slice(1)) {
+		if (a.done_at !== null) tx.update('todos', { item_id: a.id }, { done_at: null }, a.id);
+	}
+}
+
+/**
+ * Ticks or unticks a to-do, and keeps the to-dos around it in step, in one write:
+ * - ticking it ticks its open steps;
+ * - ticking the last open step ticks the to-do above, and so on up;
+ * - unticking it opens again the steps that were ticked with it (the ones you ticked yourself
+ *   before stay done), and every to-do above it.
+ */
+export async function setDone(
+	db: Db,
+	deviceId: string,
+	id: string,
+	done: boolean,
+	at: number = Date.now()
+): Promise<void> {
+	const tx = new Tx(deviceId, at);
+	const down = await db.query<Knot>(DOWN_SQL, [id]);
+	if (down.length === 0) return;
+	if (!done) {
+		const tickedAt = down[0].done_at;
+		for (const k of down) {
+			if (k.done_at !== null && k.done_at === tickedAt) {
+				tx.update('todos', { item_id: k.id }, { done_at: null }, k.id);
+			}
+		}
+		await reopenAbove(db, tx, id);
+		await tx.commit(db);
+		return;
+	}
+	const nowDone = new Set<string>();
+	for (const k of down) {
+		if (k.done_at === null) tx.update('todos', { item_id: k.id }, { done_at: tx.at }, k.id);
+		nowDone.add(k.id);
+	}
+	const up = await db.query<Knot>(UP_SQL, [id]);
+	for (const a of up.slice(1)) {
+		const kids = await db.query<{ id: string; done_at: number | null }>(KIDS_SQL, [a.id]);
+		if (!kids.every((k) => k.done_at !== null || nowDone.has(k.id))) break;
+		if (a.done_at === null) tx.update('todos', { item_id: a.id }, { done_at: tx.at }, a.id);
+		nowDone.add(a.id);
+	}
 	await tx.commit(db);
+}
+
+/**
+ * A to-do whose title contains some text, for "> name" in the bar.
+ * The parameters are a LIKE pattern and the text itself.
+ * An open to-do wins over a done one, then an exact title, then the shortest title.
+ */
+export const FIND_TODO_SQL = `
+SELECT i.id, i.title FROM items i JOIN todos t ON t.item_id = i.id
+WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL
+	AND i.title LIKE ? ESCAPE '\\'
+ORDER BY (t.done_at IS NULL) DESC, (lower(i.title) = ?) DESC, length(i.title), i.created_at DESC
+LIMIT 1`;
+
+/** How many levels a to-do is below the top (0 for a to-do that is not a step). */
+async function levelOf(db: Db, id: string): Promise<number> {
+	return (await db.query<Knot>(UP_SQL, [id])).length - 1;
+}
+
+async function nextPosition(db: Db, parentId: string): Promise<number> {
+	const rows = await db.query<{ p: number | null }>(
+		`SELECT MAX(t.position) AS p FROM items c JOIN todos t ON t.item_id = c.id
+		WHERE c.parent_id = ? AND c.kind = 'todo' AND c.deleted_at IS NULL`,
+		[parentId]
+	);
+	return (rows[0]?.p ?? 0) + 1;
+}
+
+/**
+ * Adds a step under a to-do. A step has no day of its own: it follows the to-do above it.
+ * Returns the new step's ID, or null when the to-do is already at the deepest level.
+ */
+export async function addStep(
+	db: Db,
+	deviceId: string,
+	parentId: string,
+	title: string,
+	at: number = Date.now()
+): Promise<string | null> {
+	const name = title.trim();
+	if (!name) return null;
+	if ((await levelOf(db, parentId)) >= MAX_LEVELS - 1) return null;
+	const tx = new Tx(deviceId, at);
+	const id = newId(at);
+	tx.insert(
+		'items',
+		{ id, kind: 'todo', title: name, parent_id: parentId, created_at: at, updated_at: at },
+		id
+	);
+	tx.insert('todos', { item_id: id, position: await nextPosition(db, parentId) }, id);
+	// The to-do above now has an open step, so it is open too.
+	const up = await db.query<Knot>(UP_SQL, [parentId]);
+	for (const a of up) {
+		if (a.done_at !== null) tx.update('todos', { item_id: a.id }, { done_at: null }, a.id);
+	}
+	await tx.commit(db);
+	return id;
+}
+
+/** True when a to-do can take a step: it exists and is not at the deepest level. */
+export async function canHoldSteps(db: Db, id: string): Promise<boolean> {
+	const level = await levelOf(db, id);
+	return level >= 0 && level < MAX_LEVELS - 1;
+}
+
+/** Call after a new open step was put under `parentId`: it places the step last and opens the to-dos above. */
+export async function settleNewStep(
+	db: Db,
+	deviceId: string,
+	id: string,
+	parentId: string
+): Promise<void> {
+	const tx = new Tx(deviceId);
+	tx.update('todos', { item_id: id }, { position: await nextPosition(db, parentId) }, null, id);
+	const up = await db.query<Knot>(UP_SQL, [parentId]);
+	for (const a of up) {
+		if (a.done_at !== null) tx.update('todos', { item_id: a.id }, { done_at: null }, a.id);
+	}
+	await tx.commit(db);
+}
+
+/**
+ * Moves a to-do under another to-do, as its last step. It then follows that to-do's day.
+ * Returns false, and changes nothing, when that would go deeper than three levels,
+ * or would put a to-do under itself.
+ */
+export async function nestUnder(
+	db: Db,
+	deviceId: string,
+	id: string,
+	parentId: string
+): Promise<boolean> {
+	if (id === parentId) return false;
+	const down = await db.query<Knot>(DOWN_SQL, [id]);
+	if (down.length === 0 || down.some((k) => k.id === parentId)) return false;
+	const height = Math.max(...down.map((k) => k.level));
+	const parentLevel = await levelOf(db, parentId);
+	if (parentLevel < 0 || parentLevel + 1 + height > MAX_LEVELS - 1) return false;
+	const tx = new Tx(deviceId);
+	tx.update('items', { id }, { parent_id: parentId }, id);
+	tx.update(
+		'todos',
+		{ item_id: id },
+		{ due_day: null, due_time: null, position: await nextPosition(db, parentId) },
+		id
+	);
+	if (down[0].done_at === null) {
+		const up = await db.query<Knot>(UP_SQL, [parentId]);
+		for (const a of up) {
+			if (a.done_at !== null) tx.update('todos', { item_id: a.id }, { done_at: null }, a.id);
+		}
+	}
+	await tx.commit(db);
+	return true;
+}
+
+/**
+ * Moves a step one level out: it comes to stand beside the to-do it was a step of.
+ * At the top level it takes that to-do's day, so it stays in the same list.
+ */
+export async function nestOut(db: Db, deviceId: string, id: string): Promise<boolean> {
+	const up = await db.query<Knot>(UP_SQL, [id]);
+	if (up.length < 2) return false;
+	const parent = up[1];
+	const tx = new Tx(deviceId);
+	tx.update('items', { id }, { parent_id: parent.parent_id }, id);
+	if (up.length === 2) {
+		// It is a top-level to-do now, and needs a day of its own to be seen.
+		const rows = await db.query<{ due_day: Day | null; due_time: string | null }>(
+			'SELECT due_day, due_time FROM todos WHERE item_id = ?',
+			[parent.id]
+		);
+		tx.update('todos', { item_id: id }, { due_day: rows[0]?.due_day ?? null }, id);
+	} else {
+		tx.update('todos', { item_id: id }, { position: await nextPosition(db, up[2].id) }, id);
+	}
+	await tx.commit(db);
+	return true;
 }
 
 export interface TodoPatch {
@@ -120,9 +380,12 @@ export async function updateTodo(
 	await tx.commit(db);
 }
 
+/** Deletes an item. A to-do takes its steps with it. */
 export async function deleteItem(db: Db, deviceId: string, id: string): Promise<void> {
 	const tx = new Tx(deviceId);
 	tx.update('items', { id }, { deleted_at: tx.at }, id);
+	const down = await db.query<Knot>(DOWN_SQL, [id]);
+	for (const k of down.slice(1)) tx.update('items', { id: k.id }, { deleted_at: tx.at }, k.id);
 	await tx.commit(db);
 }
 

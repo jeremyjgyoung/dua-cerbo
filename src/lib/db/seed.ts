@@ -4,6 +4,7 @@
 
 import { addItem, type NewItem } from '#lib/data/add.js';
 import { isDue } from '#lib/data/habits.js';
+import { addStep } from '#lib/data/tasks.js';
 import { addDays, fromDay, toDay, type Day } from '#lib/utils/dates.js';
 import type { Db } from './driver';
 import { Tx } from './tx';
@@ -37,6 +38,8 @@ export async function clearAll(db: Db): Promise<void> {
 		'events',
 		'habit_days',
 		'todos',
+		'project_sections',
+		'projects',
 		'items'
 	];
 	await db.write(
@@ -93,6 +96,17 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		const tx2 = new Tx(deviceId, at(0, '07:50'));
 		tx2.update('todos', { item_id: model }, { due_time: '10:00' }, model);
 		await tx2.commit(db);
+	}
+	{
+		// Its steps. They have no day of their own: they follow the to-do.
+		const step = (title: string, minute: number, under = model) =>
+			addStep(db, deviceId, under, title, at(-4, `09:0${minute}`));
+		const kinds = await step('List the kinds of item', 0);
+		const tables = await step('Sketch the tables', 1);
+		await step('Decide how nesting is stored', 2, tables!);
+		await step('Decide how a checklist is stored', 3, tables!);
+		await step('Write up the open questions', 4);
+		await done(kinds!, at(-1, '16:30'));
 	}
 	await add({
 		kind: 'todo',

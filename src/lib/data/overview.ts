@@ -9,7 +9,7 @@ export const NAV_COUNTS_SQL = `
 SELECT
 	(SELECT COUNT(*) FROM items WHERE kind = 'capture' AND deleted_at IS NULL) AS inbox,
 	(SELECT COUNT(*) FROM todos t JOIN items i ON i.id = t.item_id
-		WHERE i.deleted_at IS NULL AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day IS NOT NULL) AS tasks,
+		WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.done_at IS NULL AND t.due_day IS NOT NULL) AS tasks,
 	(SELECT COUNT(*) FROM items WHERE kind = 'note' AND deleted_at IS NULL) AS notes,
 	(SELECT COUNT(*) FROM items WHERE kind = 'saved' AND deleted_at IS NULL) AS saved`;
 

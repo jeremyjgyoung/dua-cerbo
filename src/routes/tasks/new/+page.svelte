@@ -19,6 +19,18 @@
 	let tagText = $state('');
 	let repeat = $state(page.url.searchParams.get('repeat') ?? '');
 	let saving = $state(false);
+	// Steps typed here are added under the new to-do.
+	let steps = $state<string[]>([]);
+	let draft = $state('');
+	function stepKey(e: KeyboardEvent) {
+		if (e.key !== 'Enter') return;
+		// Enter in this field adds a step. It does not add the to-do.
+		e.preventDefault();
+		const name = draft.trim();
+		if (!name) return;
+		steps = [...steps, name];
+		draft = '';
+	}
 
 	const day = $derived(
 		when === 'today'
@@ -49,6 +61,11 @@
 		}
 		return `Goes to ${longDay(day)}${time ? ' at ' + time : ''}. Today does not change.`;
 	});
+	const stepLine = $derived(
+		isHabit || steps.length === 0
+			? ''
+			: ` It is done when its ${steps.length === 1 ? 'step is' : `${steps.length} steps are`} done.`
+	);
 
 	const command = $derived.by(() => {
 		const parts = ['/to-do', title.trim().toLowerCase() || 'what needs doing'];
@@ -78,6 +95,10 @@
 			durationMin: Number(estimate) || null,
 			repeat: repeatRule
 		});
+		if (!isHabit) {
+			const pending = draft.trim() ? [...steps, draft.trim()] : steps;
+			for (const s of pending) await actions.addStep(id, s);
+		}
 		await goto(
 			isHabit ? resolve('/tasks/habits') + `?habit=${id}` : resolve('/tasks') + `?item=${id}`
 		);
@@ -150,7 +171,54 @@
 				</label>
 			</div>
 
-			<p class="where"><span class="square" aria-hidden="true"></span>{where}</p>
+			{#if !isHabit}
+				<div class="steps">
+					<div class="steps-k mono" id="n-steps">
+						STEPS{steps.length ? ` · ${steps.length}` : ''}
+					</div>
+					{#if steps.length}
+						<ul aria-labelledby="n-steps">
+							{#each steps as s, i (i)}
+								<li>
+									<span class="box" aria-hidden="true"></span>
+									<span class="step-name">{s}</span>
+									<button
+										type="button"
+										class="x"
+										aria-label={`Take off the step ${s}`}
+										onclick={() => (steps = steps.filter((_, j) => j !== i))}
+									>
+										<svg
+											aria-hidden="true"
+											width="10"
+											height="10"
+											viewBox="0 0 10 10"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.6"
+											stroke-linecap="round"
+										>
+											<path d="M2 2l6 6M8 2l-6 6" />
+										</svg>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					<label class="sr-only" for="n-step">Add a step</label>
+					<input
+						id="n-step"
+						class="step-add"
+						type="text"
+						placeholder="Add a step, then Enter"
+						autocomplete="off"
+						bind:value={draft}
+						onkeydown={stepKey}
+					/>
+				</div>
+			{/if}
+
+			<p class="where"><span class="square" aria-hidden="true"></span>{where}{stepLine}</p>
 
 			<div class="buttons">
 				<button type="submit" class="btn solid" disabled={title.trim() === '' || saving}>
@@ -168,6 +236,58 @@
 	.page {
 		max-width: 720px;
 		margin: 0 auto;
+	}
+	.steps {
+		margin-top: 24px;
+	}
+	.steps-k {
+		font-size: 11px;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+	.steps ul {
+		margin: 4px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.steps li {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-height: 44px;
+		border-bottom: 1px solid var(--line-3);
+	}
+	.box {
+		flex: 0 0 16px;
+		height: 16px;
+		border: 1.5px solid var(--hollow);
+		border-radius: 4px;
+	}
+	.step-name {
+		flex: 1;
+		min-width: 0;
+	}
+	.x {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 36px;
+		height: 36px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-xs);
+		background: none;
+		color: var(--ink-2);
+	}
+	.step-add {
+		display: block;
+		width: 100%;
+		min-height: 44px;
+		padding: 0 0 0 26px;
+		border: 0;
+		border-bottom: 1px solid var(--line);
+		border-radius: 0;
+		background: transparent;
 	}
 	.top {
 		display: flex;

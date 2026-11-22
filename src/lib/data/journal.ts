@@ -5,6 +5,7 @@ import { Tx } from '#lib/db/tx.js';
 import { dayRange, type Day } from '#lib/utils/dates.js';
 import { newId } from '#lib/utils/ids.js';
 import { PEOPLE_COL, TAGS_COL } from './refs';
+import { OWN_ROW } from './tasks';
 
 /** Writes the whole text of a day's entry, making the entry if the day has none. */
 export async function saveJournal(db: Db, deviceId: string, day: Day, body: string): Promise<void> {
@@ -74,9 +75,9 @@ export interface DaySummary {
 export const DAY_SUMMARY_SQL = `
 SELECT
 	(SELECT COUNT(*) FROM todos t JOIN items i ON i.id = t.item_id
-		WHERE i.deleted_at IS NULL AND t.repeat IS NULL AND t.done_at >= ? AND t.done_at < ?) AS todos_done,
+		WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.done_at >= ? AND t.done_at < ? AND ${OWN_ROW}) AS todos_done,
 	(SELECT COUNT(*) FROM todos t JOIN items i ON i.id = t.item_id
-		WHERE i.deleted_at IS NULL AND t.repeat IS NULL AND t.due_day = ?) AS todos_planned,
+		WHERE i.deleted_at IS NULL AND i.kind = 'todo' AND t.repeat IS NULL AND t.due_day = ?) AS todos_planned,
 	(SELECT COUNT(*) FROM habit_days h JOIN items i ON i.id = h.item_id
 		WHERE i.deleted_at IS NULL AND h.day = ? AND h.state = 'done') AS habits_done,
 	(SELECT COUNT(*) FROM events e JOIN items i ON i.id = e.item_id

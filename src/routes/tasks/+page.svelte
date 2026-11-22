@@ -7,7 +7,7 @@
 	import DoneChart from '#lib/components/DoneChart.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
-	import TaskRow from '#lib/components/TaskRow.svelte';
+	import TaskTree from '#lib/components/TaskTree.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
 	import TodoDetail from '#lib/components/TodoDetail.svelte';
 	import { habitView } from '#lib/data/habit-view.js';
@@ -61,6 +61,9 @@
 	const open = $derived(todos.rows.filter((t) => t.done_at === null).length + upcoming.rows.length);
 	const doneToday = $derived(todos.rows.filter((t) => t.done_at !== null).length);
 	const noTime = $derived(todos.rows.filter((t) => t.done_at === null && !t.due_time).length);
+	const withSteps = $derived(
+		[...todos.rows, ...upcoming.rows].filter((t) => t.steps > 0 && t.done_at === null).length
+	);
 	const minutes = (rows: TodoRow[]) => rows.reduce((sum, t) => sum + (t.duration_min ?? 0), 0);
 
 	const habits = $derived.by(() => {
@@ -88,7 +91,7 @@
 </script>
 
 <PageHeader
-	kicker={`${open} open · ${doneToday} done today · ${noTime} without a time`}
+	kicker={`${open} open · ${doneToday} done today · ${noTime} without a time${withSteps ? ` · ${withSteps} with steps` : ''}`}
 	title="Tasks"
 >
 	<a class="btn" data-area="tasks" href={resolve('/tasks/new')}>
@@ -117,26 +120,20 @@
 			{#snippet meta()}<span>
 					{doneToday} of {todos.rows.length} · {durationText(minutes(todos.rows))}
 				</span>{/snippet}
-			<div class="list">
-				{#each todos.rows as t (t.id)}
-					<TaskRow todo={t} href={linkTo(t.id)} selected={t.id === selectedId} />
-				{:else}
-					{#if todos.ready}<p class="empty">Nothing is planned for today.</p>{/if}
-				{/each}
-			</div>
+			<TaskTree todos={todos.rows} {linkTo} {selectedId} />
+			{#if todos.ready && todos.rows.length === 0}
+				<p class="empty">Nothing is planned for today.</p>
+			{/if}
 		</Panel>
 
 		<Panel area="tasks" title="tasks / later this week">
 			{#snippet meta()}<span>
 					{upcoming.rows.length} · {durationText(minutes(upcoming.rows))}
 				</span>{/snippet}
-			<div class="list">
-				{#each upcoming.rows as t (t.id)}
-					<TaskRow todo={t} href={linkTo(t.id)} selected={t.id === selectedId} showDay />
-				{:else}
-					{#if upcoming.ready}<p class="empty">Nothing is planned for the next six days.</p>{/if}
-				{/each}
-			</div>
+			<TaskTree todos={upcoming.rows} {linkTo} {selectedId} showDay />
+			{#if upcoming.ready && upcoming.rows.length === 0}
+				<p class="empty">Nothing is planned for the next six days.</p>
+			{/if}
 		</Panel>
 
 		<div class="strip dashed">
@@ -159,11 +156,7 @@
 		</div>
 		{#if showSomeday && someday.rows.length}
 			<Panel area="tasks" title="tasks / someday">
-				<div class="list">
-					{#each someday.rows as t (t.id)}
-						<TaskRow todo={t} href={linkTo(t.id)} selected={t.id === selectedId} />
-					{/each}
-				</div>
+				<TaskTree todos={someday.rows} {linkTo} {selectedId} />
 			</Panel>
 		{/if}
 
@@ -179,12 +172,32 @@
 			</span>
 			<a class="btn small" data-area="tasks" href={resolve('/tasks/habits')}>Open the tracker</a>
 		</div>
+
+		<div class="strip dashed how">
+			<span class="mono green">tasks / steps</span>
+			<ul>
+				<li>
+					Add a step in the panel of the selected to-do. A step can have steps too: three levels and
+					no more.
+				</li>
+				<li>
+					A to-do is done when its steps are. Tick it yourself and its open steps are ticked with
+					it.
+				</li>
+				<li>
+					On a row, <kbd>Alt</kbd> <kbd>→</kbd> puts it under the row above. <kbd>Alt</kbd>
+					<kbd>←</kbd> takes it back out.
+				</li>
+				<li>Give a step its own day and it shows on that day, with its to-do named beside it.</li>
+			</ul>
+		</div>
 	</div>
 
 	<div class="col side">
 		{#if selected.rows[0]}
 			<TodoDetail
 				todo={selected.rows[0]}
+				{linkTo}
 				ondeleted={() => goto(resolve('/tasks'), { reset: false })}
 			/>
 		{/if}
@@ -223,9 +236,6 @@
 	.side {
 		flex: 1 1 320px;
 	}
-	.list :global(.row:first-child) {
-		border-top: 0;
-	}
 	.empty {
 		padding: 14px;
 		color: var(--ink-2);
@@ -252,6 +262,25 @@
 	}
 	.green {
 		color: var(--tasks-dark);
+	}
+	.how {
+		display: block;
+	}
+	.how ul {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 8px 24px;
+		margin: 8px 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	kbd {
+		padding: 1px 5px;
+		border-radius: 4px;
+		background: var(--neutral-tint);
+		color: var(--ink);
+		font-family: var(--mono);
+		font-size: 12px;
 	}
 	.chart {
 		padding: 14px 16px 16px;
