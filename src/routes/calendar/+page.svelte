@@ -250,18 +250,6 @@
 		display: flex;
 		gap: 4px;
 	}
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.main {
 		/* The week needs 640px. A narrower column would make it scroll sideways while the
 		   side column sits next to it, so the side column moves below instead. */

@@ -4,6 +4,7 @@ import type { Db, SqlValue } from '#lib/db/driver.js';
 import { Tx, type Row } from '#lib/db/tx.js';
 import { clockTime, dayRange, durationText, shortDay, type Day } from '#lib/utils/dates.js';
 import { newId } from '#lib/utils/ids.js';
+import { movedBy } from '#lib/utils/order.js';
 import { PEOPLE_COL, TAGS_COL, tagItem } from './refs';
 
 export interface TodoRow {
@@ -534,13 +535,15 @@ export async function moveTodo(db: Db, deviceId: string, id: string, by: -1 | 1)
 			[me.project_id, me.section_id]
 		);
 	} else return false;
-	const from = beside.findIndex((b) => b.id === id);
-	const to = from + by;
-	if (from < 0 || to < 0 || to >= beside.length) return false;
-	[beside[from], beside[to]] = [beside[to], beside[from]];
+	const next = movedBy(
+		beside,
+		beside.findIndex((b) => b.id === id),
+		by
+	);
+	if (!next) return false;
 	const tx = new Tx(deviceId);
 	// The order is not an edit of the to-dos, so it is logged without an item.
-	beside.forEach((b, i) => tx.update('todos', { item_id: b.id }, { position: i + 1 }, null, b.id));
+	next.forEach((b, i) => tx.update('todos', { item_id: b.id }, { position: i + 1 }, null, b.id));
 	await tx.commit(db);
 	return true;
 }

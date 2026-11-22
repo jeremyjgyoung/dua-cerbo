@@ -7,6 +7,7 @@
 	import DoneChart from '#lib/components/DoneChart.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
+	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import TaskTree from '#lib/components/TaskTree.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
 	import TodoDetail from '#lib/components/TodoDetail.svelte';
@@ -95,18 +96,7 @@
 	title="Tasks"
 >
 	<a class="btn" data-area="tasks" href={resolve('/tasks/new')}>
-		<svg
-			aria-hidden="true"
-			width="12"
-			height="12"
-			viewBox="0 0 12 12"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.8"
-			stroke-linecap="round"
-		>
-			<path d="M6 1v10M1 6h10" />
-		</svg>
+		<PlusIcon />
 		New to-do
 	</a>
 	<TaskViews current="week" />
@@ -218,18 +208,6 @@
 </div>
 
 <style>
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.main {
 		flex: 1.7 1 520px;
 	}

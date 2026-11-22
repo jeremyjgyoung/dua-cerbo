@@ -11,8 +11,8 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import PersonChip from '#lib/components/PersonChip.svelte';
+	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
-	import { parseTags } from '#lib/data/items.js';
 	import { wordCount } from '#lib/data/journal.js';
 	import {
 		NOTES_SQL,
@@ -28,6 +28,7 @@
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { longDay, shortDay, toDay } from '#lib/utils/dates.js';
+	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	const notes = liveQuery<NoteListRow>(NOTES_SQL, () => [], NOTE_TABLES);
 
@@ -64,18 +65,14 @@
 	}
 	$effect(() => () => flush());
 
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
 	function saveTitle(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (note && value && value !== note.title) void actions.updateItem(note.id, { title: value });
 	}
 	function saveTags(e: Event) {
 		if (!note) return;
-		const tags = parseTags((e.currentTarget as HTMLInputElement).value);
-		if (tags.join(' ') !== splitWords(note.tags).sort().join(' '))
-			void actions.updateItem(note.id, { tags });
+		const tags = changedTags(fieldText(e), note.tags);
+		if (tags) void actions.updateItem(note.id, { tags });
 	}
 
 	let newTodo = $state('');
@@ -99,18 +96,7 @@
 
 <PageHeader kicker={`${notes.rows.length} notes · ${unlinked} with no link`} title="Notes">
 	<a class="btn" data-area="notes" href={resolve('/notes/new')}>
-		<svg
-			aria-hidden="true"
-			width="12"
-			height="12"
-			viewBox="0 0 12 12"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.8"
-			stroke-linecap="round"
-		>
-			<path d="M6 1v10M1 6h10" />
-		</svg>
+		<PlusIcon />
 		New note
 	</a>
 </PageHeader>
@@ -130,9 +116,7 @@
 					</span>
 					{#if n.preview}<span class="preview">{previewText(n.preview)}</span>{/if}
 					{#if n.tags}<span class="mono tags">
-							{splitWords(n.tags)
-								.map((t) => '#' + t)
-								.join(' ')}
+							{tagLine(n.tags)}
 						</span>{/if}
 				</a>
 			{:else}
@@ -214,9 +198,7 @@
 								id="note-tags"
 								class="mono tagfield"
 								type="text"
-								value={splitWords(note.tags)
-									.map((t) => '#' + t)
-									.join(' ')}
+								value={tagLine(note.tags)}
 								placeholder="#tag"
 								autocomplete="off"
 								onblur={saveTags}
@@ -263,18 +245,6 @@
 </div>
 
 <style>
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.list {
 		flex: 1 1 260px;
 	}

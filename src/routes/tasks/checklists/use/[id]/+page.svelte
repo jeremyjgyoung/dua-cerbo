@@ -308,18 +308,6 @@
 		height: 8px;
 		background: var(--tasks);
 	}
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.main {
 		flex: 1.5 1 480px;
 	}

@@ -445,18 +445,6 @@
 </div>
 
 <style>
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.main {
 		flex: 1.7 1 520px;
 	}

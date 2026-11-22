@@ -13,6 +13,7 @@ import {
 	type Section
 } from '#lib/grocery/sections.js';
 import { newId } from '#lib/utils/ids.js';
+import { movedBy } from '#lib/utils/order.js';
 
 export interface GroceryRow {
 	id: string;
@@ -228,12 +229,8 @@ export async function moveStoreSection(
 	section: Section,
 	by: -1 | 1
 ): Promise<void> {
-	const from = order.indexOf(section);
-	const to = from + by;
-	if (from < 0 || to < 0 || to >= order.length) return;
-	const next = [...order];
-	[next[from], next[to]] = [next[to], next[from]];
-	await saveOrder(db, storeId, next);
+	const next = movedBy(order, order.indexOf(section), by);
+	if (next) await saveOrder(db, storeId, next);
 }
 
 /** Puts a built-in store back to its usual order. */

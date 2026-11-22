@@ -8,6 +8,7 @@
 	import ChecklistUse from '#lib/components/ChecklistUse.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
+	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
 	import {
 		CHECKLISTS_SQL,
@@ -22,12 +23,12 @@
 		type GroupRow,
 		type ThingRow
 	} from '#lib/data/checklists.js';
-	import { parseTags } from '#lib/data/items.js';
 	import { splitWords } from '#lib/data/refs.js';
 	import { TODO_TABLES, USES_OPEN_SQL, type TodoRow } from '#lib/data/tasks.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { dateText, toDay } from '#lib/utils/dates.js';
+	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	const today = $derived(clock.today);
 	const lists = liveQuery<ChecklistRow>(CHECKLISTS_SQL, () => [], CHECKLIST_TABLES);
@@ -100,8 +101,8 @@
 		await goto(hrefFor(id));
 	}
 	function saveTags(e: Event) {
-		const tags = parseTags((e.currentTarget as HTMLInputElement).value);
-		if (tags.join(' ') !== (selected?.tags ?? '')) void actions.updateItem(selectedId, { tags });
+		const tags = changedTags(fieldText(e), selected?.tags ?? null);
+		if (tags) void actions.updateItem(selectedId, { tags });
 	}
 	async function remove() {
 		if (!selected) return;
@@ -110,9 +111,6 @@
 		await goto(resolve('/tasks/checklists'));
 	}
 
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
 	function saveName(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (value && value !== selected?.title) void actions.updateItem(selectedId, { title: value });
@@ -148,18 +146,7 @@
 	title="Checklists"
 >
 	<button type="button" class="btn" data-area="tasks" onclick={newList}>
-		<svg
-			aria-hidden="true"
-			width="12"
-			height="12"
-			viewBox="0 0 12 12"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.8"
-			stroke-linecap="round"
-		>
-			<path d="M6 1v10M1 6h10" />
-		</svg>
+		<PlusIcon />
 		New checklist
 	</button>
 	<TaskViews current="checklists" />
@@ -229,10 +216,7 @@
 						<span class="mono meta">
 							{l.things}
 							{l.things === 1 ? 'thing' : 'things'} · {times(l.uses)}{lastText(l)}{l.tags
-								? ' · ' +
-									splitWords(l.tags)
-										.map((t) => '#' + t)
-										.join(' ')
+								? ' · ' + tagLine(l.tags)
 								: ''}
 						</span>
 					</a>
@@ -326,9 +310,7 @@
 								type="text"
 								placeholder="#travel #beach"
 								autocomplete="off"
-								value={splitWords(selected.tags)
-									.map((t) => '#' + t)
-									.join(' ')}
+								value={tagLine(selected.tags)}
 								onblur={saveTags}
 								onkeydown={blurOnEnter}
 							/>
@@ -630,18 +612,6 @@
 </div>
 
 <style>
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.lists {
 		flex: 1 1 380px;
 	}

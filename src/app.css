@@ -196,6 +196,21 @@ button {
 	overscroll-behavior-x: contain;
 }
 
+/* The columns of a screen: side by side where there is room, one under the other where not.
+   Each screen gives its own columns their widths. */
+.cols {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--gap);
+	margin-top: var(--gap);
+}
+.col {
+	display: flex;
+	flex-direction: column;
+	gap: var(--gap);
+	min-width: 0;
+}
+
 /* Shared button shapes. Colours come from the nearest data-area. */
 .btn {
 	display: inline-flex;

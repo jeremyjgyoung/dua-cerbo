@@ -6,6 +6,7 @@ import type { Db } from '#lib/db/driver.js';
 import { Tx, type Row } from '#lib/db/tx.js';
 import type { Day } from '#lib/utils/dates.js';
 import { newId } from '#lib/utils/ids.js';
+import { movedBy } from '#lib/utils/order.js';
 import { PEOPLE_COL, TAGS_COL, mentionPeople, tagItem } from './refs';
 import type { TodoRow } from './tasks';
 
@@ -311,13 +312,15 @@ export async function moveSection(
 		'SELECT id FROM project_sections WHERE project_id = ? AND deleted_at IS NULL ORDER BY position, id',
 		[projectId]
 	);
-	const from = all.findIndex((s) => s.id === sectionId);
-	const to = from + by;
-	if (from < 0 || to < 0 || to >= all.length) return;
-	[all[from], all[to]] = [all[to], all[from]];
+	const next = movedBy(
+		all,
+		all.findIndex((s) => s.id === sectionId),
+		by
+	);
+	if (!next) return;
 	const tx = new Tx(deviceId);
 	// The order is not something to see in a history, so it is logged without an item.
-	all.forEach((s, i) => {
+	next.forEach((s, i) => {
 		tx.update('project_sections', { id: s.id }, { position: i + 1 }, null, s.id);
 	});
 	await tx.commit(db);

@@ -215,15 +215,6 @@
 </div>
 
 <style>
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-	}
 	.main {
 		flex: 1.5 1 480px;
 	}

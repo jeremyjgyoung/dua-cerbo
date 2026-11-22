@@ -30,7 +30,6 @@
 		TASK_VIEW_COUNTS_SQL,
 		TASK_VIEW_TABLES
 	} from '#lib/data/overview.js';
-	import { splitWords } from '#lib/data/refs.js';
 	import { TAGS_FIND_SQL, type TagHit } from '#lib/data/search.js';
 	import {
 		DONE_SINCE_SQL,
@@ -58,6 +57,7 @@
 		weekdayName,
 		weekNumber
 	} from '#lib/utils/dates.js';
+	import { tagLine } from '#lib/utils/fields.js';
 
 	const today = $derived(clock.today);
 
@@ -405,9 +405,7 @@
 						</span>
 					</span>
 					<span class="mono tags">
-						{splitWords(n.tags)
-							.map((t) => '#' + t)
-							.join(' ')}
+						{tagLine(n.tags)}
 					</span>
 				</a>
 			{:else}
@@ -468,9 +466,7 @@
 					<div class="body">
 						<strong>{s.title}</strong>
 						<span class="mono tags">
-							{splitWords(s.tags)
-								.map((t) => '#' + t)
-								.join(' ')}
+							{tagLine(s.tags)}
 						</span>
 						<span class="mono status {s.status}">{statusText[s.status]}</span>
 					</div>

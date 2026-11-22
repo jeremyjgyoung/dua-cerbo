@@ -132,12 +132,6 @@
 </p>
 
 <style>
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
 	.cols > :global(.panel) {
 		flex: 1 1 340px;
 	}

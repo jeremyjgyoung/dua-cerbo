@@ -9,6 +9,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import PersonChip from '#lib/components/PersonChip.svelte';
+	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
 	import TaskTree from '#lib/components/TaskTree.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
@@ -25,6 +26,7 @@
 	import { ONE_SQL, PROJECT_TODOS_SQL, TODO_TABLES, type TodoRow } from '#lib/data/tasks.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { dateText, durationText } from '#lib/utils/dates.js';
+	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	const id = $derived(page.params.id ?? '');
 	const found = liveQuery<ProjectRow>(PROJECT_SQL, () => [id], PROJECT_TABLES);
@@ -81,16 +83,9 @@
 		if (value !== project.body) void actions.updateProject(id, { body: value });
 	}
 	function saveTags(e: Event) {
-		const tags = (e.currentTarget as HTMLInputElement).value
-			.split(/[\s,]+/)
-			.map((t) => t.replace(/^#/, '').toLowerCase())
-			.filter(Boolean);
-		if (tags.join(' ') !== splitWords(project.tags).join(' '))
-			void actions.updateProject(id, { tags });
+		const tags = changedTags(fieldText(e), project.tags);
+		if (tags) void actions.updateProject(id, { tags });
 	}
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
 	async function remove() {
 		if (
 			!confirm(
@@ -101,11 +96,7 @@
 		await actions.deleteProject(id);
 		await goto(resolve('/tasks/projects'));
 	}
-	const tagText = $derived(
-		splitWords(project?.tags ?? null)
-			.map((t) => '#' + t)
-			.join(' ')
-	);
+	const tagText = $derived(tagLine(project?.tags ?? null));
 </script>
 
 {#if project}
@@ -118,18 +109,7 @@
 			data-area="tasks"
 			href={resolve('/tasks/new') + `?project=${encodeURIComponent(id)}`}
 		>
-			<svg
-				aria-hidden="true"
-				width="12"
-				height="12"
-				viewBox="0 0 12 12"
-				fill="none"
-				stroke="currentColor"
-				stroke-width="1.8"
-				stroke-linecap="round"
-			>
-				<path d="M6 1v10M1 6h10" />
-			</svg>
+			<PlusIcon />
 			New to-do
 		</a>
 		<TaskViews current="projects" />
@@ -423,18 +403,6 @@
 		margin: 8px 0 18px;
 		color: var(--ink-2);
 		font-size: 15px;
-	}
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
 	}
 	.main {
 		flex: 1.7 1 520px;

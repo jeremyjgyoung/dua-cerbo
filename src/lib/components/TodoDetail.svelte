@@ -30,6 +30,7 @@
 	import Panel from './Panel.svelte';
 	import PersonChip from './PersonChip.svelte';
 	import ShareLabel from './ShareLabel.svelte';
+	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	let {
 		todo,
@@ -116,28 +117,16 @@
 	}
 
 	const ESTIMATES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
-	const tagText = $derived(
-		splitWords(todo.tags)
-			.map((t) => '#' + t)
-			.join(' ')
-	);
+	const tagText = $derived(tagLine(todo.tags));
 
 	function saveTitle(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (value && value !== todo.title) void actions.updateTodo(todo.id, { title: value });
 	}
 	function saveTags(e: Event) {
-		const value = (e.currentTarget as HTMLInputElement).value;
-		const tags = value
-			.split(/[\s,]+/)
-			.map((t) => t.replace(/^#/, '').toLowerCase())
-			.filter(Boolean);
-		if (tags.join(' ') !== splitWords(todo.tags).join(' '))
-			void actions.updateTodo(todo.id, { tags });
+		const tags = changedTags(fieldText(e), todo.tags);
+		if (tags) void actions.updateTodo(todo.id, { tags });
 	}
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
 	async function remove() {
 		if (!confirm(`Delete "${todo.title}"?`)) return;
 		await actions.deleteItem(todo.id);

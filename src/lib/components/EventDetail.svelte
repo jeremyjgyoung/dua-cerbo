@@ -4,10 +4,9 @@
 	import { actions } from '#lib/actions.js';
 	import Panel from '#lib/components/Panel.svelte';
 	import { EVENT_SQL, EVENT_TABLES, type EventRow } from '#lib/data/calendar.js';
-	import { parseTags } from '#lib/data/items.js';
-	import { splitWords } from '#lib/data/refs.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { durationText, fromMinutes, longDay, toMinutes } from '#lib/utils/dates.js';
+	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	let {
 		id,
@@ -32,9 +31,6 @@
 		return `${longDay(event.day)}, ${event.time} to ${end}`;
 	});
 
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
 	function saveTitle(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (value && value !== event.title) void actions.updateEvent(id, { title: value });
@@ -56,9 +52,8 @@
 		if (value !== event.duration_min) void actions.updateEvent(id, { duration_min: value });
 	}
 	function saveTags(e: Event) {
-		const tags = parseTags((e.currentTarget as HTMLInputElement).value);
-		if (tags.join(' ') !== splitWords(event.tags).sort().join(' '))
-			void actions.updateEvent(id, { tags });
+		const tags = changedTags(fieldText(e), event.tags);
+		if (tags) void actions.updateEvent(id, { tags });
 	}
 	async function remove() {
 		if (!confirm(`Delete the event "${event.title}"?`)) return;
@@ -130,9 +125,7 @@
 						placeholder="#work"
 						autocomplete="off"
 						autocapitalize="off"
-						value={splitWords(event.tags)
-							.map((t) => '#' + t)
-							.join(' ')}
+						value={tagLine(event.tags)}
 						onblur={saveTags}
 						onkeydown={blurOnEnter}
 					/>

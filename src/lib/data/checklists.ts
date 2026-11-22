@@ -7,6 +7,7 @@ import type { Db } from '#lib/db/driver.js';
 import { Tx } from '#lib/db/tx.js';
 import type { Day } from '#lib/utils/dates.js';
 import { newId } from '#lib/utils/ids.js';
+import { movedBy } from '#lib/utils/order.js';
 import { matchProject, projectSlug } from './projects';
 import { TAGS_COL, tagItem } from './refs';
 import { closeIfComplete, reopenFrom } from './tasks';
@@ -450,12 +451,10 @@ export async function moveThing(
 	const me = all.find((t) => t.id === thingId);
 	if (!me) return;
 	const beside = all.filter((t) => t.group_id === me.group_id);
-	const from = beside.findIndex((t) => t.id === thingId);
-	const to = from + by;
-	if (to < 0 || to >= beside.length) return;
-	[beside[from], beside[to]] = [beside[to], beside[from]];
+	const next = movedBy(beside, beside.indexOf(me), by);
+	if (!next) return;
 	const tx = new Tx(deviceId);
-	beside.forEach((t, i) => {
+	next.forEach((t, i) => {
 		tx.update('checklist_things', { id: t.id }, { position: i + 1 }, null, t.id);
 	});
 	await tx.commit(db);
@@ -471,12 +470,14 @@ export async function moveGroup(
 	by: -1 | 1
 ): Promise<void> {
 	const all = await db.query<GroupRow>(GROUPS_SQL, [checklistId]);
-	const from = all.findIndex((g) => g.id === groupId);
-	const to = from + by;
-	if (from < 0 || to < 0 || to >= all.length) return;
-	[all[from], all[to]] = [all[to], all[from]];
+	const next = movedBy(
+		all,
+		all.findIndex((g) => g.id === groupId),
+		by
+	);
+	if (!next) return;
 	const tx = new Tx(deviceId);
-	all.forEach((g, i) => {
+	next.forEach((g, i) => {
 		tx.update('checklist_groups', { id: g.id }, { position: i + 1 }, null, g.id);
 	});
 	await tx.commit(db);

@@ -9,6 +9,7 @@
 	import HabitGrid from '#lib/components/HabitGrid.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
+	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
 	import { habitView, shareDone, windowStates } from '#lib/data/habit-view.js';
@@ -134,18 +135,7 @@
 	title="Habits"
 >
 	<a class="btn" data-area="tasks" href={resolve('/tasks/new') + '?repeat=daily'}>
-		<svg
-			aria-hidden="true"
-			width="12"
-			height="12"
-			viewBox="0 0 12 12"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.8"
-			stroke-linecap="round"
-		>
-			<path d="M6 1v10M1 6h10" />
-		</svg>
+		<PlusIcon />
 		New habit
 	</a>
 	<TaskViews current="habits" />
@@ -340,16 +330,9 @@
 		gap: var(--gap);
 		margin-top: var(--gap);
 	}
+	/* The stack already puts the space above the columns. */
 	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
+		margin-top: 0;
 	}
 	.main {
 		flex: 1.4 1 480px;

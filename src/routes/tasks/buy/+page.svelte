@@ -9,6 +9,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import PersonChip from '#lib/components/PersonChip.svelte';
+	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
 	import {
@@ -23,6 +24,7 @@
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { dateText, toDay } from '#lib/utils/dates.js';
+	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	const today = $derived(clock.today);
 	const all = liveQuery<BuyRow>(BUYS_SQL, () => [], BUY_TABLES);
@@ -53,9 +55,6 @@
 	const byText = (b: BuyRow) => (b.due_day ? `by ${dateText(b.due_day)}` : 'no date');
 	const late = (b: BuyRow) => b.due_day !== null && b.due_day < today && b.done_at === null;
 
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
 	function saveText(field: 'title' | 'body' | 'shop' | 'url', e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (field === 'title' && !value) return;
@@ -94,12 +93,8 @@
 			void actions.updateBuy(selected.id, { people });
 	}
 	function saveTags(e: Event) {
-		const tags = (e.currentTarget as HTMLInputElement).value
-			.split(/[\s,]+/)
-			.map((t) => t.replace(/^#/, '').toLowerCase())
-			.filter(Boolean);
-		if (tags.join(' ') !== splitWords(selected.tags).join(' '))
-			void actions.updateBuy(selected.id, { tags });
+		const tags = changedTags(fieldText(e), selected.tags);
+		if (tags) void actions.updateBuy(selected.id, { tags });
 	}
 	async function remove() {
 		if (!confirm(`Delete "${selected.title}"?`)) return;
@@ -113,18 +108,7 @@
 	title="To buy"
 >
 	<a class="btn" data-area="tasks" href={resolve('/tasks/buy/new')}>
-		<svg
-			aria-hidden="true"
-			width="12"
-			height="12"
-			viewBox="0 0 12 12"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.8"
-			stroke-linecap="round"
-		>
-			<path d="M6 1v10M1 6h10" />
-		</svg>
+		<PlusIcon />
 		New clip
 	</a>
 	<TaskViews current="buy" />
@@ -335,9 +319,7 @@
 									class="mono wide tags-in"
 									type="text"
 									placeholder="#tag"
-									value={splitWords(selected.tags)
-										.map((t) => '#' + t)
-										.join(' ')}
+									value={tagLine(selected.tags)}
 									onblur={saveTags}
 									onkeydown={blurOnEnter}
 								/>
@@ -420,18 +402,6 @@
 </div>
 
 <style>
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.main {
 		flex: 1.7 1 520px;
 	}

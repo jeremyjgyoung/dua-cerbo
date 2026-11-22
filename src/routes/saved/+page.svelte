@@ -9,8 +9,6 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
-	import { parseTags } from '#lib/data/items.js';
-	import { splitWords } from '#lib/data/refs.js';
 	import {
 		MEDIA_KINDS,
 		SAVED_KINDS_SQL,
@@ -25,6 +23,7 @@
 	} from '#lib/data/saved.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { shortDay, toDay } from '#lib/utils/dates.js';
+	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	const TYPE_LABELS: Record<MediaKind, string> = {
 		link: 'Links',
@@ -73,32 +72,27 @@
 	};
 
 	const STATUSES: MediaStatus[] = ['todo', 'going', 'done'];
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
-	const text = (e: Event) => (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;
 
 	function saveTitle(e: Event) {
-		const v = text(e).trim();
+		const v = fieldText(e).trim();
 		if (selected && v && v !== selected.title) void actions.updateItem(selected.id, { title: v });
 	}
 	function saveNotes(e: Event) {
-		if (selected && text(e) !== selected.body)
-			void actions.updateItem(selected.id, { body: text(e) });
+		if (selected && fieldText(e) !== selected.body)
+			void actions.updateItem(selected.id, { body: fieldText(e) });
 	}
 	function saveTags(e: Event) {
 		if (!selected) return;
-		const tags = parseTags(text(e));
-		if (tags.join(' ') !== splitWords(selected.tags).sort().join(' '))
-			void actions.updateItem(selected.id, { tags });
+		const tags = changedTags(fieldText(e), selected.tags);
+		if (tags) void actions.updateItem(selected.id, { tags });
 	}
 	function saveUrl(e: Event) {
-		if (selected && text(e).trim() !== (selected.url ?? ''))
-			void actions.updateMedia(selected.id, { url: text(e) });
+		if (selected && fieldText(e).trim() !== (selected.url ?? ''))
+			void actions.updateMedia(selected.id, { url: fieldText(e) });
 	}
 	function saveLength(e: Event) {
-		if (selected && text(e).trim() !== (selected.length_text ?? ''))
-			void actions.updateMedia(selected.id, { length_text: text(e) });
+		if (selected && fieldText(e).trim() !== (selected.length_text ?? ''))
+			void actions.updateMedia(selected.id, { length_text: fieldText(e) });
 	}
 	async function remove() {
 		if (!selected || !confirm(`Delete "${selected.title}" from Saved?`)) return;
@@ -153,9 +147,7 @@
 						</span>
 						<strong>{s.title}</strong>
 						{#if s.tags}<span class="mono tags">
-								{splitWords(s.tags)
-									.map((t) => '#' + t)
-									.join(' ')}
+								{tagLine(s.tags)}
 							</span>{/if}
 						<span class="bottom mono">
 							<span class="status {s.status}">{STATUS_TEXT[s.status]}</span>
@@ -260,9 +252,7 @@
 									id="s-tags"
 									class="mono tagfield"
 									type="text"
-									value={splitWords(selected.tags)
-										.map((t) => '#' + t)
-										.join(' ')}
+									value={tagLine(selected.tags)}
 									placeholder="#tag"
 									autocomplete="off"
 									onblur={saveTags}
@@ -309,18 +299,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px;
-	}
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
 	}
 	.main {
 		flex: 2 1 520px;

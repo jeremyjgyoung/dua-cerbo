@@ -431,13 +431,9 @@
 		letter-spacing: 0.04em;
 	}
 
+	/* The stack already puts the space above the columns. */
 	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-	}
-	.col {
-		min-width: 0;
+		margin-top: 0;
 	}
 	.main {
 		flex: 1.5 1 480px;

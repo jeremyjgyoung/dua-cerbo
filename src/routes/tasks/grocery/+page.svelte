@@ -8,6 +8,7 @@
 	import Check from '#lib/components/Check.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
+	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
 	import {
 		CURRENT_STORE_SQL,
@@ -116,18 +117,7 @@
 	title="Grocery"
 >
 	<a class="btn" data-area="tasks" href={resolve('/tasks/grocery/recipe')}>
-		<svg
-			aria-hidden="true"
-			width="12"
-			height="12"
-			viewBox="0 0 12 12"
-			fill="none"
-			stroke="currentColor"
-			stroke-width="1.8"
-			stroke-linecap="round"
-		>
-			<path d="M6 1v10M1 6h10" />
-		</svg>
+		<PlusIcon />
 		From a recipe
 	</a>
 	<TaskViews current="grocery" />
@@ -480,18 +470,6 @@
 		flex: 1 1 320px;
 		min-width: 0;
 		color: var(--ink-2);
-	}
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
 	}
 	.main {
 		flex: 1.7 1 520px;

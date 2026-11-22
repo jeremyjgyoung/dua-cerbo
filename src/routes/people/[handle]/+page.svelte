@@ -23,6 +23,7 @@
 	import { itemHref } from '#lib/design/links.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { longDay, shortDay, toDay } from '#lib/utils/dates.js';
+	import { blurOnEnter } from '#lib/utils/fields.js';
 
 	const handle = $derived(page.params.handle ?? '');
 	const today = $derived(clock.today);
@@ -63,9 +64,6 @@
 		shares.rows.length ? count(shares.rows.length, 'item shared', 'items shared') : 'nothing shared'
 	);
 
-	const blurOnEnter = (e: KeyboardEvent) => {
-		if (e.key === 'Enter') (e.currentTarget as HTMLElement).blur();
-	};
 	function saveName(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (person && value && value !== person.name)
@@ -273,18 +271,6 @@
 		color: var(--muted);
 	}
 
-	.cols {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--gap);
-		margin-top: var(--gap);
-	}
-	.col {
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: var(--gap);
-	}
 	.main {
 		flex: 1.6 1 520px;
 	}
