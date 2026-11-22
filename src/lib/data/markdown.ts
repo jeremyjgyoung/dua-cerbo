@@ -32,6 +32,8 @@ export interface ExportItem {
 	section?: string | null;
 	/** Time tracked on it, as text such as "50m". */
 	tracked?: string | null;
+	/** True for a pinned item (a checklist that is kept on top). */
+	pinned?: boolean;
 	/**
 	 * Lines that go under the first line: the steps of a to-do as indented task lines,
 	 * or the to-dos of a project under a heading for each section.
@@ -108,7 +110,12 @@ export const TO_MARKDOWN: Record<ItemKind, (item: ExportItem) => string> = {
 			`# ${item.title}\n`,
 			[item.body.trim(), item.lines ?? ''].filter(Boolean).join('\n\n')
 		),
-	checklist: (item) => withBody(header(item, []), `# ${item.title}\n`, item.body),
+	checklist: (item) =>
+		withBody(
+			header(item, [['pinned', item.pinned ? 'yes' : null]]),
+			`# ${item.title}\n`,
+			item.body
+		),
 	buy: (item) =>
 		withBody(
 			header(item, [

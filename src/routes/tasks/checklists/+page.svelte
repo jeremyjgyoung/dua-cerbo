@@ -5,6 +5,7 @@
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
 	import Bar from '#lib/bar/Bar.svelte';
+	import ChecklistUse from '#lib/components/ChecklistUse.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import TaskViews from '#lib/components/TaskViews.svelte';
@@ -15,11 +16,14 @@
 		THINGS_SQL,
 		inGroups,
 		lastUseDay,
+		matchesChecklist,
 		oftenLeftOut,
 		type ChecklistRow,
 		type GroupRow,
 		type ThingRow
 	} from '#lib/data/checklists.js';
+	import { parseTags } from '#lib/data/items.js';
+	import { splitWords } from '#lib/data/refs.js';
 	import { TODO_TABLES, USES_OPEN_SQL, type TodoRow } from '#lib/data/tasks.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
@@ -41,8 +45,25 @@
 	const shaped = $derived(inGroups(groups.rows, things.rows));
 	const doubt = $derived(oftenLeftOut(things.rows));
 
+	// The search box: a few letters of a name or of a thing on a list, or "#tag".
+	let find = $state('');
+	const shown = $derived(lists.rows.filter((l) => matchesChecklist(l, find)));
+	const pinnedCount = $derived(lists.rows.filter((l) => l.pinned_at !== null).length);
+	const allTags = $derived([...new Set(lists.rows.flatMap((l) => splitWords(l.tags)))].sort());
+	const findWords = $derived(find.toLowerCase().split(/\s+/).filter(Boolean));
+	function toggleTag(tag: string) {
+		const word = '#' + tag;
+		find = findWords.includes(word)
+			? findWords.filter((w) => w !== word).join(' ')
+			: [...findWords, word].join(' ');
+	}
+
+	// "Use it" opens a panel in place of the list itself: a name, a day, and what to take.
+	const using = $derived(page.url.searchParams.get('use') === '1' && !!selected);
+
 	const usedAll = $derived(lists.rows.reduce((n, l) => n + l.uses, 0));
 	const hrefFor = (id: string) => resolve('/tasks/checklists') + `?list=${id}`;
+	const useItHref = (id: string) => hrefFor(id) + '&use=1';
 	const useHref = (id: string) => resolve('/tasks/checklists/use/[id]', { id });
 	const times = (n: number) =>
 		n === 0 ? 'not used yet' : n === 1 ? 'used once' : `used ${n} times`;
@@ -57,22 +78,25 @@
 			? dateText(t.due_day).replace(/ \w+$/, '') + (t.due_time ? ` ${t.due_time}` : '')
 			: 'no day';
 
-	async function use(id: string, day: string | null) {
-		const useId = await actions.useChecklist(id, { day });
-		if (useId) await goto(useHref(useId));
-	}
-	let useDay = $state('');
-
 	async function newList() {
 		const id = await actions.addChecklist({ title: 'New checklist' });
 		await goto(hrefFor(id));
 		document.getElementById('c-name')?.focus();
 		(document.getElementById('c-name') as HTMLInputElement | null)?.select();
 	}
-	async function copy() {
-		if (!selected) return;
-		const id = await actions.copyChecklist(selectedId, `${selected.title}, a copy`);
+	// "Copy it" asks for the name of the copy first.
+	let copyName = $state<string | null>(null);
+	async function copy(e: SubmitEvent) {
+		e.preventDefault();
+		const name = (copyName ?? '').trim();
+		if (!selected || !name) return;
+		const id = await actions.copyChecklist(selectedId, name);
+		copyName = null;
 		await goto(hrefFor(id));
+	}
+	function saveTags(e: Event) {
+		const tags = parseTags((e.currentTarget as HTMLInputElement).value);
+		if (tags.join(' ') !== (selected?.tags ?? '')) void actions.updateItem(selectedId, { tags });
 	}
 	async function remove() {
 		if (!selected) return;
@@ -141,32 +165,93 @@
 <div class="cols" data-sveltekit-reset="false">
 	<div class="col lists">
 		<Panel area="tasks" title="checklists / all">
-			{#snippet meta()}<span>{lists.rows.length}</span>{/snippet}
-			{#each lists.rows as l (l.id)}
+			{#snippet meta()}<span>
+					{find.trim() ? `${shown.length} of ${lists.rows.length}` : lists.rows.length}
+					{pinnedCount ? ` · ${pinnedCount} pinned` : ''}
+				</span>{/snippet}
+			{#if lists.rows.length}
+				<div class="find">
+					<label class="sr-only" for="c-find">Find a checklist</label>
+					<input
+						id="c-find"
+						type="search"
+						placeholder="Find by name, by a thing on it, or #tag"
+						autocomplete="off"
+						bind:value={find}
+					/>
+					{#if allTags.length}
+						<div class="tags" role="group" aria-label="Show the checklists of a tag">
+							{#each allTags as t (t)}
+								<button
+									type="button"
+									class="tag mono"
+									class:on={findWords.includes('#' + t)}
+									aria-pressed={findWords.includes('#' + t)}
+									onclick={() => toggleTag(t)}
+								>
+									#{t}
+								</button>
+							{/each}
+						</div>
+					{/if}
+				</div>
+			{/if}
+			{#each shown as l (l.id)}
+				{@const on = l.pinned_at !== null}
 				<div class="list" class:on={l.id === selectedId}>
+					<button
+						type="button"
+						class="pin"
+						class:pinned={on}
+						aria-pressed={on}
+						aria-label={on ? `Take the pin off ${l.title}` : `Pin ${l.title} to the top`}
+						title={on ? 'Pinned. Click to take the pin off.' : 'Pin to the top'}
+						onclick={() => actions.pinItem(l.id, !on)}
+					>
+						<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14">
+							<path
+								d="M5 1.5h4l-.6 4 2.1 2.2v1.1H3.5V7.7L5.6 5.5z M7 8.8v4"
+								fill={on ? 'currentColor' : 'none'}
+								stroke="currentColor"
+								stroke-width="1.3"
+								stroke-linecap="round"
+								stroke-linejoin="round"
+							/>
+						</svg>
+					</button>
 					<a href={hrefFor(l.id)} aria-current={l.id === selectedId ? 'true' : undefined}>
 						<span class="name">{l.title}</span>
 						<span class="mono meta">
 							{l.things}
-							{l.things === 1 ? 'thing' : 'things'} · {times(l.uses)}{lastText(l)}
+							{l.things === 1 ? 'thing' : 'things'} · {times(l.uses)}{lastText(l)}{l.tags
+								? ' · ' +
+									splitWords(l.tags)
+										.map((t) => '#' + t)
+										.join(' ')
+								: ''}
 						</span>
 					</a>
-					<button
-						type="button"
-						class="btn small"
-						data-area="tasks"
-						aria-label={`Use ${l.title} today`}
-						disabled={l.things === 0}
-						onclick={() => use(l.id, today)}
-					>
-						Use it
-					</button>
+					{#if l.things > 0}
+						<a
+							class="btn small"
+							data-area="tasks"
+							href={useItHref(l.id)}
+							aria-label={`Use ${l.title}`}
+						>
+							Use it
+						</a>
+					{/if}
 				</div>
 			{:else}
 				{#if lists.ready}
 					<p class="empty">
-						No checklist yet. Make one for anything you do again and again: packing, a surf day,
-						closing the house.
+						{#if lists.rows.length}
+							No checklist matches that.
+							<button type="button" class="link" onclick={() => (find = '')}>Show them all</button>
+						{:else}
+							No checklist yet. Make one for anything you do again and again: packing, a surf day,
+							closing the house.
+						{/if}
 					</p>
 				{/if}
 			{/each}
@@ -204,7 +289,11 @@
 	</div>
 
 	<div class="col one">
-		{#if selected}
+		{#if selected && using}
+			{#key selectedId}
+				<ChecklistUse list={selected} groups={shaped} {today} back={hrefFor(selectedId)} />
+			{/key}
+		{:else if selected}
 			<Panel area="tasks" title="checklist / the list itself">
 				{#snippet meta()}<span>
 						{selected.things}
@@ -223,34 +312,65 @@
 						/>
 					{/key}
 					<div class="mono meta">{times(selected.uses)}{lastText(selected)}</div>
+					{#key selectedId}
+						<div class="tag-field">
+							<label class="k mono" for="c-tags">TAGS</label>
+							<input
+								id="c-tags"
+								class="mono"
+								type="text"
+								placeholder="#travel #beach"
+								autocomplete="off"
+								value={splitWords(selected.tags)
+									.map((t) => '#' + t)
+									.join(' ')}
+								onblur={saveTags}
+								onkeydown={blurOnEnter}
+							/>
+						</div>
+					{/key}
 					<div class="buttons">
+						{#if selected.things > 0}
+							<a class="btn solid" data-area="tasks" href={useItHref(selectedId)}>Use it</a>
+						{:else}
+							<button type="button" class="btn solid" data-area="tasks" disabled>Use it</button>
+						{/if}
 						<button
 							type="button"
-							class="btn solid"
+							class="btn"
 							data-area="tasks"
-							disabled={selected.things === 0}
-							onclick={() => use(selectedId, today)}
+							aria-expanded={copyName !== null}
+							onclick={() => (copyName = copyName === null ? `${selected.title} copy` : null)}
 						>
-							Use it today
+							Copy it
 						</button>
-						<span class="on-day">
-							<label class="sr-only" for="c-day">A day to use it on</label>
-							<input id="c-day" type="date" min={today} bind:value={useDay} />
-							<button
-								type="button"
-								class="btn"
-								data-area="tasks"
-								disabled={!useDay || selected.things === 0}
-								onclick={() => use(selectedId, useDay)}
-							>
-								Use it on that day
-							</button>
-						</span>
-						<button type="button" class="btn" data-area="tasks" onclick={copy}>Copy it</button>
+						<button
+							type="button"
+							class="btn"
+							data-area="tasks"
+							aria-pressed={selected.pinned_at !== null}
+							onclick={() => actions.pinItem(selectedId, selected.pinned_at === null)}
+						>
+							{selected.pinned_at === null ? 'Pin it' : 'Take the pin off'}
+						</button>
 					</div>
+					{#if copyName !== null}
+						<form class="copy" onsubmit={copy}>
+							<label for="c-copy">Name of the copy</label>
+							<!-- svelte-ignore a11y_autofocus -->
+							<input id="c-copy" type="text" autocomplete="off" autofocus bind:value={copyName} />
+							<button type="submit" class="btn small" data-area="tasks" disabled={!copyName.trim()}>
+								Make the copy
+							</button>
+							<button type="button" class="btn small quiet" onclick={() => (copyName = null)}>
+								Cancel
+							</button>
+						</form>
+					{/if}
 				</div>
 
-				{#each shaped as g (g.id ?? '')}
+				{#each shaped as g, gi (g.id ?? '')}
+					{@const firstGroup = shaped.findIndex((x) => x.id !== null)}
 					<div class="group">
 						{#if g.id}
 							<div class="group-head">
@@ -263,6 +383,48 @@
 									onkeydown={blurOnEnter}
 								/>
 								<span class="mono meta">{g.things.length}</span>
+								<button
+									type="button"
+									class="icon"
+									aria-label={`Move the group ${g.name} earlier`}
+									disabled={gi === firstGroup}
+									onclick={() => actions.moveGroup(selectedId, g.id!, -1)}
+								>
+									<svg
+										aria-hidden="true"
+										width="12"
+										height="12"
+										viewBox="0 0 12 12"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									>
+										<path d="M2 8l4-4 4 4" />
+									</svg>
+								</button>
+								<button
+									type="button"
+									class="icon"
+									aria-label={`Move the group ${g.name} later`}
+									disabled={gi === shaped.length - 1}
+									onclick={() => actions.moveGroup(selectedId, g.id!, 1)}
+								>
+									<svg
+										aria-hidden="true"
+										width="12"
+										height="12"
+										viewBox="0 0 12 12"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="1.8"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									>
+										<path d="M2 4l4 4 4-4" />
+									</svg>
+								</button>
 								<button
 									type="button"
 									class="icon"
@@ -310,6 +472,21 @@
 									<span class="mono stat" class:often={t.left_out * 2 > t.offered}>
 										left out {t.left_out} of {t.offered}
 									</span>
+								{/if}
+								{#if groups.rows.length}
+									<label class="sr-only" for={`tg-${t.id}`}>Group of {t.name}</label>
+									<select
+										id={`tg-${t.id}`}
+										class="thing-group mono"
+										value={t.group_id ?? ''}
+										onchange={(e) =>
+											actions.updateThing(selectedId, t.id, {
+												group_id: e.currentTarget.value || null
+											})}
+									>
+										<option value="">no group</option>
+										{#each groups.rows as og (og.id)}<option value={og.id}>{og.name}</option>{/each}
+									</select>
 								{/if}
 								<button
 									type="button"
@@ -592,17 +769,111 @@
 		gap: 8px;
 		margin-top: 14px;
 	}
-	.on-day {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: 4px;
+	.find {
+		padding: 10px 14px;
+		border-bottom: 1px solid var(--line-3);
 	}
-	.on-day input {
+	.find input {
+		width: 100%;
 		min-height: 40px;
-		padding: 0 8px;
+		padding: 0 12px;
 		border: 1px solid var(--line);
 		border-radius: var(--radius-s);
 		background: var(--panel);
+	}
+	.tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 8px;
+	}
+	.tag {
+		min-height: 28px;
+		padding: 0 8px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-xs);
+		background: var(--panel);
+		font-size: 12px;
+		color: var(--ink-2);
+	}
+	.tag.on {
+		border-color: var(--tasks);
+		background: var(--tasks-tint);
+		color: var(--tasks-dark);
+	}
+	.pin {
+		flex: 0 0 36px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 44px;
+		margin-left: 4px;
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-s);
+		background: none;
+		color: var(--hollow);
+	}
+	.pin:hover,
+	.pin:focus-visible {
+		color: var(--ink);
+	}
+	.pin.pinned {
+		color: var(--tasks);
+	}
+	.list .pin + a {
+		padding-left: 4px;
+	}
+	.tag-field {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		margin-top: 10px;
+	}
+	.k {
+		font-size: 11px;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+	.tag-field input {
+		flex: 1;
+		min-width: 0;
+		min-height: 36px;
+		padding: 0 8px;
+		border: 1px solid var(--line-3);
+		border-radius: var(--radius-s);
+		background: transparent;
+		font-size: 12px;
+	}
+	.copy {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin-top: 12px;
+		padding-top: 12px;
+		border-top: 1px dashed var(--dash);
+		color: var(--ink-2);
+	}
+	.copy input {
+		flex: 1 1 180px;
+		min-width: 0;
+		min-height: 40px;
+		padding: 0 10px;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-s);
+		background: var(--panel);
+	}
+	.thing-group {
+		flex: 0 1 120px;
+		min-width: 0;
+		min-height: 34px;
+		padding: 0 4px;
+		border: 1px solid var(--line-3);
+		border-radius: var(--radius-s);
+		background: transparent;
+		font-size: 12px;
+		color: var(--ink-2);
 	}
 	.group-head {
 		display: flex;
@@ -700,6 +971,9 @@
 		min-height: 36px;
 		border: 0;
 		background: transparent;
+	}
+	a.btn {
+		text-decoration: none;
 	}
 	.link {
 		margin-left: 8px;

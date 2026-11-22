@@ -26,7 +26,7 @@
 		type TagHit
 	} from '#lib/data/search.js';
 	import { parseClip, priceText } from '#lib/data/buy.js';
-	import { CHECKLISTS_SQL } from '#lib/data/checklists.js';
+	import { CHECKLISTS_SQL, readChecklistAsk, type ChecklistAsk } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
 	import { FIND_OPEN_TODO_SQL, FIND_TODO_SQL } from '#lib/data/tasks.js';
 	import { amountText, parseIngredient } from '#lib/grocery/ingredients.js';
@@ -131,8 +131,8 @@
 	let parent = $state.raw<{ id: string; title: string } | null>(null);
 	/** The project that the word after "+" points at, or null when none matches. */
 	let project = $state.raw<{ id: string; title: string } | null>(null);
-	/** The checklist that the words after "/checklist" point at, or null when none matches. */
-	let checklist = $state.raw<{ id: string; title: string } | null>(null);
+	/** What the words after "/checklist" ask for: use a checklist, make one, or neither yet. */
+	let ask = $state.raw<ChecklistAsk<{ id: string; title: string; things: number }> | null>(null);
 
 	$effect(() => {
 		const p = parsed;
@@ -165,11 +165,11 @@
 					await db().query<{ id: string; title: string }>(PROJECT_CHOICES_SQL)
 				);
 			}
-			let list: { id: string; title: string } | null = null;
-			if (p.mode === 'add' && p.kind!.kind === 'checklist' && p.title) {
-				list = matchProject(
-					p.title,
-					await db().query<{ id: string; title: string }>(CHECKLISTS_SQL)
+			let list: typeof ask = null;
+			if (p.mode === 'add' && p.kind!.kind === 'checklist' && p.plain) {
+				list = readChecklistAsk(
+					p,
+					await db().query<{ id: string; title: string; things: number }>(CHECKLISTS_SQL)
 				);
 			}
 			if (p.mode === 'search') {
@@ -192,7 +192,7 @@
 			personHits = pe;
 			parent = above;
 			project = named;
-			checklist = list;
+			ask = list;
 		})().catch(() => {});
 		return () => {
 			dead = true;
@@ -217,13 +217,18 @@
 			: null
 	);
 
+	/** For "/checklist": false when the day words are part of a name, so they are not shown as a day. */
+	const dayCounts = $derived(
+		!(parsed.mode === 'add' && parsed.kind!.kind === 'checklist') ||
+			(ask?.do === 'use' && ask.timed)
+	);
 	const dayLabel = $derived.by(() => {
-		if (parsed.day === undefined) return null;
+		if (parsed.day === undefined || !dayCounts) return null;
 		if (parsed.day === null) return 'someday';
 		return parsed.dayWord === 'today' ? 'today' : `${parsed.dayWord} · ${shortDay(parsed.day)}`;
 	});
 	const noTime = $derived(
-		parsed.mode === 'add' && parsed.kind!.timed && !parsed.time && !parsed.isHabit
+		parsed.mode === 'add' && parsed.kind!.timed && !parsed.time && !parsed.isHabit && dayCounts
 	);
 
 	function set(text: string) {
@@ -301,22 +306,25 @@
 				return;
 			}
 			if (kind.kind === 'checklist') {
-				// A name that is known uses that checklist. A new name makes a new checklist.
+				// The preview line has said which it will be: use a checklist, or make a new one.
+				const a = ask;
+				if (!a || a.do === 'none') return;
 				bar.text = '';
-				if (checklist) {
-					const id = await actions.useChecklist(checklist.id, {
-						day: p.day === undefined ? clock.today : p.day,
-						time: p.time
+				if (a.do === 'use') {
+					const id = await actions.useChecklist(a.list.id, {
+						title: a.runName ?? undefined,
+						day: !a.timed || p.day === undefined ? clock.today : p.day,
+						time: a.timed ? p.time : null
 					});
 					if (id) await goto(resolve('/tasks/checklists/use/[id]', { id }));
 					else {
 						bar.note = {
-							text: `${checklist.title} has nothing on it yet, so it was not used`,
+							text: `${a.list.title} has nothing on it yet, so it was not used`,
 							area: 'tasks'
 						};
 					}
 				} else {
-					const id = await actions.addChecklist({ title: p.title, tags: p.tags });
+					const id = await actions.addChecklist({ title: a.name, tags: p.tags });
 					await goto(resolve('/tasks/checklists') + `?list=${id}`);
 				}
 				return;
@@ -404,14 +412,24 @@
 			{#if parsed.mode === 'add'}
 				{@const kind = parsed.kind!}
 				{#if kind.kind === 'checklist'}
-					{#if checklist}
+					{#if ask?.do === 'use'}
 						<span class="quiet">uses the checklist</span>
-						<span class="chip tasks">{checklist.title}</span>
-					{:else if parsed.title}
+						<span class="chip tasks">{ask.list.title}</span>
+						{#if ask.runName}
+							<span class="quiet">as</span><span class="chip">{ask.runName}</span>
+						{/if}
+						{#if ask.list.things === 0}
+							<span class="chip dashed">it has nothing on it yet</span>
+						{/if}
+					{:else if ask?.do === 'make'}
 						<span class="quiet">makes a new checklist:</span>
-						<span class="chip">{parsed.title}</span>
+						<span class="chip">{ask.name}</span>
+					{:else if ask?.do === 'none'}
+						<span class="chip dashed">no checklist is called "{ask.asked}"</span>
 					{:else}
-						<span class="quiet">type the name of a checklist</span>
+						<span class="quiet">
+							type the name of a checklist, "name: what this time is for", or "new" and a name
+						</span>
 					{/if}
 				{:else}
 					<span class="quiet">adds a</span>
@@ -485,7 +503,7 @@
 						{dayLabel}
 					</button>
 				{/if}
-				{#if parsed.time}
+				{#if parsed.time && dayCounts}
 					<button
 						type="button"
 						class="chip time"

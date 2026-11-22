@@ -223,6 +223,12 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		],
 		at: at(-60, '10:00')
 	});
+	// The one that is used most is pinned, so it stays on top whatever else is used.
+	{
+		const tx = new Tx(deviceId, at(-30, '10:00'));
+		tx.update('items', { id: surf }, { pinned_at: tx.at }, surf);
+		await tx.commit(db);
+	}
 	await addChecklist(db, deviceId, {
 		title: 'Weekend packing',
 		tags: ['travel'],

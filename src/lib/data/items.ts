@@ -10,6 +10,8 @@ export interface ItemPatch {
 	title?: string;
 	body?: string;
 	tags?: string[];
+	/** True pins the item, false takes the pin off. Pinned checklists are on top of their list. */
+	pinned?: boolean;
 }
 
 export async function updateItem(
@@ -22,6 +24,7 @@ export async function updateItem(
 	const row: Row = {};
 	if (patch.title !== undefined) row.title = patch.title;
 	if (patch.body !== undefined) row.body = patch.body;
+	if (patch.pinned !== undefined) row.pinned_at = patch.pinned ? tx.at : null;
 	tx.update('items', { id }, row, id);
 	if (patch.tags) {
 		// Take away every tag link, then put back the ones that stay.

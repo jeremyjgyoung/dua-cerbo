@@ -50,10 +50,11 @@ interface ExportRow {
 	project_status: string | null;
 	project_done: number | null;
 	tracked_ms: number;
+	pinned_at: number | null;
 }
 
 export const EXPORT_SQL = `
-SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at,
+SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at, i.pinned_at,
 	${TAGS_COL} AS tags, ${PEOPLE_COL} AS people,
 	i.parent_id, (SELECT p.kind FROM items p WHERE p.id = i.parent_id) AS parent_kind,
 	t.done_at, t.due_day, t.due_time, t.duration_min AS todo_min, t.repeat, t.position, t.project_id,
@@ -124,7 +125,8 @@ function toExportItem(r: ExportRow): ExportItem {
 		shop: isBuy ? r.shop : null,
 		project: r.project,
 		section: r.section,
-		tracked: trackedMin > 0 ? durationText(trackedMin) : null
+		tracked: trackedMin > 0 ? durationText(trackedMin) : null,
+		pinned: r.pinned_at !== null
 	};
 }
 

@@ -28,6 +28,7 @@ import {
 	copyChecklist,
 	decide,
 	leaveOut,
+	moveGroup,
 	moveThing,
 	putBack,
 	removeGroup,
@@ -77,6 +78,8 @@ export const actions = {
 	setDone: (id: string, done: boolean) => setDone(db(), device(), id, done),
 	updateTodo: (id: string, patch: TodoPatch) => updateTodo(db(), device(), id, patch),
 	updateItem: (id: string, patch: ItemPatch) => updateItem(db(), device(), id, patch),
+	/** Pins an item, or takes the pin off. Pinned checklists are on top of their list. */
+	pinItem: (id: string, on: boolean) => updateItem(db(), device(), id, { pinned: on }),
 	deleteItem: (id: string) => deleteItem(db(), device(), id),
 	addStep: (parentId: string, title: string) => addStep(db(), device(), parentId, title),
 	nestUnder: (id: string, parentId: string) => nestUnder(db(), device(), id, parentId),
@@ -124,6 +127,8 @@ export const actions = {
 	renameGroup: (listId: string, groupId: string, name: string) =>
 		renameGroup(db(), device(), listId, groupId, name),
 	removeGroup: (listId: string, groupId: string) => removeGroup(db(), device(), listId, groupId),
+	moveGroup: (listId: string, groupId: string, by: -1 | 1) =>
+		moveGroup(db(), device(), listId, groupId, by),
 	addThing: (listId: string, groupId: string | null, name: string) =>
 		addThing(db(), device(), listId, groupId, name),
 	updateThing: (listId: string, thingId: string, patch: ThingPatch) =>

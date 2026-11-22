@@ -17,6 +17,9 @@ import {
 	inGroups,
 	lastUseDay,
 	leaveOut,
+	matchesChecklist,
+	moveGroup,
+	readChecklistAsk,
 	moveThing,
 	oftenLeftOut,
 	putBack,
@@ -31,6 +34,7 @@ import {
 	type RunStep,
 	type ThingRow
 } from './checklists';
+import { updateItem } from './items';
 import { SEARCH_SQL, ftsQuery, type Hit } from './search';
 import {
 	ONE_SQL,
@@ -258,6 +262,118 @@ describe('using a checklist', () => {
 		// "Keep it" stops the question.
 		await updateThing(db, DEVICE, id, lock.id, { kept: true });
 		expect(oftenLeftOut(await thingsOf(db, id))).toBeNull();
+	});
+});
+
+describe('the library of checklists', () => {
+	const titles = async (db: Db) =>
+		(await db.query<ChecklistRow>(CHECKLISTS_SQL)).map((l) => l.title);
+
+	it('keeps pinned checklists on top, then the most used', async () => {
+		const db = await openTestDb();
+		const surf = await surfDay(db);
+		const pack = await addChecklist(db, DEVICE, {
+			title: 'Packing',
+			tags: ['travel'],
+			groups: [{ name: '', things: ['Passport', 'Charger'] }],
+			at: NOW + 1
+		});
+		const house = await addChecklist(db, DEVICE, {
+			title: 'Leaving the house',
+			groups: [{ name: '', things: ['Bins'] }],
+			at: NOW + 2
+		});
+		await useChecklist(db, DEVICE, surf, {});
+		expect(await titles(db)).toEqual(['Surf day', 'Packing', 'Leaving the house']);
+
+		await updateItem(db, DEVICE, house, { pinned: true });
+		expect(await titles(db)).toEqual(['Leaving the house', 'Surf day', 'Packing']);
+		expect((await list(db, house)).pinned_at).not.toBeNull();
+		// A second pin goes below the first: pins keep the order they were made in.
+		await new Promise((later) => setTimeout(later, 5));
+		await updateItem(db, DEVICE, pack, { pinned: true });
+		expect(await titles(db)).toEqual(['Leaving the house', 'Packing', 'Surf day']);
+		await updateItem(db, DEVICE, house, { pinned: false });
+		expect(await titles(db)).toEqual(['Packing', 'Surf day', 'Leaving the house']);
+	});
+
+	it('is searched by name, by a thing on a list, and by tag', async () => {
+		const db = await openTestDb();
+		const surf = await list(db, await surfDay(db));
+		expect(matchesChecklist(surf, '')).toBe(true);
+		expect(matchesChecklist(surf, 'surf')).toBe(true);
+		expect(matchesChecklist(surf, 'WETSUIT')).toBe(true);
+		expect(matchesChecklist(surf, 'cold water')).toBe(true);
+		expect(matchesChecklist(surf, 'passport')).toBe(false);
+		expect(matchesChecklist(surf, '#surf')).toBe(true);
+		expect(matchesChecklist(surf, '#su')).toBe(true);
+		expect(matchesChecklist(surf, '#travel')).toBe(false);
+		expect(matchesChecklist(surf, '#surf leash')).toBe(true);
+		expect(matchesChecklist(surf, '#surf passport')).toBe(false);
+		// A word is not looked for in the tags, and a tag not in the words.
+		expect(matchesChecklist({ title: 'Packing', body: '', tags: 'travel' }, 'travel')).toBe(false);
+	});
+
+	it('moves a group, and a thing from one group to another', async () => {
+		const db = await openTestDb();
+		const id = await surfDay(db);
+		const [gear, car] = await db.query<GroupRow>(GROUPS_SQL, [id]);
+		await moveGroup(db, DEVICE, id, car.id, -1);
+		expect((await db.query<GroupRow>(GROUPS_SQL, [id])).map((g) => g.name)).toEqual([
+			'Car',
+			'Board and gear'
+		]);
+		await moveGroup(db, DEVICE, id, car.id, -1); // It is first already.
+		expect((await list(db, id)).body.startsWith('## Car')).toBe(true);
+
+		const leash = (await thingsOf(db, id)).find((t) => t.name === 'Leash')!;
+		await updateThing(db, DEVICE, id, leash.id, { group_id: car.id });
+		expect(names(await thingsOf(db, id))).toEqual([
+			'Roof straps',
+			'Key lock box',
+			'Leash',
+			'Board',
+			'Wetsuit'
+		]);
+		await updateThing(db, DEVICE, id, leash.id, { group_id: null });
+		expect(names(await thingsOf(db, id))[0]).toBe('Leash');
+		expect(gear.name).toBe('Board and gear');
+	});
+
+	it('reads what "/checklist" in the bar asks for', () => {
+		const lists = [{ title: 'Packing' }, { title: 'Surf day' }, { title: 'Friday shutdown' }];
+		const ask = (title: string, plain = title, make = false) =>
+			readChecklistAsk({ title, plain, make }, lists);
+
+		// A name, or the start of one, uses that checklist.
+		expect(ask('surf')).toEqual({ do: 'use', list: lists[1], runName: null, timed: true });
+		// "name: what this time is for" names the to-do.
+		expect(ask('packing: Bali trip', 'packing: Bali trip fri')).toEqual({
+			do: 'use',
+			list: lists[0],
+			runName: 'Bali trip',
+			timed: true
+		});
+		expect(ask('camping: Bali trip')).toEqual({ do: 'none', asked: 'camping' });
+		// Words that begin with a whole name use it, under those words.
+		expect(ask('packing for bali')).toEqual({
+			do: 'use',
+			list: lists[0],
+			runName: 'packing for bali',
+			timed: true
+		});
+		// A day word that is part of a name is not a day: the title came in without "friday".
+		expect(ask('shutdown', 'friday shutdown')).toEqual({
+			do: 'use',
+			list: lists[2],
+			runName: null,
+			timed: false
+		});
+		// Anything else makes a checklist, with the day words kept in its name.
+		expect(ask('review', 'monday review')).toEqual({ do: 'make', name: 'monday review' });
+		// "new" makes one even when the name is part of another.
+		expect(ask('surf', 'surf', true)).toEqual({ do: 'make', name: 'surf' });
+		expect(ask('', '')).toBeNull();
 	});
 });
 

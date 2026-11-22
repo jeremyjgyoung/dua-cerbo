@@ -243,7 +243,18 @@ test('a checklist is used, changed for this time, and the change can go back to 
 	await page.getByRole('link', { name: 'Open the checklist itself' }).click();
 	await expect(page.getByLabel('Name of the checklist')).toHaveValue('Surf day');
 	await expect(page.getByText('12 things', { exact: true })).toBeVisible();
-	await page.getByRole('button', { name: 'Use it today', exact: true }).click();
+	// Using it asks for a name and a day, and what to take. One thing is not needed this time.
+	const one = page.locator('.col.one');
+	await one.getByRole('link', { name: 'Use it', exact: true }).click();
+	await expect(page.getByRole('heading', { name: 'checklist / use it' })).toBeVisible();
+	await page.getByLabel('A name for this time').fill('Surf at Ericeira');
+	await page.getByRole('checkbox', { name: 'Take this time: Wetsuit' }).click();
+	await expect(page.getByText('11 of 12 things')).toBeVisible();
+	await page.getByRole('button', { name: 'Use it', exact: true }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Surf at Ericeira' })).toBeVisible();
+	await expect(page.getByText(/0 of 11 done/)).toBeVisible();
+	// The thing that was unticked is there, left out, and can be put back.
+	await page.getByRole('button', { name: 'Put back Wetsuit' }).click();
 	await expect(page.getByText(/0 of 12 done/)).toBeVisible();
 
 	// A use is a to-do of its day, with the things as its steps.
@@ -251,7 +262,7 @@ test('a checklist is used, changed for this time, and the change can go back to 
 	const today = page.locator('section', {
 		has: page.getByRole('heading', { name: 'tasks / today' })
 	});
-	await expect(today.getByRole('link', { name: 'Surf day', exact: true })).toBeVisible({
+	await expect(today.getByRole('link', { name: 'Surf at Ericeira', exact: true })).toBeVisible({
 		timeout: 20_000
 	});
 	await expect(today.getByText('0 of 12')).toBeVisible();
@@ -264,6 +275,70 @@ test('a checklist is used, changed for this time, and the change can go back to 
 		page.getByRole('heading', { level: 1, name: 'Leaving the house for a week' })
 	).toBeVisible();
 	await expect(page.getByText(/0 of 9 done/)).toBeVisible();
+
+	// "name: what this time is for" names the to-do, and "new" always makes a checklist.
+	await page.goto('/tasks/checklists');
+	await bar(page).fill('/checklist weekend packing: Porto with Sam sat');
+	await expect(page.getByText('uses the checklist')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByRole('heading', { level: 1, name: 'Porto with Sam' })).toBeVisible();
+	await page.goto('/tasks/checklists');
+	await bar(page).fill('/checklist new surf');
+	await expect(page.getByText('makes a new checklist:')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByLabel('Name of the checklist')).toHaveValue('surf');
+});
+
+test('the library of checklists is searched, pinned, tagged and copied', async ({ page }) => {
+	await open(page, '/tasks/checklists');
+	const all = page.locator('section', {
+		has: page.getByRole('heading', { name: 'checklists / all' })
+	});
+	const rows = all.locator('.list');
+	await expect(rows.first()).toContainText('Surf day', { timeout: 20_000 });
+	await expect(all.getByText('1 pinned')).toBeVisible();
+	const count = await rows.count();
+
+	// A thing on a list finds the list. So does a tag.
+	await page.getByLabel('Find a checklist').fill('passport');
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first()).toContainText('Long trip packing');
+	await page.getByLabel('Find a checklist').fill('');
+	await all.getByRole('button', { name: '#travel' }).click();
+	await expect(rows).toHaveCount(2);
+	await expect(all.getByText(`2 of ${count}`)).toBeVisible();
+	await all.getByRole('button', { name: '#travel' }).click();
+	await expect(rows).toHaveCount(count);
+
+	// A pinned checklist goes above the ones that are used more, and stays there after a reload.
+	await all.getByRole('button', { name: 'Pin Long trip packing to the top' }).click();
+	await expect(rows.nth(1)).toContainText('Long trip packing');
+	await expect(all.getByText('2 pinned')).toBeVisible();
+	await page.reload();
+	await expect(rows.nth(1)).toContainText('Long trip packing', { timeout: 20_000 });
+	await all.getByRole('button', { name: 'Take the pin off Surf day' }).click();
+	await expect(rows.first()).toContainText('Long trip packing');
+
+	// A copy gets the name that is typed, and the same things. Its tags can be changed.
+	await rows
+		.first()
+		.getByRole('link', { name: /^Long trip packing/ })
+		.click();
+	const one = page.locator('.col.one');
+	await one.getByRole('button', { name: 'Copy it' }).click();
+	await page.getByLabel('Name of the copy').fill('Ski trip packing');
+	await one.getByRole('button', { name: 'Make the copy' }).click();
+	await expect(page.getByLabel('Name of the checklist')).toHaveValue('Ski trip packing');
+	await page.getByRole('textbox', { name: 'TAGS' }).fill('#travel #snow');
+	await page.getByRole('textbox', { name: 'TAGS' }).press('Enter');
+	await expect(all.getByRole('button', { name: '#snow' })).toBeVisible();
+	await page.getByLabel('Find a checklist').fill('#snow');
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first()).toContainText('Ski trip packing');
+
+	// A checklist that is not there says so, and does not show another one in its place.
+	await page.goto('/tasks/checklists?list=nothing-here');
+	await expect(page.getByText('That checklist is gone')).toBeVisible({ timeout: 20_000 });
 });
 
 test('the grocery list follows the store, has a basket, and takes a recipe', async ({ page }) => {

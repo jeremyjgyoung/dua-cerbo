@@ -47,6 +47,10 @@ export interface Parsed {
 	under: string | null;
 	/** For a to-do: the word after "+", which names the project it goes into. */
 	project: string | null;
+	/** For a checklist: true after "/checklist new", which always makes a checklist. */
+	make: boolean;
+	/** For a checklist: the text with the day and time words in, without tags. A name may hold them. */
+	plain: string;
 	/** The words as typed that were read as an estimate, time, day or repeat rule. */
 	words: { duration?: string; time?: string; day?: string; repeat?: string };
 }
@@ -81,6 +85,8 @@ const blank = (mode: BarMode): Parsed => ({
 	rest: '',
 	under: null,
 	project: null,
+	make: false,
+	plain: '',
 	words: {}
 });
 
@@ -146,6 +152,20 @@ export function parseBar(
 	rest = rest.replace(TAG, ' ');
 	for (const m of rest.matchAll(PERSON)) out.people.push(m[2].toLowerCase());
 	rest = rest.replace(PERSON, ' ');
+
+	if (kind.kind === 'checklist') {
+		// "/checklist new friday shutdown": the name is everything after "new", day words and all.
+		const fresh = /^\s*new(?:\s+|$)/i.exec(rest);
+		if (fresh) {
+			out.make = true;
+			rest = ' ' + rest.slice(fresh[0].length);
+		}
+		out.plain = rest.replace(/\s+/g, ' ').trim();
+		if (out.make) {
+			out.title = out.plain;
+			return out;
+		}
+	}
 
 	// Takes the last match out of the text. The last one, because rule words are
 	// usually typed at the end: in "weekly review every fri" the rule is "every fri".

@@ -130,6 +130,29 @@ describe('dayFromWord', () => {
 		expect(parseBar('/p Garden', FRI).kind?.kind).toBe('project');
 	});
 
+	it('keeps the day words of a checklist in the plain text, for a name that holds them', () => {
+		const p = parseBar('/checklist packing: Bali trip fri 09:00 #travel', FRI);
+		expect(p.kind?.kind).toBe('checklist');
+		expect(p).toMatchObject({
+			title: 'packing: Bali trip',
+			plain: 'packing: Bali trip fri 09:00',
+			dayWord: 'fri',
+			time: '09:00',
+			make: false,
+			tags: ['travel']
+		});
+		// After "new", nothing is read as a day: it is all the name of the new checklist.
+		expect(parseBar('/checklist new friday shutdown #work', FRI)).toMatchObject({
+			make: true,
+			title: 'friday shutdown',
+			plain: 'friday shutdown',
+			day: undefined,
+			tags: ['work']
+		});
+		expect(parseBar('/c newsletter', FRI)).toMatchObject({ make: false, title: 'newsletter' });
+		expect(parseBar('/checklist new', FRI)).toMatchObject({ make: true, title: '' });
+	});
+
 	it('reads /start as the timer, with the words that name the to-do', () => {
 		expect(parseBar('/start Review sync engine', FRI)).toMatchObject({
 			mode: 'start',

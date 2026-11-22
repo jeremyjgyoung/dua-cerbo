@@ -7,6 +7,7 @@ import type { Db } from '#lib/db/driver.js';
 import { Tx } from '#lib/db/tx.js';
 import type { Day } from '#lib/utils/dates.js';
 import { newId } from '#lib/utils/ids.js';
+import { matchProject, projectSlug } from './projects';
 import { TAGS_COL, tagItem } from './refs';
 import { closeIfComplete, reopenFrom } from './tasks';
 
@@ -18,6 +19,8 @@ export interface ChecklistRow {
 	created_at: number;
 	updated_at: number;
 	tags: string | null;
+	/** Not null for a pinned checklist: when it was pinned. */
+	pinned_at: number | null;
 	things: number;
 	groups: number;
 	/** How many times it was used, and when the last use was made. */
@@ -29,7 +32,7 @@ export interface ChecklistRow {
 const LIVE_USES = `FROM checklist_uses u JOIN items ui ON ui.id = u.todo_id WHERE u.checklist_id = i.id AND ui.deleted_at IS NULL`;
 
 const SELECT = `
-SELECT i.id, i.title, i.body, i.created_at, i.updated_at,
+SELECT i.id, i.title, i.body, i.created_at, i.updated_at, i.pinned_at,
 	${TAGS_COL} AS tags,
 	(SELECT COUNT(*) FROM checklist_things th WHERE th.checklist_id = i.id AND th.deleted_at IS NULL) AS things,
 	(SELECT COUNT(*) FROM checklist_groups g WHERE g.checklist_id = i.id AND g.deleted_at IS NULL) AS groups,
@@ -65,8 +68,75 @@ export function lastUseDay(
 	return made && made > l.last_use_day ? made : l.last_use_day;
 }
 
-/** Every checklist, the most used first. */
-export const CHECKLISTS_SQL = `${SELECT} ORDER BY uses DESC, i.created_at, i.n`;
+/** Every checklist: the pinned ones first, in the order they were pinned, then the most used. */
+export const CHECKLISTS_SQL = `${SELECT} ORDER BY (i.pinned_at IS NULL), i.pinned_at, uses DESC, i.created_at, i.n`;
+
+/**
+ * True when a checklist matches what was typed in the search box of the Checklists screen.
+ * Every word must be in its name or in the names and notes of its things. A word that starts
+ * with "#" must be one of its tags (or the start of one, while it is being typed).
+ */
+export function matchesChecklist(
+	l: Pick<ChecklistRow, 'title' | 'body' | 'tags'>,
+	query: string
+): boolean {
+	const text = `${l.title}\n${l.body}`.toLowerCase();
+	const tags = (l.tags ?? '').split(' ').filter(Boolean);
+	return query
+		.toLowerCase()
+		.split(/\s+/)
+		.filter(Boolean)
+		.every((word) =>
+			word.startsWith('#')
+				? word.length === 1 || tags.some((t) => t.startsWith(word.slice(1)))
+				: text.includes(word)
+		);
+}
+
+export type ChecklistAsk<T> =
+	/** Make a new checklist with this name. */
+	| { do: 'make'; name: string }
+	/** Use a checklist. `runName` names the to-do. `timed` is false when the day words are part of the name. */
+	| { do: 'use'; list: T; runName: string | null; timed: boolean }
+	/** "name: ..." was typed, and no checklist has that name. */
+	| { do: 'none'; asked: string };
+
+/**
+ * What the words after "/checklist" in the bar ask for.
+ *   new friday shutdown        makes a checklist, whatever lists there are
+ *   packing: Bali trip fri     uses Packing, as a to-do named "Bali trip"
+ *   surf fri                   uses the checklist the words point at (Surf day)
+ *   packing for bali           the words begin with a checklist's whole name: uses it, under those words
+ *   anything else              makes a checklist with that name
+ * `title` is the text without tags and day words, and `plain` is the text with the day words in.
+ */
+export function readChecklistAsk<T extends { title: string }>(
+	a: { title: string; plain: string; make: boolean },
+	lists: readonly T[]
+): ChecklistAsk<T> | null {
+	const plain = a.plain.trim();
+	if (a.make) return plain ? { do: 'make', name: plain } : null;
+	if (!plain) return null;
+	const colon = a.title.indexOf(':');
+	if (colon > 0) {
+		const asked = a.title.slice(0, colon).trim();
+		const list = matchProject(asked, lists);
+		const runName = a.title.slice(colon + 1).trim() || null;
+		return list ? { do: 'use', list, runName, timed: true } : { do: 'none', asked };
+	}
+	// The whole text, day words and all, is the name of a checklist: "friday shutdown".
+	const whole = matchProject(plain, lists);
+	if (whole) return { do: 'use', list: whole, runName: null, timed: plain === a.title.trim() };
+	const byTitle = a.title ? matchProject(a.title, lists) : null;
+	if (byTitle) return { do: 'use', list: byTitle, runName: null, timed: true };
+	// "packing for bali": the longest checklist name the words begin with.
+	const typed = projectSlug(a.title);
+	const begins = lists
+		.filter((l) => typed.startsWith(projectSlug(l.title) + '-'))
+		.sort((x, y) => y.title.length - x.title.length)[0];
+	if (begins) return { do: 'use', list: begins, runName: a.title, timed: true };
+	return { do: 'make', name: plain };
+}
 export const CHECKLIST_SQL = `${SELECT} AND i.id = ?`;
 
 export interface GroupRow {
@@ -325,6 +395,8 @@ export async function addThing(
 export interface ThingPatch {
 	name?: string;
 	note?: string;
+	/** Moves the thing into another group, as its last thing. null: into no group. */
+	group_id?: string | null;
 	/** True: the person wants to keep a thing they often leave out. The screen stops asking. */
 	kept?: boolean;
 	/** True takes the thing off the checklist. */
@@ -339,10 +411,22 @@ export async function updateThing(
 	patch: ThingPatch
 ): Promise<void> {
 	const tx = new Tx(deviceId);
+	const moved =
+		patch.group_id === undefined
+			? {}
+			: {
+					group_id: patch.group_id,
+					position: await maxPosition(
+						db,
+						'SELECT MAX(position) AS p FROM checklist_things WHERE checklist_id = ? AND group_id IS ? AND deleted_at IS NULL',
+						[checklistId, patch.group_id]
+					)
+				};
 	tx.update(
 		'checklist_things',
 		{ id: thingId },
 		{
+			...moved,
 			name: patch.name?.trim() || undefined,
 			note: patch.note?.trim(),
 			kept_at: patch.kept === undefined ? undefined : patch.kept ? tx.at : null,
@@ -373,6 +457,27 @@ export async function moveThing(
 	const tx = new Tx(deviceId);
 	beside.forEach((t, i) => {
 		tx.update('checklist_things', { id: t.id }, { position: i + 1 }, null, t.id);
+	});
+	await tx.commit(db);
+	await refreshBody(db, deviceId, checklistId);
+}
+
+/** Moves a group one place earlier (-1) or later (1) among the groups of its checklist. */
+export async function moveGroup(
+	db: Db,
+	deviceId: string,
+	checklistId: string,
+	groupId: string,
+	by: -1 | 1
+): Promise<void> {
+	const all = await db.query<GroupRow>(GROUPS_SQL, [checklistId]);
+	const from = all.findIndex((g) => g.id === groupId);
+	const to = from + by;
+	if (from < 0 || to < 0 || to >= all.length) return;
+	[all[from], all[to]] = [all[to], all[from]];
+	const tx = new Tx(deviceId);
+	all.forEach((g, i) => {
+		tx.update('checklist_groups', { id: g.id }, { position: i + 1 }, null, g.id);
 	});
 	await tx.commit(db);
 	await refreshBody(db, deviceId, checklistId);
