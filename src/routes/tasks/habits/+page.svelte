@@ -111,6 +111,11 @@
 			: ''
 	);
 
+	function saveTitle(e: Event) {
+		const value = (e.currentTarget as HTMLInputElement).value.trim();
+		if (selected && value && value !== selected.title)
+			void actions.updateItem(selected.id, { title: value });
+	}
 	async function stop() {
 		if (!selected) return;
 		if (
@@ -213,7 +218,17 @@
 							{selected.dueToday ? 'due today' : 'not due today'}
 						</span>{/snippet}
 					<div class="detail">
-						<h3 class="serif">{selected.title}</h3>
+						{#key selected.id}
+							<label class="sr-only" for="h-title">Name of the habit</label>
+							<input
+								id="h-title"
+								class="h-title serif"
+								type="text"
+								value={selected.title}
+								onblur={saveTitle}
+								onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+							/>
+						{/key}
 
 						<div class="tiles">
 							<div>
@@ -431,10 +446,22 @@
 	.detail {
 		padding: 16px;
 	}
-	h3 {
+	.h-title {
+		display: block;
+		width: 100%;
+		min-height: 40px;
+		padding: 0 0 2px;
+		border: 0;
+		border-bottom: 1px solid transparent;
+		border-radius: 0;
+		background: transparent;
 		font-size: 24px;
 		line-height: 1.25;
 		font-weight: 600;
+	}
+	.h-title:hover,
+	.h-title:focus {
+		border-bottom-color: var(--tasks);
 	}
 	.tiles {
 		display: flex;

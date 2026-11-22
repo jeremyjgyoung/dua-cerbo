@@ -3,7 +3,7 @@
 import { addBuy } from './buy';
 import { addGrocery } from './grocery';
 import { addProject } from './projects';
-import { addStep, setDone } from './tasks';
+import { addStep, deleteItem, setDone } from './tasks';
 import { addManualTime } from './time';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Db } from '#lib/db/driver.js';
@@ -14,11 +14,14 @@ import { addDays } from '#lib/utils/dates.js';
 import { addItem } from './add';
 import {
 	ACTIVITY_SQL,
+	EVENT_SQL,
 	PLAN_EVENTS_SQL,
 	PLAN_TODOS_SQL,
 	activityMarks,
 	buildPlan,
+	updateEvent,
 	type ChangeLogRow,
+	type EventRow,
 	type PlanEventRow,
 	type PlanTodoRow
 } from './calendar';
@@ -53,7 +56,15 @@ import {
 	updateMedia,
 	type SavedItemRow
 } from './saved';
-import { TAGS_ALL_SQL, TAGS_WITH_SQL, cleanTagName, renameTag, type TagRow } from './tags';
+import { SEARCH_SQL, TAGS_FIND_SQL, TAG_TOTAL_SQL, ftsQuery, type Hit } from './search';
+import {
+	TAGS_ALL_SQL,
+	TAGS_WITH_SQL,
+	cleanTagName,
+	deleteTag,
+	renameTag,
+	type TagRow
+} from './tags';
 import { ONE_SQL, TODAY_SQL, todayParams, type TodoRow } from './tasks';
 
 const NOW = new Date(2026, 10, 20, 9, 24); // Friday 20 November 2026, 09:24
@@ -252,10 +263,73 @@ describe('tags', () => {
 		expect((await db.query<NoteRow>(NOTE_SQL, [b]))[0].tags).toBe('meals');
 		const all = await db.query<TagRow>(TAGS_ALL_SQL);
 		expect(all.find((t) => t.name === 'meals')!.total).toBe(2);
-		expect(all.find((t) => t.name === 'grocery')!.total).toBe(0);
+		// The tag that was joined into the other is on nothing now, so it is not listed.
+		expect(all.find((t) => t.name === 'grocery')).toBeUndefined();
 
 		expect(await renameTag(db, DEVICE, 'meals', 'meals')).toBeNull();
 		expect(cleanTagName(' #Deep Work! ')).toBe('deep-work');
+	});
+
+	it('deletes a tag: it comes off its items, and the items stay', async () => {
+		const db = await openTestDb();
+		const a = await addItem(db, DEVICE, { kind: 'note', title: 'A', tags: ['food', 'home'] });
+		await addItem(db, DEVICE, { kind: 'todo', title: 'B', tags: ['food'] });
+		expect(await deleteTag(db, DEVICE, '#Food')).toBe(2);
+		expect((await db.query<NoteRow>(NOTE_SQL, [a]))[0].tags).toBe('home');
+		expect((await db.query<TagRow>(TAGS_ALL_SQL)).map((t) => t.name)).toEqual(['home']);
+		expect(await db.query(TAG_TOTAL_SQL)).toEqual([{ n: 1 }]);
+		expect(await db.query(TAGS_FIND_SQL, ['%foo%', 5])).toEqual([]);
+		expect(await deleteTag(db, DEVICE, 'food')).toBe(0);
+		// Typed again, it is a tag again.
+		await addItem(db, DEVICE, { kind: 'note', title: 'C', tags: ['food'] });
+		expect((await db.query<TagRow>(TAGS_ALL_SQL)).map((t) => t.name)).toEqual(['food', 'home']);
+	});
+});
+
+describe('an event', () => {
+	it('can be changed and deleted, and a search hit knows its day', async () => {
+		const db = await openTestDb();
+		const id = await addItem(db, DEVICE, {
+			kind: 'event',
+			title: 'Dentist',
+			day: TODAY,
+			time: '14:00',
+			durationMin: 30,
+			tags: ['health']
+		});
+		const event = async () => (await db.query<EventRow>(EVENT_SQL, [id]))[0];
+		expect(await event()).toMatchObject({ title: 'Dentist', day: TODAY, time: '14:00' });
+
+		const next = addDays(TODAY, 3);
+		await updateEvent(db, DEVICE, id, {
+			title: ' Dentist, check-up ',
+			day: next,
+			time: '09:30',
+			duration_min: 45,
+			tags: ['health', 'teeth']
+		});
+		expect(await event()).toEqual({
+			id,
+			title: 'Dentist, check-up',
+			day: next,
+			time: '09:30',
+			duration_min: 45,
+			tags: 'health teeth'
+		});
+		// No time makes it an event of the whole day. A day that is no day is not written.
+		await updateEvent(db, DEVICE, id, { time: null, day: 'soon' });
+		expect(await event()).toMatchObject({ day: next, time: null });
+		const week = await db.query<PlanEventRow>(PLAN_EVENTS_SQL, [TODAY, addDays(TODAY, 6)]);
+		expect(buildPlan([next], week, [])[0].allDay.map((e) => e.title)).toEqual([
+			'Dentist, check-up'
+		]);
+
+		const hits = await db.query<Hit>(SEARCH_SQL, [ftsQuery('dentist')!, 5]);
+		expect(hits.map((h) => [h.kind, h.day])).toEqual([['event', next]]);
+
+		await deleteItem(db, DEVICE, id);
+		expect(await event()).toBeUndefined();
+		expect(await db.query(PLAN_EVENTS_SQL, [TODAY, addDays(TODAY, 6)])).toEqual([]);
 	});
 });
 

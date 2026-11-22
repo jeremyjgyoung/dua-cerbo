@@ -82,6 +82,16 @@
 		return out;
 	});
 	const savedAt = $derived(entry.rows[0] ? clockTime(entry.rows[0].updated_at) : null);
+
+	/** An entry with no text is no entry: the day is no longer marked, and it is in no list. */
+	async function remove() {
+		if (!confirm(`Delete the entry for ${longDay(day)}? Its text is lost.`)) return;
+		if (timer) clearTimeout(timer);
+		timer = null;
+		editing = false;
+		draft = '';
+		await actions.saveJournal(day, '');
+	}
 </script>
 
 <div class="entry" class:large>
@@ -111,10 +121,25 @@
 	<div class="foot mono">
 		<span>{wordCount(draft)} {wordCount(draft) === 1 ? 'word' : 'words'}</span>
 		<span>{savedAt ? `saved ${savedAt}` : 'saved as you type'}</span>
+		{#if entry.rows[0]?.body}
+			<button type="button" class="delete" onclick={remove}>Delete this entry</button>
+		{/if}
 	</div>
 </div>
 
 <style>
+	.delete {
+		margin-left: auto;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--muted);
+		font: inherit;
+		text-decoration: underline;
+	}
+	.delete:hover {
+		color: var(--ink);
+	}
 	.entry {
 		padding: 20px 20px 16px;
 	}

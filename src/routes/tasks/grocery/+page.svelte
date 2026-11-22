@@ -2,6 +2,7 @@
 	// Grocery: the things to get, in the order of the sections of the store you are in.
 	// On a phone it is the same list with bigger rows, for use in the store.
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
 	import Bar from '#lib/bar/Bar.svelte';
 	import Check from '#lib/components/Check.svelte';
@@ -61,6 +62,13 @@
 		draft = '';
 		await actions.addGrocery({ name: thing.name, amount: thing.amount, unit: thing.unit });
 	}
+	// A search hit opens the list with its thing marked.
+	const marked = $derived(page.url.searchParams.get('item'));
+	$effect(() => {
+		if (marked && items.ready)
+			document.getElementById(`g-${marked}`)?.scrollIntoView({ block: 'center' });
+	});
+
 	// One thing at a time can be opened to change its name, its amount and its section.
 	// On a phone this is also where a thing is taken off the list.
 	let editing = $state<string | null>(null);
@@ -158,7 +166,7 @@
 					<span class="mono count">{g.items.length}</span>
 				</div>
 				{#each g.items as it (it.id)}
-					<div class="row">
+					<div class="row" class:marked={it.id === marked} id={`g-${it.id}`}>
 						<Check
 							checked={false}
 							label={`Got: ${it.title}`}
@@ -274,7 +282,7 @@
 					</button>
 				</div>
 				{#each basket as it (it.id)}
-					<div class="row got">
+					<div class="row got" class:marked={it.id === marked} id={`g-${it.id}`}>
 						<Check
 							checked
 							label={`Got: ${it.title}`}
@@ -552,6 +560,9 @@
 	.name {
 		flex: 1;
 		min-width: 0;
+	}
+	.row.marked {
+		background: var(--tasks-tint);
 	}
 	.got {
 		padding-right: 14px;

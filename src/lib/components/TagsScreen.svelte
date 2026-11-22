@@ -67,6 +67,19 @@
 			.map((p) => `${t[p.key]} ${p.label}`)
 			.join(', ');
 
+	async function remove() {
+		if (!selected) return;
+		const n = selected.total;
+		if (
+			!confirm(
+				`Delete the tag #${selected.name}? It comes off ${n} ${n === 1 ? 'item' : 'items'}. The items stay.`
+			)
+		)
+			return;
+		await actions.deleteTag(selected.name);
+		await goto(resolve('/tags'), { reset: false });
+	}
+
 	let renaming = $state(false);
 	let newName = $state('');
 	async function rename(e: SubmitEvent) {
@@ -150,6 +163,7 @@
 						>
 							Rename
 						</button>
+						<button type="button" class="btn small quiet" onclick={remove}>Delete</button>
 					</div>
 					{#if renaming}
 						<form class="rename" onsubmit={rename}>

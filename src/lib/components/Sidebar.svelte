@@ -137,7 +137,9 @@
 			</a>
 		{/each}
 		{#if tagTotal.rows[0]}
-			<div class="hint">type # to find all {tagTotal.rows[0].n}</div>
+			<a class="hint" href={resolve('/tags')} aria-current={path === '/tags' ? 'true' : undefined}>
+				all {tagTotal.rows[0].n} tags
+			</a>
 		{/if}
 	</nav>
 
@@ -284,10 +286,11 @@
 	.hash {
 		color: var(--tags);
 	}
-	.hint {
-		padding: 8px 10px 0;
+	.tags a.hint {
+		min-height: 32px;
 		font-size: 12px;
 		color: var(--tags-mid);
+		text-decoration: underline;
 	}
 	.people a {
 		display: flex;

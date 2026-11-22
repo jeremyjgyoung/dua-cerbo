@@ -2,8 +2,11 @@
 // Plan: what is ahead. Events, and the times given to to-dos.
 // Activity: what you did. When you made and changed items, read from the change log.
 
+import type { Db } from '#lib/db/driver.js';
+import { Tx } from '#lib/db/tx.js';
 import type { ItemKind } from '#lib/design/kinds.js';
 import { shortDay, toMinutes, type Day } from '#lib/utils/dates.js';
+import { TAGS_COL, tagItem } from './refs';
 import { IS_STEP } from './tasks';
 
 // ---- plan ----
@@ -21,6 +24,63 @@ SELECT i.id, i.title, e.day, e.time, e.duration_min
 FROM items i JOIN events e ON e.item_id = i.id
 WHERE i.deleted_at IS NULL AND e.day >= ? AND e.day <= ?
 ORDER BY e.day, e.time`;
+
+export interface EventRow extends PlanEventRow {
+	tags: string | null;
+}
+
+/** One event, to show and change it. */
+export const EVENT_SQL = `
+SELECT i.id, i.title, e.day, e.time, e.duration_min, ${TAGS_COL} AS tags
+FROM items i JOIN events e ON e.item_id = i.id
+WHERE i.deleted_at IS NULL AND i.kind = 'event' AND i.id = ?`;
+export const EVENT_TABLES = ['items', 'events', 'item_tags', 'tags'] as const;
+
+export interface EventPatch {
+	title?: string;
+	day?: Day;
+	/** null: all day. */
+	time?: string | null;
+	/** null: the usual hour. */
+	duration_min?: number | null;
+	tags?: string[];
+}
+
+/** Changes an event: its name, its day, its time and length, its tags. */
+export async function updateEvent(
+	db: Db,
+	deviceId: string,
+	id: string,
+	patch: EventPatch
+): Promise<void> {
+	const tx = new Tx(deviceId);
+	const title = patch.title?.trim();
+	if (title) tx.update('items', { id }, { title }, id);
+	const length =
+		patch.duration_min === undefined || patch.duration_min === null
+			? patch.duration_min
+			: Math.min(24 * 60, Math.max(5, Math.round(patch.duration_min)));
+	tx.update(
+		'events',
+		{ item_id: id },
+		{
+			day: patch.day && /^\d{4}-\d{2}-\d{2}$/.test(patch.day) ? patch.day : undefined,
+			time: patch.time === undefined ? undefined : patch.time || null,
+			duration_min: length
+		},
+		id
+	);
+	if (patch.tags) {
+		tx.raw(
+			'UPDATE item_tags SET deleted_at = ? WHERE item_id = ? AND deleted_at IS NULL',
+			[tx.at, id],
+			['item_tags']
+		);
+		await tagItem(db, tx, id, patch.tags);
+	}
+	if (tx.stmts.length === 0) return;
+	await tx.commit(db);
+}
 
 export interface PlanTodoRow {
 	id: string;

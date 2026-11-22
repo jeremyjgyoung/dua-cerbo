@@ -42,21 +42,24 @@ surf day sat` (uses a checklist) and `/start a few words` (starts the timer on a
 - **Time.** A timer on a to-do, as pomodoro blocks or a stopwatch. It shows above every screen
   while it is set, and the time tracked shows beside each estimate.
 - **Habits.** A five-week tracker. A skipped day keeps a streak; a missed day ends it.
-- **Calendar.** Plan mode shows a week of events and the times given to to-dos. Activity mode
-  shows when you made and changed things in the last 7 days, read from the change log.
+- **Calendar.** Plan mode shows a week of events and the times given to to-dos. An event opens
+  beside the week, where it can be changed or deleted. Activity mode shows when you made and
+  changed things in the last 7 days, read from the change log.
+- **Search.** The bar shows the first hits as you type. Enter opens every hit, by area.
 - **Journal.** One entry for each day, written as a reflection. The app shows what happened that
   day (to-dos done, habits, events), so you do not have to list it.
 - **Notes.** A Markdown editor. A note can hold to-dos (real to-dos, which also show in Tasks)
   and link to any other item.
 - **Saved.** Links, articles, videos and other media, with a status and your own notes.
-- **Tags.** Every tag with its items in each area. A tag can be renamed or joined with another.
+- **Tags.** Every tag with its items in each area. A tag can be renamed, joined with another,
+  or deleted.
 - **People.** `@sam` in anything you add is a mention. Each person has a page that lists every
   item that mentions them. A mention is not a share: every item shows one label, "Private, only
   you", and the Shared screen lists what is shared (nothing, until accounts exist).
 - **Export.** Every item as a Markdown file in one zip, or the whole database as one file.
 
-Not built yet: editing an event after it is added, photos in the journal, an installable offline
-app, accounts, sync and real sharing. Without a server the app cannot read a web page, so a
+Not built yet: photos in the journal, an installable offline app, accounts, sync and real
+sharing. Without a server the app cannot read a web page, so a
 clip's name and price are typed, and a recipe's ingredients come from your own text.
 
 ## Commands

@@ -20,11 +20,13 @@ export function ftsQuery(text: string): string | null {
 	return words.map((w) => `"${w}"*`).join(' ');
 }
 
+/** The day is the day of a journal entry or of an event, so a hit can open on it. */
 export const SEARCH_SQL = `
-SELECT i.id, i.kind, i.title, substr(i.body, 1, 140) AS body, j.day
+SELECT i.id, i.kind, i.title, substr(i.body, 1, 140) AS body, COALESCE(j.day, e.day) AS day
 FROM items_fts f
 JOIN items i ON i.n = f.rowid
 LEFT JOIN journals j ON j.item_id = i.id
+LEFT JOIN events e ON e.item_id = i.id
 WHERE items_fts MATCH ? AND i.deleted_at IS NULL
 ORDER BY rank
 LIMIT ?`;
@@ -38,7 +40,10 @@ export interface TagHit {
 	n: number;
 }
 
-/** Tags whose name contains the text, most used first. The parameter is a LIKE pattern. */
+/**
+ * Tags whose name contains the text, most used first. The parameter is a LIKE pattern.
+ * A tag that is on nothing (it was deleted, or its items were) is not found.
+ */
 export const TAGS_FIND_SQL = `
 SELECT g.name, COUNT(i.id) AS n
 FROM tags g
@@ -46,10 +51,16 @@ LEFT JOIN item_tags it ON it.tag_id = g.id AND it.deleted_at IS NULL
 LEFT JOIN items i ON i.id = it.item_id AND i.deleted_at IS NULL
 WHERE g.name LIKE ? ESCAPE '\\'
 GROUP BY g.id
+HAVING n > 0
 ORDER BY n DESC, g.name
 LIMIT ?`;
 
-export const TAG_TOTAL_SQL = `SELECT COUNT(*) AS n FROM tags`;
+/** How many tags are on at least one item. */
+export const TAG_TOTAL_SQL = `
+SELECT COUNT(*) AS n FROM tags g WHERE EXISTS (
+	SELECT 1 FROM item_tags it JOIN items i ON i.id = it.item_id
+	WHERE it.tag_id = g.id AND it.deleted_at IS NULL AND i.deleted_at IS NULL
+)`;
 
 export interface PersonHit {
 	handle: string;

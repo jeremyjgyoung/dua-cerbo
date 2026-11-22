@@ -16,7 +16,7 @@ export interface TagRow {
 	buy: number;
 }
 
-/** Every tag with how many items it has in each area, most used first. */
+/** Every tag that is on at least one item, with how many it has in each area, most used first. */
 export const TAGS_ALL_SQL = `
 SELECT g.name,
 	COUNT(i.id) AS total,
@@ -32,6 +32,7 @@ FROM tags g
 LEFT JOIN item_tags it ON it.tag_id = g.id AND it.deleted_at IS NULL
 LEFT JOIN items i ON i.id = it.item_id AND i.deleted_at IS NULL
 GROUP BY g.id
+HAVING total > 0
 ORDER BY total DESC, g.name`;
 
 /** The tags most often on the same items as one tag. */
@@ -48,6 +49,30 @@ ORDER BY n DESC, g2.name
 LIMIT 6`;
 
 export const TAG_TABLES = ['tags', 'item_tags', 'items'] as const;
+
+/**
+ * Deletes a tag: it comes off every item. The items stay. Returns how many items had it.
+ * Typing the tag again later brings it back as a new, empty tag.
+ */
+export async function deleteTag(db: Db, deviceId: string, name: string): Promise<number> {
+	const links = await db.query<{ item_id: string; tag_id: string }>(
+		`SELECT it.item_id, it.tag_id FROM item_tags it JOIN tags g ON g.id = it.tag_id
+		WHERE g.name = ? AND it.deleted_at IS NULL`,
+		[cleanTagName(name)]
+	);
+	if (links.length === 0) return 0;
+	const tx = new Tx(deviceId);
+	for (const l of links) {
+		tx.update(
+			'item_tags',
+			{ item_id: l.item_id, tag_id: l.tag_id },
+			{ deleted_at: tx.at },
+			l.item_id
+		);
+	}
+	await tx.commit(db);
+	return links.length;
+}
 
 /** A tag name as it is stored: lower case, no "#", no spaces. */
 export function cleanTagName(text: string): string {

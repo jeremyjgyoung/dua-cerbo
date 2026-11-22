@@ -697,6 +697,13 @@ test('a journal entry is saved as you type and marks the day', async ({ page }) 
 	});
 	await expect(page.getByRole('link', { name: /has an entry/ }).last()).toBeVisible();
 	await expect(page.getByText('6 of the last 7 days have an entry')).toBeVisible();
+
+	// An entry can be deleted. The day is then no longer marked.
+	page.once('dialog', (d) => d.accept());
+	await page.getByRole('button', { name: 'Delete this entry' }).click();
+	await expect(page.getByLabel(/How was today\?/)).toHaveValue('');
+	await expect(page.getByText('5 of the last 7 days have an entry')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Delete this entry' })).toBeHidden();
 });
 
 test('a note is written, holds a to-do, links to another item, and keeps its text', async ({
@@ -765,6 +772,84 @@ test('a tag shows its items by area and can be renamed', async ({ page }) => {
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page).toHaveURL(/\/tags\/syncing$/);
 	await expect(page.getByRole('heading', { level: 2, name: 'tag / #syncing' })).toBeVisible();
+
+	// The sidebar leads to every tag. A tag can be deleted: it comes off its items.
+	await page.getByRole('link', { name: /^all \d+ tags$/ }).click();
+	await expect(page).toHaveURL(/\/tags$/);
+	const all = page.locator('section', { has: page.getByRole('heading', { name: /^tags \/ / }) });
+	await expect(all.getByRole('link', { name: /#syncing/ })).toBeVisible();
+	await all.getByRole('link', { name: /#syncing/ }).click();
+	page.once('dialog', (d) => d.accept());
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(page).toHaveURL(/\/tags$/);
+	await expect(all.getByRole('link', { name: /#syncing/ })).toHaveCount(0);
+});
+
+test('an event is changed and deleted, and search shows every hit', async ({ page }) => {
+	await open(page, '/calendar');
+	await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible({
+		timeout: 20_000
+	});
+
+	// A block of the week opens the event beside it.
+	await page.getByRole('link', { name: 'Design review' }).click();
+	await expect(page.getByRole('heading', { name: 'event / selected' })).toBeVisible();
+	await page.getByLabel('Name of the event').fill('Design review, round two');
+	await page.getByLabel('Name of the event').press('Enter');
+	await expect(page.getByRole('link', { name: 'Design review, round two' })).toBeVisible();
+	await page.getByLabel('LENGTH').fill('90');
+	await page.getByLabel('LENGTH').press('Tab');
+	await expect(page.getByText('min · 1h30m')).toBeVisible();
+
+	// With no time it is an event of the whole day, in the row above the hours.
+	await page.getByRole('button', { name: 'Make it all day' }).click();
+	await expect(page.locator('.allday').getByRole('link', { name: /Design review/ })).toBeVisible();
+	await page.reload();
+	await expect(page.getByLabel('Name of the event')).toHaveValue('Design review, round two', {
+		timeout: 20_000
+	});
+	page.once('dialog', (d) => d.accept());
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(page.getByRole('link', { name: /Design review/ })).toHaveCount(0);
+	await expect(page.getByRole('heading', { name: 'event / selected' })).toBeHidden();
+
+	// The bar shows four hits. Enter shows them all, by area.
+	await bar(page).fill('sync');
+	await expect(page.getByText(/^4\s+of \d+ found$/)).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByRole('heading', { level: 1, name: 'Search' })).toBeVisible();
+	await expect(page.getByText(/^\d+ found for "sync"$/)).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'search / notes' })).toBeVisible();
+	await expect(page.locator('.hit').nth(4)).toBeVisible();
+
+	// A hit for an event opens the calendar on its week, with the event beside it.
+	await bar(page).fill('standup');
+	await bar(page).press('Enter');
+	await page.locator('.hit', { hasText: 'Standup' }).first().click();
+	await expect(page.getByLabel('Name of the event')).toHaveValue('Standup');
+});
+
+test('a habit gets another name, and the text of a capture can be put right', async ({ page }) => {
+	await open(page, '/tasks/habits');
+	await expect(page.getByLabel('Name of the habit')).toBeVisible({ timeout: 20_000 });
+	const was = await page.getByLabel('Name of the habit').inputValue();
+	await page.getByLabel('Name of the habit').fill('Walk in the park');
+	await page.getByLabel('Name of the habit').press('Enter');
+	await expect(page.getByRole('checkbox', { name: /Walk in the park/ }).first()).toBeVisible();
+	expect(was).not.toBe('Walk in the park');
+
+	await bar(page).fill('cal mom about sunday');
+	await bar(page).press('Shift+Enter');
+	await page.goto('/inbox');
+	const text = page.getByLabel('The text of this capture').first();
+	await expect(text).toHaveValue('cal mom about sunday', { timeout: 20_000 });
+	await text.fill('call mom about sunday');
+	await text.press('Enter');
+	await page.reload();
+	await expect(page.getByLabel('The text of this capture').first()).toHaveValue(
+		'call mom about sunday',
+		{ timeout: 20_000 }
+	);
 });
 
 test('the calendar has a plan and an activity mode', async ({ page }) => {

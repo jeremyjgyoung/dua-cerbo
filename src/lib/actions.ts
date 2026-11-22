@@ -60,7 +60,8 @@ import {
 	type NewProject,
 	type ProjectPatch
 } from './data/projects';
-import { renameTag } from './data/tags';
+import { updateEvent, type EventPatch } from './data/calendar';
+import { deleteTag, renameTag } from './data/tags';
 import {
 	addStep,
 	canHoldSteps,
@@ -117,6 +118,8 @@ export const actions = {
 	removeLink: (linkId: string, fromId: string) => removeLink(db(), device(), linkId, fromId),
 	updateMedia: (id: string, patch: MediaPatch) => updateMedia(db(), device(), id, patch),
 	renameTag: (oldName: string, newName: string) => renameTag(db(), device(), oldName, newName),
+	deleteTag: (name: string) => deleteTag(db(), device(), name),
+	updateEvent: (id: string, patch: EventPatch) => updateEvent(db(), device(), id, patch),
 	addProject: (p: NewProject) => addProject(db(), device(), p),
 	updateProject: (id: string, patch: ProjectPatch) => updateProject(db(), device(), id, patch),
 	deleteProject: (id: string) => deleteProject(db(), device(), id),

@@ -1,9 +1,11 @@
 <script lang="ts">
 	// Calendar, Plan mode: a week of events and the times given to to-dos.
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
 	import Bar from '#lib/bar/Bar.svelte';
+	import EventDetail from '#lib/components/EventDetail.svelte';
 	import ModeSwitch from '#lib/components/ModeSwitch.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
@@ -64,6 +66,14 @@
 	);
 
 	const weekHref = (m: Day) => resolve('/calendar') + (m === mondayOf(today) ? '' : `?week=${m}`);
+	// The event that is open beside the week. It is in the address, so the back button closes it.
+	const eventId = $derived(page.url.searchParams.get('event'));
+	const eventHref = (id: string) => resolve('/calendar') + `?week=${monday}&event=${id}`;
+	// When the open event is moved to another week, the calendar follows it there.
+	const closeEvent = (day: string | null) =>
+		goto(weekHref(day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? mondayOf(day) : monday), {
+			reset: false
+		});
 	const isThisWeek = $derived(monday === mondayOf(today));
 </script>
 
@@ -116,9 +126,14 @@
 							<span class="gutter mono">all day</span>
 							{#each plan as d (d.day)}
 								<span class="cell">
-									{#each d.allDay as e (e.id)}<span class="block event still">
+									{#each d.allDay as e (e.id)}<a
+											class="block event still"
+											class:on={e.id === eventId}
+											href={eventHref(e.id)}
+											data-sveltekit-noscroll
+										>
 											{e.title}
-										</span>{/each}
+										</a>{/each}
 								</span>
 							{/each}
 						</div>
@@ -136,14 +151,17 @@
 									></div>{/if}
 								{#each d.blocks as b (b.id)}
 									{#if b.type === 'event'}
-										<div
+										<a
 											class="block event"
+											class:on={b.id === eventId}
+											href={eventHref(b.id)}
+											data-sveltekit-noscroll
 											style:top="{top(b.start) + 1}px"
 											style:height="{Math.max((b.length / 60) * HOUR_PX - 2, 20)}px"
 											title="{fromMinutes(b.start)} {b.title}"
 										>
 											{b.title}
-										</div>
+										</a>
 									{:else}
 										<a
 											class="block {b.type}"
@@ -165,6 +183,11 @@
 	</div>
 
 	<div class="col side">
+		{#if eventId}
+			{#key eventId}
+				<EventDetail id={eventId} onclose={closeEvent} ondeleted={() => closeEvent(null)} />
+			{/key}
+		{/if}
 		<Panel area="tasks" title="tasks / no time">
 			{#snippet meta()}<span>
 					{loose.length} · {durationText(loose.reduce((s, t) => s + (t.duration_min ?? 0), 0))}
@@ -357,8 +380,16 @@
 		position: static;
 	}
 	.block.event {
+		display: block;
 		background: var(--calendar-tint);
 		color: var(--calendar-dark);
+	}
+	.block.event:hover,
+	.block.event.on {
+		border-color: var(--calendar);
+	}
+	.block.event.on {
+		font-weight: 600;
 	}
 	.block.task {
 		background: var(--tasks-tint);

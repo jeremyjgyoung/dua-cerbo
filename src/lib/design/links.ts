@@ -18,7 +18,12 @@ export function itemHref(item: { kind: ItemKind; id: string; day?: string | null
 		case 'buy':
 			return resolve('/tasks/buy') + `?item=${item.id}`;
 		case 'grocery':
-			return resolve('/tasks/grocery');
+			return resolve('/tasks/grocery') + `?item=${item.id}`;
+		case 'event':
+			// The week of its day, with the event open beside it.
+			return resolve('/calendar') + `?${item.day ? `week=${item.day}&` : ''}event=${item.id}`;
+		case 'capture':
+			return resolve('/inbox') + `?item=${item.id}`;
 		case 'checklist':
 			return resolve('/tasks/checklists') + `?list=${item.id}`;
 		default:

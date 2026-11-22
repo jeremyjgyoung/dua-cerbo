@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Inbox: captures that have no kind yet. Each one gets a suggestion, and you decide.
+	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
 	import Bar from '#lib/bar/Bar.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -34,6 +35,19 @@
 
 	let last = $state<string | null>(null);
 
+	// A search hit opens the inbox with its capture marked.
+	const marked = $derived(page.url.searchParams.get('item'));
+	$effect(() => {
+		if (marked && captures.ready)
+			document.getElementById(`capture-${marked}`)?.scrollIntoView({ block: 'center' });
+	});
+	// The text of a capture can be put right before it is sorted.
+	function saveText(c: CaptureRow, e: Event) {
+		const value = (e.currentTarget as HTMLInputElement).value.trim();
+		if (value && value !== c.title) void actions.updateItem(c.id, { title: value });
+		else (e.currentTarget as HTMLInputElement).value = c.title;
+	}
+
 	async function sort(c: CaptureRow, kind: SortKind) {
 		await actions.sortCapture(c.id, kind, clock.today);
 		last = `"${c.title}" is now ${WHERE[kind]}.`;
@@ -60,9 +74,17 @@
 			{#snippet meta()}<span>{captures.rows.length}</span>{/snippet}
 			{#each captures.rows as c (c.id)}
 				{@const guess = suggestKind(c.title)}
-				<div class="capture">
+				<div class="capture" class:marked={c.id === marked} id={`capture-${c.id}`}>
 					<div class="text">
-						<span class="title">{c.title}</span>
+						<label class="sr-only" for={`ct-${c.id}`}>The text of this capture</label>
+						<input
+							id={`ct-${c.id}`}
+							class="title"
+							type="text"
+							value={c.title}
+							onblur={(e) => saveText(c, e)}
+							onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+						/>
 						<span class="when mono">{ago(c.created_at, clock.now, shortOf)}</span>
 					</div>
 					<div class="choices" role="group" aria-label={`What is "${c.title}"?`}>
@@ -138,8 +160,24 @@
 		gap: 12px;
 	}
 	.title {
+		flex: 1;
+		min-width: 0;
+		min-height: 36px;
+		padding: 0 6px;
+		margin-left: -6px;
+		border: 1px solid transparent;
+		border-radius: var(--radius-s);
+		background: transparent;
 		font-size: 16px;
 		font-weight: 500;
+	}
+	.title:hover,
+	.title:focus {
+		border-color: var(--line);
+		background: var(--panel);
+	}
+	.capture.marked {
+		background: var(--inbox-tint, var(--ground));
 	}
 	.when {
 		font-size: 12px;

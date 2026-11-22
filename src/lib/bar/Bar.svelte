@@ -376,6 +376,9 @@
 			await actions.add({ kind: 'capture', title: p.query });
 			bar.note = { text: `saved to the inbox: ${p.query}`, area: 'inbox' };
 			bar.text = '';
+		} else if (p.mode === 'search' && p.query.trim()) {
+			// Enter on a search opens the screen with every hit. The bar shows only the first four.
+			await goto(resolve('/search') + `?q=${encodeURIComponent(p.query.trim())}`);
 		} else if (p.mode === 'tag' && tagHits.length) {
 			await goto(resolve('/tags/[name]', { name: tagHits[0].name }));
 		} else if (p.mode === 'person' && personHits.length) {
@@ -579,7 +582,15 @@
 						</span>
 					</a>
 				{/each}
-				<span class="end quiet">⇧↵ saves the text to the inbox</span>
+				{#if hitTotal > hits.length}
+					<a
+						class="chip dashed"
+						href={resolve('/search') + `?q=${encodeURIComponent(parsed.query.trim())}`}
+					>
+						all {hitTotal}
+					</a>
+				{/if}
+				<span class="end quiet">↵ shows all · ⇧↵ saves the text to the inbox</span>
 			{:else}
 				{#if bar.note}<span class="chip solid" data-area={bar.note.area}>{bar.note.text}</span>{/if}
 				{#if full}
