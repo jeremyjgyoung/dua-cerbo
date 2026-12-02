@@ -27,7 +27,10 @@ export interface Driver {
 export interface Db {
 	info: OpenInfo;
 	query: Driver['query'];
-	/** Runs the batch, then tells every query that reads one of `tables` to run again. */
+	/**
+	 * Runs the batch, then tells every query that reads one of `tables` to run again.
+	 * The table '*' stands for all of them: another space was opened, so every answer is old.
+	 */
 	write(stmts: Stmt[], tables: Iterable<string>): Promise<void>;
 	subscribe(tables: readonly string[], fn: () => void): () => void;
 	exportFile(): Promise<Uint8Array>;
@@ -44,7 +47,7 @@ export function createDb(driver: Driver, info: OpenInfo): Db {
 		pending = null;
 		if (!touched) return;
 		for (const s of [...subs]) {
-			if (s.tables.some((t) => touched.has(t))) s.fn();
+			if (touched.has('*') || s.tables.some((t) => touched.has(t))) s.fn();
 		}
 	};
 

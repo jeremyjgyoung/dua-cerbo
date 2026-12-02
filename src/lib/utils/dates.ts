@@ -135,6 +135,14 @@ export function toMinutes(time: string): number {
 	return h * 60 + m;
 }
 
+/** A time of day ('HH:MM') on a day, as a timestamp. */
+export function atOnDay(day: Day, time: string): number {
+	const d = fromDay(day);
+	const min = toMinutes(time);
+	d.setHours(Math.floor(min / 60), min % 60, 0, 0);
+	return d.getTime();
+}
+
 export function fromMinutes(min: number): string {
 	return `${pad(Math.floor(min / 60) % 24)}:${pad(min % 60)}`;
 }

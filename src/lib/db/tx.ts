@@ -6,6 +6,15 @@ import type { Db, SqlValue, Stmt } from './driver';
 
 export type Row = Record<string, SqlValue | undefined>;
 
+/**
+ * The ID of the space that is open, as SQL. `items` is a view of that space: every question
+ * that reads `items` stays inside it. A question about every space reads `all_items`.
+ */
+export const OPEN_SPACE = `(SELECT value FROM meta WHERE key = 'space')`;
+
+/** A view cannot be written to. A row of `items` is written to the table behind the view. */
+const real = (table: string): string => (table === 'items' ? 'all_items' : table);
+
 const NAME = /^[a-z_][a-z0-9_]*$/;
 function ident(name: string): string {
 	// Table and column names come from code, never from typed text. This guards against mistakes.
@@ -31,8 +40,12 @@ export class Tx {
 	insert(table: string, row: Row, itemId: string | null, rowId?: string): this {
 		const cols = Object.keys(row).filter((c) => row[c] !== undefined);
 		const values = cols.map((c) => row[c] as SqlValue);
+		// A new item goes into the space that is open, unless it names another.
+		const here = table === 'items' && row.space_id === undefined;
+		const names = cols.map(ident).join(', ') + (here ? ', space_id' : '');
+		const marks = cols.map(() => '?').join(', ') + (here ? `, ${OPEN_SPACE}` : '');
 		this.stmts.push({
-			sql: `INSERT INTO ${ident(table)} (${cols.map(ident).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`,
+			sql: `INSERT INTO ${real(ident(table))} (${names}) VALUES (${marks})`,
 			params: values
 		});
 		this.tables.add(table);
@@ -42,7 +55,9 @@ export class Tx {
 			itemId,
 			'insert',
 			null,
-			clean(row, cols)
+			clean(row, cols),
+			// The log says which space it went into, as it does for every other field.
+			here ? `json_set(?, '$.space_id', ${OPEN_SPACE})` : '?'
 		);
 		if (itemId && table !== 'items') this.touched.set(itemId, this.at);
 		return this;
@@ -60,7 +75,7 @@ export class Tx {
 			params.push(this.at);
 		}
 		this.stmts.push({
-			sql: `UPDATE ${ident(table)} SET ${set.join(', ')} WHERE ${keys.map((k) => `${ident(k)} = ?`).join(' AND ')}`,
+			sql: `UPDATE ${real(ident(table))} SET ${set.join(', ')} WHERE ${keys.map((k) => `${ident(k)} = ?`).join(' AND ')}`,
 			params: [...params, ...keys.map((k) => where[k] as SqlValue)]
 		});
 		this.tables.add(table);
@@ -77,7 +92,7 @@ export class Tx {
 		const cols = [...keyCols, ...restCols];
 		this.stmts.push({
 			sql:
-				`INSERT INTO ${ident(table)} (${cols.map(ident).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ` +
+				`INSERT INTO ${real(ident(table))} (${cols.map(ident).join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ` +
 				`ON CONFLICT (${keyCols.map(ident).join(', ')}) DO UPDATE SET ${restCols.map((c) => `${ident(c)} = excluded.${ident(c)}`).join(', ')}`,
 			params: [
 				...keyCols.map((k) => key[k] as SqlValue),
@@ -104,10 +119,11 @@ export class Tx {
 		itemId: string | null,
 		op: 'insert' | 'update',
 		col: string | null,
-		value: unknown
+		value: unknown,
+		valueSql = '?'
 	): void {
 		this.stmts.push({
-			sql: 'INSERT INTO change_log (item_id, tbl, row_id, op, col, value, at, device_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+			sql: `INSERT INTO change_log (item_id, tbl, row_id, op, col, value, at, device_id) VALUES (?, ?, ?, ?, ?, ${valueSql}, ?, ?)`,
 			params: [itemId, table, rowId, op, col, JSON.stringify(value ?? null), this.at, this.deviceId]
 		});
 		this.tables.add('change_log');
@@ -117,7 +133,7 @@ export class Tx {
 		// A change to a to-do's time or tags is also a change to the item.
 		for (const [itemId, at] of this.touched) {
 			this.stmts.push({
-				sql: 'UPDATE items SET updated_at = MAX(updated_at, ?) WHERE id = ?',
+				sql: 'UPDATE all_items SET updated_at = MAX(updated_at, ?) WHERE id = ?',
 				params: [at, itemId]
 			});
 			this.tables.add('items');

@@ -97,7 +97,7 @@
 			aria-pressed={from === 'mine'}
 			onclick={() => (asked = 'mine')}
 		>
-			In Saved or Notes
+			In Media or Notes
 		</button>
 		<button
 			type="button"
@@ -127,7 +127,7 @@
 				{#each choices.rows as c (c.id)}<option value={c.id}>{c.title}</option>{/each}
 			</select>
 			<p class="hint mono">
-				in {picked?.kind === 'saved' ? 'Saved' : 'Notes'} · <span class="tag">#recipe</span> ·
+				in {picked?.kind === 'saved' ? 'Media' : 'Notes'} · <span class="tag">#recipe</span> ·
 				written for {recipe.serves}
 			</p>
 		{:else if choices.ready}

@@ -23,6 +23,12 @@
 	--tasks-soft: #c9d6bf;
 	--tasks-wash: #f4f8ef;
 
+	--trackers: #1f7466;
+	--trackers-tint: #dbeee8;
+	--trackers-dark: #134b42;
+	--trackers-soft: #bcdcd2;
+	--trackers-wash: #f0f8f5;
+
 	--calendar: #2c6a86;
 	--calendar-tint: #ddecf2;
 	--calendar-dark: #1b4a60;
@@ -82,6 +88,17 @@
 	--a-dark: var(--tasks-dark);
 	--a-on: #ffffff;
 	--a-line: var(--tasks);
+	--a-soft: var(--tasks-soft);
+	--a-wash: var(--tasks-wash);
+}
+[data-area='trackers'] {
+	--a: var(--trackers);
+	--a-tint: var(--trackers-tint);
+	--a-dark: var(--trackers-dark);
+	--a-on: #ffffff;
+	--a-line: var(--trackers);
+	--a-soft: var(--trackers-soft);
+	--a-wash: var(--trackers-wash);
 }
 [data-area='calendar'] {
 	--a: var(--calendar);

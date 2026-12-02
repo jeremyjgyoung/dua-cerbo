@@ -3,7 +3,7 @@
 	// On a narrow screen it becomes a bar at the bottom.
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { AREAS, TASK_VIEWS, type AreaId } from '#lib/design/kinds.js';
+	import { AREAS, AREA_VIEWS, type AreaId } from '#lib/design/kinds.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import {
 		NAV_COUNTS_SQL,
@@ -22,6 +22,7 @@
 	import { TAGS_FIND_SQL, TAG_TOTAL_SQL, type TagHit } from '#lib/data/search.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { clockTime } from '#lib/utils/dates.js';
+	import SpaceSwitch from './SpaceSwitch.svelte';
 
 	let {
 		persistent,
@@ -41,7 +42,12 @@
 		TASK_VIEW_TABLES
 	);
 	const topTags = liveQuery<TagHit>(TAGS_FIND_SQL, () => ['%', 5], ['tags', 'item_tags', 'items']);
-	const tagTotal = liveQuery<{ n: number }>(TAG_TOTAL_SQL, () => [], ['tags']);
+	// A tag counts when an item of this space has it, so the count follows the items too.
+	const tagTotal = liveQuery<{ n: number }>(TAG_TOTAL_SQL, () => [], [
+		'tags',
+		'item_tags',
+		'items'
+	]);
 	const people = liveQuery<PersonRow>(PEOPLE_TOP_SQL, () => [5], PEOPLE_TABLES);
 	const shareCount = liveQuery<{ n: number }>(SHARE_COUNT_SQL, () => [], SHARE_TABLES);
 	const lastSave = liveQuery<{ at: number | null }>(
@@ -52,12 +58,19 @@
 
 	const path = $derived(page.url.pathname);
 	const under = (route: string) => path === route || path.startsWith(route + '/');
-	const subViews = TASK_VIEWS.filter((v) => v.inSidebar);
-	const subView = $derived(subViews.find((v) => under(v.route)));
+	/** The screens listed under an area. */
+	const subViewsOf = (id: AreaId) => (AREA_VIEWS[id] ?? []).filter((v) => v.inSidebar);
+	const subView = $derived(
+		Object.values(AREA_VIEWS)
+			.flat()
+			.find((v) => v.inSidebar && under(v.route))
+	);
+	/** True while one of the screens listed under the area is open. */
+	const holdsOpen = (id: AreaId) => subViewsOf(id).some((v) => v.id === subView?.id);
 	/** An area is the current one unless one of the screens listed under it is. */
 	const current = (id: AreaId, route: string) =>
-		route === '/' ? path === '/' : under(route) && !(id === 'tasks' && subView);
-	/** How many things a screen under Tasks holds, when it has a number to show. */
+		route === '/' ? path === '/' : under(route) && !holdsOpen(id);
+	/** How many things a screen under an area holds, when it has a number to show. */
 	const subCount = (id: string): number | null => subCounts.rows[0]?.[id] ?? null;
 	const countFor = (id: AreaId): number | null => {
 		const c = counts.rows[0];
@@ -95,6 +108,8 @@
 		Dua Cerbo
 	</a>
 
+	<div class="space"><SpaceSwitch /></div>
+
 	<nav aria-label="Areas" class="areas">
 		{#each AREAS.filter((a) => a.inNav) as a (a.id)}
 			{@const n = countFor(a.id)}
@@ -102,26 +117,24 @@
 				href={resolve(a.route as '/')}
 				data-area={a.id}
 				aria-current={current(a.id, a.route) ? 'page' : undefined}
-				class:open={a.id === 'tasks' && !!subView}
+				class:open={holdsOpen(a.id)}
 			>
 				<span class="square" class:hollow={a.id === 'inbox'} aria-hidden="true"></span>
 				<span class="label">{a.label}</span>
 				{#if n !== null}<span class="count mono">{n}</span>{/if}
 			</a>
-			{#if a.id === 'tasks'}
-				{#each subViews as v (v.id)}
-					{@const sn = subCount(v.id)}
-					<a
-						class="sub"
-						href={resolve(v.route as '/')}
-						data-area="tasks"
-						aria-current={subView?.id === v.id ? 'page' : undefined}
-					>
-						<span class="label">{v.label}</span>
-						{#if sn !== null}<span class="count mono">{sn}</span>{/if}
-					</a>
-				{/each}
-			{/if}
+			{#each subViewsOf(a.id) as v (v.id)}
+				{@const sn = subCount(v.id)}
+				<a
+					class="sub"
+					href={resolve(v.route as '/')}
+					data-area={a.id}
+					aria-current={subView?.id === v.id ? 'page' : undefined}
+				>
+					<span class="label">{v.label}</span>
+					{#if sn !== null}<span class="count mono">{sn}</span>{/if}
+				</a>
+			{/each}
 		{/each}
 	</nav>
 
@@ -206,6 +219,10 @@
 		font-weight: 600;
 		text-decoration: none;
 	}
+	.space {
+		/* It belongs to the app's name above it, so it sits closer to it than the lists below do. */
+		margin-top: -8px;
+	}
 	nav {
 		display: flex;
 		flex-direction: column;
@@ -229,7 +246,7 @@
 	.areas a:hover {
 		color: var(--ink);
 	}
-	/* Tasks stays bold while one of its own screens is open. */
+	/* An area stays bold while one of the screens under it is open. */
 	.areas a.open {
 		color: var(--ink);
 		font-weight: 600;
@@ -356,6 +373,7 @@
 			border-top: 1px solid var(--line-2);
 		}
 		.brand,
+		.space,
 		.tags,
 		.people,
 		.foot,
@@ -378,6 +396,12 @@
 		}
 		.areas .count {
 			display: none;
+		}
+	}
+	/* Eight areas side by side on a phone: the names need to be a little smaller to fit. */
+	@media (max-width: 440px) {
+		.areas a {
+			font-size: 10px;
 		}
 	}
 </style>

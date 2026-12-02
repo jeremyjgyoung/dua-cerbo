@@ -196,6 +196,7 @@ LEFT JOIN journals j ON j.item_id = i.id
 WHERE c.at >= ? AND c.at < ?
 	AND i.deleted_at IS NULL
 	AND c.tbl <> 'habit_days'
+	AND c.tbl <> 'tracker_logs'
 	AND NOT (c.tbl = 'todos' AND c.col IS 'done_at')
 	AND NOT (c.tbl = 'items' AND c.col IS 'deleted_at')
 	AND NOT ${IS_STEP}

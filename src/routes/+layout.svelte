@@ -10,11 +10,14 @@
 	import { afterNavigate } from '$app/navigation';
 	import favicon from '#lib/assets/favicon.svg';
 	import { bar } from '#lib/bar/state.svelte.js';
+	import AlertWatch from '#lib/components/AlertWatch.svelte';
 	import Sidebar from '#lib/components/Sidebar.svelte';
+	import SpaceSwitch from '#lib/components/SpaceSwitch.svelte';
 	import TimerStrip from '#lib/components/TimerStrip.svelte';
 	import { db, device, openDb, resetAll, takeOver, type OpenResult } from '#lib/db/index.js';
 	import { settled } from '#lib/db/live.svelte.js';
 	import { clearAll, hasSample, seedOnce } from '#lib/db/seed.js';
+	import { spaceSwitch } from '#lib/spaces/switch.svelte.js';
 	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import type { LayoutProps } from './$types';
@@ -125,11 +128,14 @@
 <svelte:window {onkeydown} />
 
 {#if status === 'ready'}
-	<div class="app" data-held={held}>
+	<div class="app" data-held={spaceSwitch.busy ? 'screen' : held}>
 		<Sidebar {persistent} {sample} onclear={clearSample} />
 		<!-- The timer strip is beside `main`, not in it: `main` is hidden for a moment when the screen changes. -->
 		<div class="content">
+			<!-- On a narrow screen the sidebar is a bar at the bottom, so the space is named up here. -->
+			<div class="space-top"><SpaceSwitch /></div>
 			<TimerStrip />
+			<AlertWatch />
 			<main>
 				{#if !persistent}
 					<p class="banner" role="status">
@@ -137,7 +143,10 @@
 						tab. This happens in private windows.
 					</p>
 				{/if}
-				{@render children()}
+				<!-- Another space is another set of data: the screen starts again, with nothing left over. -->
+				{#key spaceSwitch.turn}
+					{@render children()}
+				{/key}
 			</main>
 		</div>
 	</div>
@@ -183,6 +192,9 @@
 	.app[data-held='screen'] main {
 		visibility: hidden;
 	}
+	.space-top {
+		display: none;
+	}
 	.banner {
 		margin: 0 0 16px;
 		padding: 10px 14px;
@@ -223,6 +235,11 @@
 		}
 		main {
 			padding: 20px 16px calc(84px + env(safe-area-inset-bottom));
+		}
+		.space-top {
+			display: block;
+			max-width: 280px;
+			padding: 12px 16px 0;
 		}
 	}
 </style>

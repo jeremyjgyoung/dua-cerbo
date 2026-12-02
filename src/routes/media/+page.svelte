@@ -1,5 +1,5 @@
 <script lang="ts">
-	// Saved media: a grid of what you saved, and the selected item with your own notes on it.
+	// Media: a grid of what you saved, and the selected item with your own notes on it.
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -68,7 +68,7 @@
 		if (t) q.set('type', t);
 		if (params.item) q.set('item', params.item);
 		const s = q.toString();
-		return resolve('/saved') + (s ? `?${s}` : '');
+		return resolve('/media') + (s ? `?${s}` : '');
 	};
 
 	const STATUSES: MediaStatus[] = ['todo', 'going', 'done'];
@@ -95,15 +95,15 @@
 			void actions.updateMedia(selected.id, { length_text: fieldText(e) });
 	}
 	async function remove() {
-		if (!selected || !confirm(`Delete "${selected.title}" from Saved?`)) return;
+		if (!selected || !confirm(`Delete "${selected.title}" from Media?`)) return;
 		await actions.deleteItem(selected.id);
 		await goto(href({}), { reset: false });
 	}
 </script>
 
-<svelte:head><title>Saved · Dua Cerbo</title></svelte:head>
+<svelte:head><title>Media · Dua Cerbo</title></svelte:head>
 
-<PageHeader kicker={`${total} saved · ${waiting} not started · ${going} started`} title="Saved">
+<PageHeader kicker={`${total} saved · ${waiting} not started · ${going} started`} title="Media">
 	<div class="filters" role="group" aria-label="Type" data-area="saved">
 		<a
 			class="btn small"
@@ -133,7 +133,7 @@
 
 <div class="cols" data-sveltekit-reset="false">
 	<div class="col main">
-		<Panel area="saved" title="saved / newest first">
+		<Panel area="saved" title="media / newest first">
 			{#snippet meta()}<span>{items.rows.length}</span>{/snippet}
 			<div class="grid">
 				{#each items.rows as s (s.id)}
@@ -169,7 +169,7 @@
 
 	{#if selected}
 		<div class="col side">
-			<Panel area="saved" title="saved / selected">
+			<Panel area="saved" title="media / selected">
 				{#snippet meta()}<span>{STATUS_TEXT[selected.status]}</span>{/snippet}
 				{#key selected.id}
 					<div class="detail">
@@ -287,7 +287,7 @@
 				{/key}
 			</Panel>
 
-			<Panel area="saved" title="saved / links">
+			<Panel area="saved" title="media / links">
 				{#key selected.id}<LinkBox itemId={selected.id} />{/key}
 			</Panel>
 		</div>

@@ -9,7 +9,7 @@
 	import Panel from '#lib/components/Panel.svelte';
 	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import TaskTree from '#lib/components/TaskTree.svelte';
-	import TaskViews from '#lib/components/TaskViews.svelte';
+	import AreaViews from '#lib/components/AreaViews.svelte';
 	import TodoDetail from '#lib/components/TodoDetail.svelte';
 	import { habitView } from '#lib/data/habit-view.js';
 	import { HABIT_DAYS_SQL, recordsByHabit, type HabitDayRow } from '#lib/data/habits.js';
@@ -99,7 +99,7 @@
 		<PlusIcon />
 		New to-do
 	</a>
-	<TaskViews current="week" />
+	<AreaViews area="tasks" current="week" />
 </PageHeader>
 
 <Bar home="todo" />
@@ -160,7 +160,7 @@
 					No habit is due today.
 				{/if}
 			</span>
-			<a class="btn small" data-area="tasks" href={resolve('/tasks/habits')}>Open the tracker</a>
+			<a class="btn small" data-area="tasks" href={resolve('/trackers/habits')}>Open the tracker</a>
 		</div>
 
 		<div class="strip dashed how">

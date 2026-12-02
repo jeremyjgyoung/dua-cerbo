@@ -65,7 +65,7 @@
 		{ kind: 'note', label: 'notes' },
 		{ kind: 'todo', label: 'to-dos' },
 		{ kind: 'journal', label: 'journal' },
-		{ kind: 'saved', label: 'saved' },
+		{ kind: 'saved', label: 'media' },
 		{ kind: 'event', label: 'events' }
 	];
 	let off = $state<Record<string, boolean>>({});

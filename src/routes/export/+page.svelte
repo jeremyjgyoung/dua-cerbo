@@ -9,11 +9,20 @@
 	import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 
+	// An export is of every space, so the counts are too.
 	const counts = liveQuery<{ kind: ItemKind; n: number }>(
-		'SELECT kind, COUNT(*) AS n FROM items WHERE deleted_at IS NULL GROUP BY kind',
+		`SELECT i.kind, COUNT(*) AS n FROM all_items i
+		JOIN spaces s ON s.id = i.space_id AND s.deleted_at IS NULL
+		WHERE i.deleted_at IS NULL GROUP BY i.kind`,
 		() => [],
-		['items']
+		['items', 'spaces']
 	);
+	const spaces = liveQuery<{ n: number }>(
+		'SELECT COUNT(*) AS n FROM spaces WHERE deleted_at IS NULL',
+		() => [],
+		['spaces']
+	);
+	const many = $derived((spaces.rows[0]?.n ?? 1) > 1);
 	const ORDER: ItemKind[] = [
 		'todo',
 		'project',
@@ -81,7 +90,10 @@
 
 <svelte:head><title>Export · Dua Cerbo</title></svelte:head>
 
-<PageHeader kicker={`${total} items · stored in this browser only`} title="Export" />
+<PageHeader
+	kicker={`${total} items${many ? ` in ${spaces.rows[0].n} spaces` : ''} · stored in this browser only`}
+	title="Export"
+/>
 
 <div class="cols">
 	<Panel area="today" title="export / markdown">
@@ -90,6 +102,7 @@
 			<p>
 				One Markdown file for each item, in a folder for each area, packed in one zip file. Each
 				file starts with a short header: its ID, kind, tags, people and dates.
+				{#if many}Every space is in the zip file, each in a folder of its own.{/if}
 			</p>
 			<div class="areas mono">
 				{#each rows as r (r.kind)}
@@ -114,8 +127,8 @@
 		{#snippet meta()}<span>.sqlite</span>{/snippet}
 		<div class="box">
 			<p>
-				The whole database as one SQLite file: every item, tag, person and link, and the full
-				history of changes. Any SQLite tool can open it.
+				The whole database as one SQLite file: every {many ? 'space, ' : ''}item, tag, person and
+				link, and the full history of changes. Any SQLite tool can open it.
 			</p>
 			<button type="button" class="btn" data-area="today" disabled={busy !== ''} onclick={database}>
 				{busy === 'database' ? 'Saving…' : 'Download the database file'}

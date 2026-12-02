@@ -9,7 +9,8 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import PlusIcon from '#lib/components/PlusIcon.svelte';
-	import TaskViews from '#lib/components/TaskViews.svelte';
+	import AreaViews from '#lib/components/AreaViews.svelte';
+	import XIcon from '#lib/components/XIcon.svelte';
 	import {
 		CURRENT_STORE_SQL,
 		GROCERY_SQL,
@@ -120,7 +121,7 @@
 		<PlusIcon />
 		From a recipe
 	</a>
-	<TaskViews current="grocery" />
+	<AreaViews area="tasks" current="grocery" />
 </PageHeader>
 
 <Bar home="grocery" />
@@ -204,18 +205,7 @@
 							aria-label={`Take ${it.title} off the list`}
 							onclick={() => takeOff(it.id)}
 						>
-							<svg
-								aria-hidden="true"
-								width="10"
-								height="10"
-								viewBox="0 0 10 10"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-							>
-								<path d="M2 2l6 6M8 2l-6 6" />
-							</svg>
+							<XIcon />
 						</button>
 					</div>
 					{#if editing === it.id}
@@ -313,7 +303,7 @@
 							{r.things}
 							{r.things === 1 ? 'thing' : 'things'}{r.serves ? ` · for ${r.serves}` : ''}{r.kind ===
 							'saved'
-								? ' · in Saved'
+								? ' · in Media'
 								: r.kind === 'note'
 									? ' · in Notes'
 									: ''}

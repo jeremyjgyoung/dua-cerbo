@@ -33,17 +33,21 @@ export interface SessionRow {
 	completed: number;
 }
 
+// The timer is one for the person, not one for each space: it goes on when another space is
+// opened. So a session finds its to-do in `all_items`, whichever space the to-do is in.
 const SELECT = `
 SELECT s.id, s.item_id, i.title, s.kind, s.block_no, s.started_at, s.ended_at, s.completed
-FROM time_sessions s LEFT JOIN items i ON i.id = s.item_id
+FROM time_sessions s LEFT JOIN all_items i ON i.id = s.item_id
 WHERE s.deleted_at IS NULL`;
 
 export const TIME_TABLES = ['time_sessions', 'items', 'todos', 'meta'] as const;
 
 /** The session that is running, if one is. */
 export const RUNNING_SQL = `${SELECT} AND s.ended_at IS NULL`;
-/** The sessions that started in a span of time, oldest first. */
-export const SESSIONS_BETWEEN_SQL = `${SELECT} AND s.started_at >= ? AND s.started_at < ? ORDER BY s.started_at, s.id`;
+/** True for a session of the space that is open. A break belongs to no to-do, so it is in every space. Use with the alias `s`. */
+export const SESSION_HERE = `(s.item_id IS NULL OR s.item_id IN (SELECT id FROM items))`;
+/** The sessions of this space that started in a span of time, oldest first. */
+export const SESSIONS_BETWEEN_SQL = `${SELECT} AND ${SESSION_HERE} AND s.started_at >= ? AND s.started_at < ? ORDER BY s.started_at, s.id`;
 /** The sessions of one to-do, newest first. */
 export const ITEM_SESSIONS_SQL = `${SELECT} AND s.item_id = ? ORDER BY s.started_at DESC, s.id DESC`;
 export const daySessionsParams = (day: Day): SqlValue[] => dayRange(day);
@@ -182,7 +186,7 @@ async function close(db: Db, tx: Tx, at: number, completed = false): Promise<num
 }
 
 const OPEN_TODO_SQL = `
-SELECT 1 AS ok FROM items i JOIN todos t ON t.item_id = i.id
+SELECT 1 AS ok FROM all_items i JOIN todos t ON t.item_id = i.id
 WHERE i.id = ? AND i.deleted_at IS NULL AND t.done_at IS NULL`;
 
 /** True while the to-do is there and not done. Only such a to-do is timed. */

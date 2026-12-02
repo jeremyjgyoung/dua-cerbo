@@ -8,7 +8,7 @@
 	import Check from '#lib/components/Check.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
-	import TaskViews from '#lib/components/TaskViews.svelte';
+	import AreaViews from '#lib/components/AreaViews.svelte';
 	import {
 		RUN_SQL,
 		RUN_TABLES,
@@ -86,7 +86,7 @@
 		<button type="button" class="btn" data-area="tasks" disabled={left === 0} onclick={tickAll}>
 			Tick everything
 		</button>
-		<TaskViews current="checklists" />
+		<AreaViews area="tasks" current="checklists" />
 	</PageHeader>
 	<p class="when">{whenLine}</p>
 
@@ -282,7 +282,7 @@
 	</div>
 {:else if found.ready}
 	<PageHeader kicker="checklists" title="Not in use">
-		<TaskViews current="checklists" />
+		<AreaViews area="tasks" current="checklists" />
 	</PageHeader>
 	<p class="when">
 		This use is not here. It may have been stopped.

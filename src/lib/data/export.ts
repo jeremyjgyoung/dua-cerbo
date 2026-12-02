@@ -1,11 +1,12 @@
 // Export: every item as a Markdown file, grouped by area, in one zip.
 // It walks the same table of "to Markdown" functions that each kind registers.
+// The export is of every space, so it reads `all_items`, one space at a time.
 
 import { areaById, kindOf, type ItemKind } from '#lib/design/kinds.js';
 import type { Db } from '#lib/db/driver.js';
 import { amountText } from '#lib/grocery/ingredients.js';
 import { SECTIONS } from '#lib/grocery/sections.js';
-import { durationText, toDay } from '#lib/utils/dates.js';
+import { clockTime, durationText, toDay } from '#lib/utils/dates.js';
 import { priceText } from './buy';
 import { toMarkdown, type ExportItem } from './markdown';
 import { PEOPLE_COL, TAGS_COL, splitWords } from './refs';
@@ -51,14 +52,17 @@ interface ExportRow {
 	project_done: number | null;
 	tracked_ms: number;
 	pinned_at: number | null;
+	/** For a tracker: its logs as "start end amount", joined by commas. */
+	tracker_logs: string | null;
+	tracker_unit: string | null;
 }
 
 export const EXPORT_SQL = `
 SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at, i.pinned_at,
 	${TAGS_COL} AS tags, ${PEOPLE_COL} AS people,
-	i.parent_id, (SELECT p.kind FROM items p WHERE p.id = i.parent_id) AS parent_kind,
+	i.parent_id, (SELECT p.kind FROM all_items p WHERE p.id = i.parent_id) AS parent_kind,
 	t.done_at, t.due_day, t.due_time, t.duration_min AS todo_min, t.repeat, t.position, t.project_id,
-	(SELECT x.title FROM items x WHERE x.id = t.project_id AND x.deleted_at IS NULL) AS project,
+	(SELECT x.title FROM all_items x WHERE x.id = t.project_id AND x.deleted_at IS NULL) AS project,
 	(SELECT s.name FROM project_sections s WHERE s.id = t.section_id AND s.deleted_at IS NULL) AS section,
 	(SELECT s.position FROM project_sections s WHERE s.id = t.section_id AND s.deleted_at IS NULL) AS section_pos,
 	e.day AS event_day, e.time AS event_time, e.duration_min AS event_min,
@@ -68,8 +72,11 @@ SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at, i.pinned_at,
 	g.amount AS g_amount, g.unit AS g_unit, g.section AS g_section, g.got_at AS g_got_at,
 	pr.due_day AS project_due, pr.status AS project_status, pr.done_at AS project_done,
 	(SELECT COALESCE(SUM(ts.ended_at - ts.started_at), 0) FROM time_sessions ts
-		WHERE ts.item_id = i.id AND ts.deleted_at IS NULL AND ts.ended_at IS NOT NULL AND ts.kind <> 'break') AS tracked_ms
-FROM items i
+		WHERE ts.item_id = i.id AND ts.deleted_at IS NULL AND ts.ended_at IS NOT NULL AND ts.kind <> 'break') AS tracked_ms,
+	(SELECT group_concat(tl.started_at || ' ' || COALESCE(tl.ended_at, '') || ' ' || COALESCE(tl.amount, ''), ',' ORDER BY tl.started_at)
+		FROM tracker_logs tl WHERE tl.item_id = i.id AND tl.deleted_at IS NULL) AS tracker_logs,
+	tk.unit AS tracker_unit
+FROM all_items i
 LEFT JOIN todos t ON t.item_id = i.id
 LEFT JOIN events e ON e.item_id = i.id
 LEFT JOIN journals j ON j.item_id = i.id
@@ -77,7 +84,8 @@ LEFT JOIN media m ON m.item_id = i.id
 LEFT JOIN buys b ON b.item_id = i.id
 LEFT JOIN grocery_items g ON g.item_id = i.id
 LEFT JOIN projects pr ON pr.item_id = i.id
-WHERE i.deleted_at IS NULL
+LEFT JOIN trackers tk ON tk.item_id = i.id
+WHERE i.deleted_at IS NULL AND i.space_id = ?
 ORDER BY i.created_at, i.n`;
 
 export interface ExportFile {
@@ -141,6 +149,25 @@ const byPosition = (a: ExportRow, b: ExportRow) =>
 	(a.position ?? 0) - (b.position ?? 0) || a.created_at - b.created_at;
 const box = (r: ExportRow) => `- [${r.done_at ? 'x' : ' '}] ${r.title}`;
 
+/** The logs of a tracker, one line for each: "- 2026-11-28 12:50 to 14:25". */
+function logLines(r: ExportRow): string {
+	if (!r.tracker_logs) return '';
+	const stamp = (ms: number) => `${toDay(new Date(ms))} ${clockTime(ms)}`;
+	return r.tracker_logs
+		.split(',')
+		.map((log) => {
+			const [start, end, amount] = log.split(' ');
+			const from = Number(start);
+			const to = end ? Number(end) : null;
+			const sameDay = to !== null && toDay(new Date(to)) === toDay(new Date(from));
+			const span =
+				to === null ? ', running' : to !== from ? ` to ${sameDay ? clockTime(to) : stamp(to)}` : '';
+			const much = amount ? `, ${amount}${r.tracker_unit ? ' ' + r.tracker_unit : ''}` : '';
+			return `- ${stamp(from)}${span}${much}`;
+		})
+		.join('\n');
+}
+
 /**
  * One Markdown file for each item, in a folder for its area.
  * A step has no file: it is a task line in the file of the to-do above it.
@@ -182,6 +209,7 @@ export function exportFiles(rows: readonly ExportRow[]): ExportFile[] {
 		const item = toExportItem(r);
 		if (r.kind === 'project') item.lines = projectLines(r.id);
 		else if (r.kind === 'todo' || r.kind === 'buy') item.lines = stepLines(r.id, 1).join('\n');
+		else if (r.kind === 'tracker') item.lines = logLines(r);
 		const folder = FOLDERS[r.kind] ?? areaById(kindOf(r.kind).area).label.toLowerCase();
 		const base =
 			r.kind === 'journal'
@@ -211,8 +239,26 @@ export function exportFiles(rows: readonly ExportRow[]): ExportFile[] {
 	return files;
 }
 
+/**
+ * The files of every space. With one space they are as they always were. With more, each
+ * space is a folder named after it, with the folders of the areas inside.
+ */
 export async function buildExport(db: Db): Promise<ExportFile[]> {
-	return exportFiles(await db.query<ExportRow>(EXPORT_SQL));
+	const spaces = await db.query<{ id: string; name: string }>(
+		'SELECT id, name FROM spaces WHERE deleted_at IS NULL ORDER BY position, created_at, id'
+	);
+	const out: ExportFile[] = [];
+	const used = new Set<string>();
+	for (const s of spaces) {
+		const files = exportFiles(await db.query<ExportRow>(EXPORT_SQL, [s.id]));
+		if (spaces.length === 1) return files;
+		let folder = slug(s.name);
+		// Two spaces whose names make the same folder: add the end of the ID to the second one.
+		if (used.has(folder)) folder = `${folder}-${s.id.slice(-6)}`;
+		used.add(folder);
+		for (const f of files) out.push({ path: `${folder}/${f.path}`, text: f.text });
+	}
+	return out;
 }
 
 /** Packs the files into a zip. The zip library is loaded only when an export is made. */

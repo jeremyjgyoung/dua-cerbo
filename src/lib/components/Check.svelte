@@ -1,5 +1,5 @@
 <script lang="ts">
-	// The tick box used for to-dos and habits.
+	// The tick box used for to-dos and habits. It is the Tasks green unless a screen sets --check.
 	let {
 		checked,
 		label,
@@ -40,7 +40,7 @@
 		width: 18px;
 		height: 18px;
 		padding: 0;
-		border: 1.5px solid var(--tasks);
+		border: 1.5px solid var(--check, var(--tasks));
 		border-radius: 4px;
 		background: var(--panel);
 		position: relative;
@@ -52,7 +52,7 @@
 		inset: -12px;
 	}
 	button.checked {
-		background: var(--tasks);
+		background: var(--check, var(--tasks));
 	}
 	svg {
 		display: block;

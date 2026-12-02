@@ -5,6 +5,7 @@
 	import { actions } from '#lib/actions.js';
 	import Bar from '#lib/bar/Bar.svelte';
 	import Panel from '#lib/components/Panel.svelte';
+	import ShareIcon from '#lib/components/ShareIcon.svelte';
 	import {
 		MENTIONS_SQL,
 		MENTION_TABLES,
@@ -14,6 +15,7 @@
 		SHARE_TABLES,
 		initial,
 		mentionWhen,
+		roleText,
 		type MentionRow,
 		type PersonRow,
 		type ShareRow
@@ -24,6 +26,7 @@
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { longDay, shortDay, toDay } from '#lib/utils/dates.js';
 	import { blurOnEnter } from '#lib/utils/fields.js';
+	import { count } from '#lib/utils/words.js';
 
 	const handle = $derived(page.params.handle ?? '');
 	const today = $derived(clock.today);
@@ -59,7 +62,6 @@
 		return m.kind === 'journal' && m.journal_day ? `${shortDay(m.journal_day)}: ${text}` : text;
 	};
 
-	const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 	const sharedLine = $derived(
 		shares.rows.length ? count(shares.rows.length, 'item shared', 'items shared') : 'nothing shared'
 	);
@@ -82,7 +84,7 @@
 	<div class="head" data-area="people">
 		<div>
 			<div class="kicker mono">
-				person · {count(mentions.rows.length, 'mention', 'mentions')} · {sharedLine}
+				person · {count(mentions.rows.length, 'mention')} · {sharedLine}
 			</div>
 			<h1 class="serif">
 				<span class="mark" aria-hidden="true">{initial(person.name)}</span>
@@ -99,7 +101,7 @@
 			<Panel area="people" title="person / mentions">
 				{#snippet meta()}
 					<span>
-						{count(mentions.rows.length, 'item', 'items')} · {count(groups.length, 'area', 'areas')}
+						{count(mentions.rows.length, 'item')} · {count(groups.length, 'area')}
 					</span>
 				{/snippet}
 				{#each groups as g (g.kind)}
@@ -112,22 +114,9 @@
 							<a class="mention" href={mentionHref(m)}>
 								<span class="text" class:serif={m.kind === 'journal'}>{mentionText(m)}</span>
 								<span class="when mono">{mentionWhen(m, today, dayOf)}</span>
-								<span class="private">
-									<svg
-										aria-hidden="true"
-										width="12"
-										height="12"
-										viewBox="0 0 16 16"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-									>
-										<rect x="3" y="7" width="10" height="7" rx="1.5" /><path
-											d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"
-										/>
-									</svg>
-									private
+								<span class="private" class:shared={!!m.shared}>
+									<ShareIcon shared={!!m.shared} size={13} />
+									{m.shared ? 'shared' : 'private'}
 								</span>
 							</a>
 						{/each}
@@ -142,28 +131,36 @@
 				{/each}
 				{#if mentions.rows.length}
 					<div class="foot">
-						You mentioned {person.name} in these items. {person.name} cannot see them.
+						You mentioned {person.name} in these items.
+						{#if mentions.rows.some((m) => m.shared)}
+							A mention gives {person.name} no access: only a share does.
+						{:else}
+							{person.name} cannot see them.
+						{/if}
 					</div>
 				{/if}
 			</Panel>
 		</div>
 
 		<div class="col side">
-			<Panel area="people" title={`shared / with ${person.name.toLowerCase()}`}>
-				{#snippet meta()}<span>{count(shares.rows.length, 'item', 'items')}</span>{/snippet}
+			<Panel area="people" title={`shared / you and ${person.name.toLowerCase()}`}>
+				{#snippet meta()}<span>{count(shares.rows.length, 'item')}</span>{/snippet}
 				<div class="shared">
 					{#if shares.rows.length}
 						{#each shares.rows as s (s.id)}
 							<div class="share-row">
 								<span>{s.title}</span>
-								<span class="mono when">{s.role === 'edit' ? 'can edit' : 'can view'}</span>
+								<span class="mono when">
+									{s.from_me ? roleText(s) : `shared with you · ${roleText(s)}`}
+								</span>
 							</div>
 						{/each}
 					{:else}
 						<p class="serif big">Nothing is shared with {person.name}.</p>
 						<p class="more">
 							A mention is not a share. To share an item, you open it and choose who can see it and
-							what they can do. Sharing needs accounts, which come later.
+							whether they can edit it or only read it. What {person.name} shares with you is listed here
+							too. Sharing needs accounts, which come later.
 						</p>
 					{/if}
 				</div>
@@ -329,6 +326,10 @@
 		gap: 5px;
 		font-size: 12px;
 		color: var(--muted);
+	}
+	.private.shared {
+		color: var(--ink);
+		font-weight: 500;
 	}
 	.empty,
 	.missing {

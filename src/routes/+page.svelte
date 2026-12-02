@@ -8,6 +8,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import TaskTree from '#lib/components/TaskTree.svelte';
+	import TrackerAlerts from '#lib/components/TrackerAlerts.svelte';
 	import { habitView } from '#lib/data/habit-view.js';
 	import { HABIT_DAYS_SQL, recordsByHabit, type HabitDayRow } from '#lib/data/habits.js';
 	import {
@@ -257,6 +258,8 @@
 
 <Bar full />
 
+<TrackerAlerts />
+
 <div class="row first">
 	<Panel area="tasks" title="tasks / today" id="tasks">
 		{#snippet meta()}
@@ -286,7 +289,7 @@
 		{/if}
 		{#if habits.length}
 			<div class="habits">
-				<a class="label mono" href={resolve('/tasks/habits')}>
+				<a class="label mono" href={resolve('/trackers/habits')}>
 					HABITS · {habitsDone} of {habits.length}
 				</a>
 				{#each habits as h (h.id)}
@@ -451,7 +454,7 @@
 </div>
 
 <div class="row">
-	<Panel area="saved" title="saved / next up" id="saved">
+	<Panel area="saved" title="media / next up" id="saved">
 		{#snippet meta()}
 			<span>
 				{savedCounts.rows[0]?.total ?? 0} saved · {savedCounts.rows[0]?.waiting ?? 0} not started
@@ -479,7 +482,7 @@
 		</div>
 		<div class="foot between">
 			<span>The ones you started come first, then the newest.</span>
-			<a href={resolve('/saved')}>Open Saved</a>
+			<a href={resolve('/media')}>Open Media</a>
 		</div>
 	</Panel>
 </div>

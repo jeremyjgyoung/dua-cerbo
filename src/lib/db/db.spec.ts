@@ -82,9 +82,10 @@ describe('migrations', () => {
 
 		// The search index follows a later edit, and a new kind of item is allowed.
 		await driver.batch([
-			{ sql: `UPDATE items SET title = 'Book the ferry' WHERE id = 't1'` },
+			{ sql: `UPDATE all_items SET title = 'Book the ferry' WHERE id = 't1'` },
 			{
-				sql: `INSERT INTO items (id, kind, title, created_at, updated_at) VALUES ('p1', 'project', 'Lisbon trip', 4, 4)`
+				sql: `INSERT INTO all_items (id, kind, title, created_at, updated_at, space_id)
+					VALUES ('p1', 'project', 'Lisbon trip', 4, 4, (SELECT id FROM spaces))`
 			}
 		]);
 		expect(await driver.query(FIND, ['train'])).toEqual([]);

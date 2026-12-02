@@ -16,8 +16,9 @@ import { addGrocery, addRecipe, setGot } from '#lib/data/grocery.js';
 import { isDue } from '#lib/data/habits.js';
 import { PROJECT_SECTIONS_SQL, addProject, type SectionRow } from '#lib/data/projects.js';
 import { addStep, setDone } from '#lib/data/tasks.js';
+import { addLog, addTracker } from '#lib/data/trackers.js';
 import { parseRecipeText } from '#lib/grocery/ingredients.js';
-import { addDays, fromDay, toDay, type Day } from '#lib/utils/dates.js';
+import { addDays, atOnDay, fromDay, toDay, type Day } from '#lib/utils/dates.js';
 import { newId } from '#lib/utils/ids.js';
 import type { Db } from './driver';
 import { Tx } from './tx';
@@ -49,6 +50,9 @@ export async function hasSample(db: Db): Promise<boolean> {
 /** The tables that hold items, in an order that lets each be emptied before the ones it points at. */
 const TABLES = [
 	'change_log',
+	'tracker_alerts',
+	'tracker_logs',
+	'trackers',
 	'time_sessions',
 	'buys',
 	'grocery_sources',
@@ -79,7 +83,8 @@ async function wipe(db: Db): Promise<void> {
 	await db.write(
 		// The timer's place points at a to-do, so it goes with them. The settings stay.
 		[
-			...TABLES.map((t) => ({ sql: `DELETE FROM ${t}` })),
+			// `items` is a view of one space. The rows of every space are in the table behind it.
+			...TABLES.map((t) => ({ sql: `DELETE FROM ${t === 'items' ? 'all_items' : t}` })),
 			{ sql: "DELETE FROM meta WHERE key = 'timer'" }
 		],
 		[...TABLES, 'meta']
@@ -95,13 +100,9 @@ export async function clearAll(db: Db): Promise<void> {
 export async function seed(db: Db, deviceId: string, now: Date = new Date()): Promise<void> {
 	const today = toDay(now);
 	/** A time on a day counted from today. `at(-1, '21:30')` is yesterday evening. */
-	const at = (offset: number, time: string): number => {
-		const d = fromDay(addDays(today, offset));
-		const [h, m] = time.split(':').map(Number);
-		d.setHours(h, m, 0, 0);
+	const at = (offset: number, time: string): number =>
 		// Never later than now: nothing in the history happened in the future.
-		return Math.min(d.getTime(), now.getTime());
-	};
+		Math.min(atOnDay(addDays(today, offset), time), now.getTime());
 	const add = (item: NewItem) => addItem(db, deviceId, item);
 	const done = async (id: string, when: number) => {
 		const tx = new Tx(deviceId, when);
@@ -752,7 +753,7 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		at: at(-1, '13:30')
 	});
 
-	// ---- Recipes, kept in Saved with the tag "recipe", and the grocery list ----
+	// ---- Recipes, kept in Media with the tag "recipe", and the grocery list ----
 	const recipe = async (title: string, serves: number, ingredients: string[], madeOn: number) => {
 		const body = `Serves ${serves}\n\n## Ingredients\n\n${ingredients.map((i) => `- ${i}`).join('\n')}`;
 		const id = await add({
@@ -890,6 +891,82 @@ export async function seed(db: Db, deviceId: string, now: Date = new Date()): Pr
 		at: at(-3, '19:25')
 	});
 	await addBuy(db, deviceId, { title: 'Standing desk mat', tags: ['desk'], at: at(0, '08:10') });
+
+	// ---- Trackers: things that are logged each time they happen ----
+	const logs = async (id: string, times: [number, string, string?][]) => {
+		for (const [offset, from, to] of times) {
+			const start = at(offset, from);
+			const end = to ? at(offset, to) : start;
+			// A time of today that has not come yet did not happen.
+			if (end >= now.getTime() && offset === 0) continue;
+			await addLog(db, deviceId, id, { start, end }, end);
+		}
+	};
+	const ferns = await addTracker(db, deviceId, {
+		title: 'Water the ferns',
+		verb: 'Watered',
+		tags: ['plants'],
+		alerts: [{ kind: 'after', minutes: 3 * 1440, atTime: '09:00' }],
+		at: at(-30, '09:00')
+	});
+	// Watered four days ago with an alert after three: it is a day late.
+	await logs(
+		ferns,
+		[-19, -16, -13, -10, -7, -4].map((d) => [d, '08:30'])
+	);
+	const monstera = await addTracker(db, deviceId, {
+		title: 'Water the monstera',
+		verb: 'Watered',
+		tags: ['plants'],
+		alerts: [{ kind: 'after', minutes: 7 * 1440, atTime: '09:00' }],
+		at: at(-60, '09:00')
+	});
+	await logs(
+		monstera,
+		[-51, -44, -37, -30, -21, -15, -7].map((d) => [d, '09:10'])
+	);
+	const naps = await addTracker(db, deviceId, {
+		title: 'Naps',
+		logKind: 'span',
+		verb: 'Start nap',
+		tags: ['baby'],
+		alerts: [
+			{ kind: 'after', minutes: 105, againMin: 15 },
+			{ kind: 'running', minutes: 120 }
+		],
+		quietFrom: '19:00',
+		quietTo: '07:00',
+		at: at(-20, '08:00')
+	});
+	await logs(naps, [
+		[-6, '09:20', '10:30'],
+		[-6, '13:00', '14:40'],
+		[-5, '09:00', '10:15'],
+		[-5, '12:40', '14:10'],
+		[-5, '16:30', '17:00'],
+		[-4, '09:30', '10:20'],
+		[-4, '13:10', '15:00'],
+		[-3, '08:50', '10:10'],
+		[-3, '12:30', '14:00'],
+		[-2, '09:15', '10:35'],
+		[-2, '13:20', '14:50'],
+		[-2, '16:40', '17:05'],
+		[-1, '09:10', '10:25'],
+		[-1, '12:45', '14:20'],
+		[0, '09:05', '10:20'],
+		[0, '12:50', '14:25']
+	]);
+	const filter = await addTracker(db, deviceId, {
+		title: 'Water filter',
+		verb: 'Changed',
+		tags: ['home'],
+		alerts: [{ kind: 'after', minutes: 60 * 1440, atTime: '09:00' }],
+		at: at(-110, '10:00')
+	});
+	await logs(filter, [
+		[-104, '10:00'],
+		[-44, '10:00']
+	]);
 
 	// ---- Inbox ----
 	for (const text of [

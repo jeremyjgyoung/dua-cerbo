@@ -128,7 +128,9 @@ export const TO_MARKDOWN: Record<ItemKind, (item: ExportItem) => string> = {
 			`- [${item.done_at ? 'x' : ' '}] ${item.title}\n`,
 			item.body
 		),
-	grocery: (item) => withBody(header(item, []), `- [ ] ${item.title}\n`, item.body)
+	grocery: (item) => withBody(header(item, []), `- [ ] ${item.title}\n`, item.body),
+	// A tracker's file is its name and one line for each time it was logged.
+	tracker: (item) => withBody(header(item, []), `# ${item.title}\n`, item.lines ?? '')
 };
 
 export const toMarkdown = (item: ExportItem): string => TO_MARKDOWN[item.kind](item);

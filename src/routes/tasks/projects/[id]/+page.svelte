@@ -12,8 +12,9 @@
 	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
 	import TaskTree from '#lib/components/TaskTree.svelte';
-	import TaskViews from '#lib/components/TaskViews.svelte';
+	import AreaViews from '#lib/components/AreaViews.svelte';
 	import TodoDetail from '#lib/components/TodoDetail.svelte';
+	import XIcon from '#lib/components/XIcon.svelte';
 	import {
 		PROJECT_SECTIONS_SQL,
 		PROJECT_SQL,
@@ -112,7 +113,7 @@
 			<PlusIcon />
 			New to-do
 		</a>
-		<TaskViews current="projects" />
+		<AreaViews area="tasks" current="projects" />
 	</PageHeader>
 	{#if project.body}<p class="goal">{project.body}</p>{/if}
 
@@ -367,18 +368,7 @@
 									aria-label={`Take away the section ${s.name}`}
 									onclick={() => removeSection(s)}
 								>
-									<svg
-										aria-hidden="true"
-										width="10"
-										height="10"
-										viewBox="0 0 10 10"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-									>
-										<path d="M2 2l6 6M8 2l-6 6" />
-									</svg>
+									<XIcon />
 								</button>
 							</li>
 						{/each}
@@ -389,7 +379,7 @@
 	</div>
 {:else if found.ready}
 	<PageHeader kicker="projects" title="No such project">
-		<TaskViews current="projects" />
+		<AreaViews area="tasks" current="projects" />
 	</PageHeader>
 	<p class="goal">
 		This project is not here. It may have been deleted.

@@ -11,6 +11,7 @@ import {
 	initial,
 	mentionWhen,
 	nameList,
+	roleText,
 	shareText,
 	updatePerson,
 	type MentionRow,
@@ -78,7 +79,7 @@ describe('people', () => {
 
 	it('does not count a deleted item as a mention', async () => {
 		const db = await withMentions();
-		await db.write([{ sql: "UPDATE items SET deleted_at = 1 WHERE kind = 'note'" }], ['items']);
+		await db.write([{ sql: "UPDATE all_items SET deleted_at = 1 WHERE kind = 'note'" }], ['items']);
 		const [sam] = await db.query<PersonRow>(PERSON_SQL, ['sam']);
 		expect(sam.n).toBe(3);
 	});
@@ -103,21 +104,28 @@ describe('sharing', () => {
 	});
 
 	it('says in one sentence who can see an item', () => {
+		const mine = (name: string, role: 'view' | 'edit') => ({ name, role, from_me: 1 });
 		expect(shareText([])).toBe('Private, only you');
-		expect(shareText([{ name: 'Sam', role: 'view' }])).toBe('Shared with Sam · can view');
-		expect(
-			shareText([
-				{ name: 'Sam', role: 'edit' },
-				{ name: 'Priya', role: 'edit' }
-			])
-		).toBe('Shared with Sam and Priya · can edit');
-		// If one person can only view, the sentence does not claim more.
-		expect(
-			shareText([
-				{ name: 'Sam', role: 'edit' },
-				{ name: 'Priya', role: 'view' }
-			])
-		).toBe('Shared with Sam and Priya · can view');
+		expect(shareText([mine('Sam', 'view')])).toBe('Shared with Sam · read only');
+		expect(shareText([mine('Sam', 'edit'), mine('Priya', 'edit')])).toBe(
+			'Shared with Sam and Priya · can edit'
+		);
+		// If one person can only read, the sentence says who can do what.
+		expect(shareText([mine('Sam', 'edit'), mine('Priya', 'view')])).toBe(
+			'Shared with Sam (can edit) and Priya (read only)'
+		);
+	});
+
+	it('says whose it is when another person shares it with you', () => {
+		expect(shareText([{ name: 'Sam', role: 'view', from_me: 0 }])).toBe(
+			'Sam shares this with you · read only'
+		);
+		expect(shareText([{ name: 'Sam', role: 'edit', from_me: 0 }], 'this space')).toBe(
+			'Sam shares this space with you · you can edit'
+		);
+		expect(roleText({ role: 'edit', from_me: 1 })).toBe('can edit');
+		expect(roleText({ role: 'edit', from_me: 0 })).toBe('you can edit');
+		expect(roleText({ role: 'view', from_me: 0 })).toBe('read only');
 	});
 });
 

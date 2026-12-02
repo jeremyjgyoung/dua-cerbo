@@ -2,6 +2,7 @@
 	// The timer, at the top of every screen while one is set. It stays while screens change.
 	import { resolve } from '$app/paths';
 	import { BLOCKS, clockText, phaseText } from '#lib/timer/core.js';
+	import { spaceSwitch } from '#lib/spaces/switch.svelte.js';
 	import { timer } from '#lib/timer/timer.svelte.js';
 
 	const c = $derived(timer.cursor);
@@ -34,16 +35,28 @@
 </script>
 
 {#if c}
-	<section class="strip" class:paused={!timer.running} aria-label="Timer" data-area="tasks">
+	<section class="strip" class:paused={!timer.running} aria-label="Timer" data-area="trackers">
 		<div class="clock mono" role="timer" aria-label={`${clock} ${stopwatch ? 'so far' : 'left'}`}>
 			{clock}
 		</div>
 		<div class="what">
-			<a class="title" href={resolve('/tasks') + `?item=${c.itemId}`}>
+			<a
+				class="title"
+				href={resolve('/tasks') + `?item=${c.itemId}`}
+				onclick={(e) => {
+					// The to-do is in another space: open that space first, then the to-do.
+					const there = timer.elsewhere;
+					if (!there) return;
+					e.preventDefault();
+					void spaceSwitch.to(there.id, e.currentTarget.getAttribute('href')!);
+				}}
+			>
 				{onBreak ? `Break, then ${timer.title}` : timer.title}
 			</a>
 			<div class="state">
-				<span class="mono">{stateText}</span>
+				<span class="mono">
+					{stateText}{timer.elsewhere ? ` · in ${timer.elsewhere.name}` : ''}
+				</span>
 				{#if !stopwatch}
 					<span class="track" aria-hidden="true">
 						<span style:width={`${timer.percent}%`}></span>
@@ -62,11 +75,11 @@
 			<button type="button" class="btn" onclick={() => timer.next()}>Skip the break</button>
 		{/if}
 		<button type="button" class="btn" onclick={() => timer.stop()}>Stop</button>
-		<a class="open" href={resolve('/tasks/time')}>Open the timer</a>
+		<a class="open" href={resolve('/trackers/time')}>Open the timer</a>
 	</section>
 {/if}
 {#if timer.error}
-	<p class="error" role="alert" data-area="tasks">
+	<p class="error" role="alert" data-area="trackers">
 		{timer.error}
 		<button type="button" class="btn small" onclick={() => timer.dismissError()}>OK</button>
 	</p>
@@ -80,10 +93,10 @@
 		gap: 8px 16px;
 		margin: 16px 36px 0;
 		padding: 8px 8px 8px 16px;
-		border: 1px solid var(--tasks);
+		border: 1px solid var(--trackers);
 		border-radius: 12px;
-		background: var(--tasks-tint);
-		color: var(--tasks-dark);
+		background: var(--trackers-tint);
+		color: var(--trackers-dark);
 	}
 	.strip.paused {
 		border-style: dashed;
@@ -123,13 +136,13 @@
 		max-width: 260px;
 		height: 6px;
 		border-radius: 3px;
-		background: var(--tasks-soft);
+		background: var(--trackers-soft);
 		overflow: hidden;
 	}
 	.track span {
 		display: block;
 		height: 6px;
-		background: var(--tasks);
+		background: var(--trackers);
 	}
 	.btn {
 		min-height: 44px;
@@ -137,7 +150,7 @@
 	}
 	.btn.solid {
 		min-width: 88px;
-		background: var(--tasks);
+		background: var(--trackers);
 	}
 	.error {
 		display: flex;
@@ -145,7 +158,7 @@
 		gap: 12px;
 		margin: 8px 36px 0;
 		padding: 8px 16px;
-		border: 1px dashed var(--tasks);
+		border: 1px dashed var(--trackers);
 		border-radius: 12px;
 		color: var(--ink);
 	}
@@ -154,7 +167,7 @@
 		align-items: center;
 		min-height: 44px;
 		padding: 0 10px;
-		color: var(--tasks-dark);
+		color: var(--trackers-dark);
 	}
 	@media (max-width: 720px) {
 		.strip {

@@ -11,7 +11,7 @@
 	import PersonChip from '#lib/components/PersonChip.svelte';
 	import PlusIcon from '#lib/components/PlusIcon.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
-	import TaskViews from '#lib/components/TaskViews.svelte';
+	import AreaViews from '#lib/components/AreaViews.svelte';
 	import {
 		BUYS_SQL,
 		BUY_TABLES,
@@ -111,7 +111,7 @@
 		<PlusIcon />
 		New clip
 	</a>
-	<TaskViews current="buy" />
+	<AreaViews area="tasks" current="buy" />
 </PageHeader>
 
 <Bar home="buy" />

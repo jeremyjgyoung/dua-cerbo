@@ -8,7 +8,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import PlusIcon from '#lib/components/PlusIcon.svelte';
-	import TaskViews from '#lib/components/TaskViews.svelte';
+	import AreaViews from '#lib/components/AreaViews.svelte';
 	import {
 		PROJECTS_SQL,
 		PROJECT_TABLES,
@@ -79,7 +79,7 @@
 		<PlusIcon />
 		New project
 	</a>
-	<TaskViews current="projects" />
+	<AreaViews area="tasks" current="projects" />
 </PageHeader>
 
 <Bar home="todo" />

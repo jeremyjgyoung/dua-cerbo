@@ -3,7 +3,16 @@
 // so a new kind is one new entry, not an edit in ten places.
 
 export type AreaId =
-	'today' | 'inbox' | 'tasks' | 'calendar' | 'journal' | 'notes' | 'saved' | 'tags' | 'people';
+	| 'today'
+	| 'inbox'
+	| 'tasks'
+	| 'trackers'
+	| 'calendar'
+	| 'journal'
+	| 'notes'
+	| 'saved'
+	| 'tags'
+	| 'people';
 
 export type ItemKind =
 	| 'todo'
@@ -15,7 +24,8 @@ export type ItemKind =
 	| 'project'
 	| 'checklist'
 	| 'grocery'
-	| 'buy';
+	| 'buy'
+	| 'tracker';
 
 export interface Area {
 	id: AreaId;
@@ -31,10 +41,12 @@ export const AREAS: Area[] = [
 	{ id: 'today', label: 'Today', route: '/', inNav: true, built: true },
 	{ id: 'inbox', label: 'Inbox', route: '/inbox', inNav: true, built: true },
 	{ id: 'tasks', label: 'Tasks', route: '/tasks', inNav: true, built: true },
+	// Trackers has no screen of its own: its link opens the first of the screens listed under it.
+	{ id: 'trackers', label: 'Trackers', route: '/trackers', inNav: true, built: true },
 	{ id: 'calendar', label: 'Calendar', route: '/calendar', inNav: true, built: true },
 	{ id: 'journal', label: 'Journal', route: '/journal', inNav: true, built: true },
 	{ id: 'notes', label: 'Notes', route: '/notes', inNav: true, built: true },
-	{ id: 'saved', label: 'Saved', route: '/saved', inNav: true, built: true },
+	{ id: 'saved', label: 'Media', route: '/media', inNav: true, built: true },
 	{ id: 'tags', label: 'Tags', route: '/tags', inNav: false, built: true },
 	// People are not an area of items. They are listed here so their screens get colours.
 	{ id: 'people', label: 'People', route: '/shared', inNav: false, built: true }
@@ -114,7 +126,7 @@ export const KINDS: Kind[] = [
 		command: '/save',
 		aliases: ['/s'],
 		modeLabel: 'saving a link',
-		where: 'Saved',
+		where: 'Media',
 		timed: false,
 		table: 'media'
 	},
@@ -176,6 +188,20 @@ export const KINDS: Kind[] = [
 		timed: true,
 		button: false,
 		table: null
+	},
+	// A tracker is a thing that is logged each time it happens: a nap, a watered plant.
+	// It counts from the last time, not from the calendar. "/log" writes down one time.
+	{
+		kind: 'tracker',
+		area: 'trackers',
+		noun: 'tracker',
+		command: '/track',
+		aliases: ['/tr'],
+		modeLabel: 'adding a tracker',
+		where: 'Trackers',
+		timed: false,
+		table: 'trackers',
+		button: false
 	}
 ];
 
@@ -183,27 +209,41 @@ export const KINDS: Kind[] = [
 export const ITEM_KINDS: readonly ItemKind[] = KINDS.map((k) => k.kind);
 
 /**
- * The screens under Tasks. The sidebar shows them as indented links and every Tasks screen shows
- * them as one row of tabs, so a new screen is one new entry here.
+ * The screens under an area. The sidebar shows them as indented links and every screen of the
+ * area shows them as one row of tabs, so a new screen is one new entry here.
  */
-export interface TaskView {
+export interface AreaView {
 	id: string;
 	label: string;
 	route: string;
-	/** The first one is Tasks itself, so the sidebar does not list it a second time. */
+	/** False for a screen the sidebar does not list: the area's own screen, or one that is a tab only. */
 	inSidebar: boolean;
 }
 
-export const TASK_VIEWS: TaskView[] = [
+export const TASK_VIEWS: AreaView[] = [
+	// The first one is Tasks itself, so the sidebar does not list it a second time.
 	{ id: 'week', label: 'Today and week', route: '/tasks', inSidebar: false },
 	{ id: 'projects', label: 'Projects', route: '/tasks/projects', inSidebar: true },
 	{ id: 'checklists', label: 'Checklists', route: '/tasks/checklists', inSidebar: true },
-	{ id: 'habits', label: 'Habits', route: '/tasks/habits', inSidebar: true },
 	{ id: 'grocery', label: 'Grocery', route: '/tasks/grocery', inSidebar: true },
-	{ id: 'buy', label: 'To buy', route: '/tasks/buy', inSidebar: true },
-	// The timer is a tab only: it is a tool for the to-dos, not a list of its own.
-	{ id: 'time', label: 'Time', route: '/tasks/time', inSidebar: false }
+	{ id: 'buy', label: 'To buy', route: '/tasks/buy', inSidebar: true }
 ];
+
+/**
+ * The three kinds of tracker. A habit is a to-do that repeats and the timer times a to-do,
+ * so both still read the to-dos. They are here because each one tracks something over time.
+ */
+export const TRACKER_VIEWS: AreaView[] = [
+	{ id: 'habits', label: 'Habits', route: '/trackers/habits', inSidebar: true },
+	{ id: 'time', label: 'Time', route: '/trackers/time', inSidebar: true },
+	{ id: 'custom', label: 'Custom', route: '/trackers/custom', inSidebar: true }
+];
+
+/** The areas that have screens under them. */
+export const AREA_VIEWS: Partial<Record<AreaId, AreaView[]>> = {
+	tasks: TASK_VIEWS,
+	trackers: TRACKER_VIEWS
+};
 
 export const kindOf = (kind: ItemKind): Kind => KINDS.find((k) => k.kind === kind)!;
 

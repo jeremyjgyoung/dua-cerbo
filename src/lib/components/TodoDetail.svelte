@@ -30,6 +30,7 @@
 	import Panel from './Panel.svelte';
 	import PersonChip from './PersonChip.svelte';
 	import ShareLabel from './ShareLabel.svelte';
+	import XIcon from './XIcon.svelte';
 	import { blurOnEnter, changedTags, fieldText, tagLine } from '#lib/utils/fields.js';
 
 	let {
@@ -239,19 +240,7 @@
 								: `Delete the step ${r.todo.title}`}
 							onclick={() => removeStep(r.todo)}
 						>
-							<svg
-								aria-hidden="true"
-								width="10"
-								height="10"
-								viewBox="0 0 10 10"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="1.6"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-							>
-								<path d="M2 2l6 6M8 2l-6 6" />
-							</svg>
+							<XIcon />
 						</button>
 					</div>
 				{/each}
@@ -431,18 +420,7 @@
 								aria-label={`Take away the time from ${clockTime(s.started_at)} to ${clockTime(s.ended_at)}`}
 								onclick={() => removeSession(s)}
 							>
-								<svg
-									aria-hidden="true"
-									width="10"
-									height="10"
-									viewBox="0 0 10 10"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linecap="round"
-								>
-									<path d="M2 2l6 6M8 2l-6 6" />
-								</svg>
+								<XIcon />
 							</button>
 						{:else}
 							<span class="x" aria-hidden="true"></span>

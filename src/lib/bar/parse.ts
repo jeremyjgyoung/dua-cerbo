@@ -8,14 +8,17 @@
 //   /to-do call @sam tomorrow 12:30   add a to-do that mentions Sam, due tomorrow at 12:30
 //   /to-do stretch 10m every day      add a habit (a to-do that repeats)
 //   /note, /journal, /event, /save    add to the other areas
+//   /track water the ferns every 3 days   add a tracker, with an alert after each wait
+//   /log watered the ferns            write down one time of a tracker
 //
 // Days are plain words (today, tomorrow, fri) because @ means a person.
 
 import { kindForCommand, type Kind } from '#lib/design/kinds.js';
 import { repeatFromWords, repeatText } from '#lib/data/habits.js';
+import { parseTrack } from '#lib/data/tracker-words.js';
 import { addDays, isoWeekday, type Day } from '#lib/utils/dates.js';
 
-export type BarMode = 'empty' | 'search' | 'tag' | 'person' | 'menu' | 'add' | 'start';
+export type BarMode = 'empty' | 'search' | 'tag' | 'person' | 'menu' | 'add' | 'start' | 'log';
 
 export interface Parsed {
 	mode: BarMode;
@@ -23,7 +26,7 @@ export interface Parsed {
 	kind: Kind | null;
 	/** In menu mode: what was typed after the slash, to narrow the choices. */
 	menuFilter: string;
-	/** In search, tag and person mode: the text to look for. */
+	/** In search, tag and person mode: the text to look for. In log mode: the words after "/log". */
 	query: string;
 	title: string;
 	tags: string[];
@@ -51,8 +54,11 @@ export interface Parsed {
 	make: boolean;
 	/** For a checklist: the text with the day and time words in, without tags. A name may hold them. */
 	plain: string;
-	/** The words as typed that were read as an estimate, time, day or repeat rule. */
-	words: { duration?: string; time?: string; day?: string; repeat?: string };
+	/** For a tracker: the wait after the last time, in minutes, and the time of day for a wait in days. */
+	waitMin: number | null;
+	waitAt: string | null;
+	/** The words as typed that were read as an estimate, time, day, repeat rule or wait. */
+	words: { duration?: string; time?: string; day?: string; repeat?: string; wait?: string };
 }
 
 const TAG = /(^|\s)#([\p{L}\p{N}_-]+)/gu;
@@ -87,6 +93,8 @@ const blank = (mode: BarMode): Parsed => ({
 	project: null,
 	make: false,
 	plain: '',
+	waitMin: null,
+	waitAt: null,
 	words: {}
 });
 
@@ -123,6 +131,9 @@ export function parseBar(
 	// "/start draft the model" starts the timer on a to-do. It adds nothing.
 	if (first.toLowerCase() === '/start')
 		return { ...blank('start'), query: t.slice(first.length).trim().toLowerCase() };
+	// "/log watered the ferns" writes down one time of a tracker. It adds no item.
+	if (first.toLowerCase() === '/log' || first.toLowerCase() === '/l')
+		return { ...blank('log'), query: t.slice(first.length).trim() };
 	const kind = kindForCommand(first);
 	if (!kind) return { ...blank('menu'), menuFilter: first.toLowerCase() };
 
@@ -165,6 +176,16 @@ export function parseBar(
 			out.title = out.plain;
 			return out;
 		}
+	}
+
+	if (kind.kind === 'tracker') {
+		// "/track water the monstera every 7 days at 09:00": the wait is the first alert.
+		const ask = parseTrack(rest);
+		out.title = ask.title;
+		out.waitMin = ask.waitMin;
+		out.waitAt = ask.atTime;
+		if (ask.waitWords) out.words.wait = ask.waitWords;
+		return out;
 	}
 
 	// Takes the last match out of the text. The last one, because rule words are

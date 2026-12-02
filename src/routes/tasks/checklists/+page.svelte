@@ -9,7 +9,8 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import PlusIcon from '#lib/components/PlusIcon.svelte';
-	import TaskViews from '#lib/components/TaskViews.svelte';
+	import AreaViews from '#lib/components/AreaViews.svelte';
+	import XIcon from '#lib/components/XIcon.svelte';
 	import {
 		CHECKLISTS_SQL,
 		CHECKLIST_TABLES,
@@ -149,7 +150,7 @@
 		<PlusIcon />
 		New checklist
 	</button>
-	<TaskViews current="checklists" />
+	<AreaViews area="tasks" current="checklists" />
 </PageHeader>
 
 <Bar home="checklist" />
@@ -423,18 +424,7 @@
 									aria-label={`Take away the group ${g.name}`}
 									onclick={() => actions.removeGroup(selectedId, g.id!)}
 								>
-									<svg
-										aria-hidden="true"
-										width="10"
-										height="10"
-										viewBox="0 0 10 10"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-									>
-										<path d="M2 2l6 6M8 2l-6 6" />
-									</svg>
+									<XIcon />
 								</button>
 							</div>
 						{/if}
@@ -528,18 +518,7 @@
 									aria-label={`Take ${t.name} off the checklist`}
 									onclick={() => actions.updateThing(selectedId, t.id, { removed: true })}
 								>
-									<svg
-										aria-hidden="true"
-										width="10"
-										height="10"
-										viewBox="0 0 10 10"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="1.6"
-										stroke-linecap="round"
-									>
-										<path d="M2 2l6 6M8 2l-6 6" />
-									</svg>
+									<XIcon />
 								</button>
 							</div>
 						{/each}

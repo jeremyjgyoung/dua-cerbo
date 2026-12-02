@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
+	import XIcon from '#lib/components/XIcon.svelte';
 	import {
 		CHECKLISTS_SQL,
 		CHECKLIST_TABLES,
@@ -165,7 +166,7 @@
 		}
 		await goto(
 			isHabit
-				? resolve('/tasks/habits') + `?habit=${id}`
+				? resolve('/trackers/habits') + `?habit=${id}`
 				: project
 					? resolve('/tasks/projects/[id]', { id: project.id }) + `?item=${id}`
 					: resolve('/tasks') + `?item=${id}`
@@ -267,18 +268,7 @@
 										aria-label={`Take off the step ${s}`}
 										onclick={() => (steps = steps.filter((_, j) => j !== i))}
 									>
-										<svg
-											aria-hidden="true"
-											width="10"
-											height="10"
-											viewBox="0 0 10 10"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.6"
-											stroke-linecap="round"
-										>
-											<path d="M2 2l6 6M8 2l-6 6" />
-										</svg>
+										<XIcon />
 									</button>
 								</li>
 							{/each}

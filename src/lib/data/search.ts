@@ -42,7 +42,9 @@ export interface TagHit {
 
 /**
  * Tags whose name contains the text, most used first. The parameter is a LIKE pattern.
- * A tag that is on nothing (it was deleted, or its items were) is not found.
+ * A tag that is on nothing here (it was deleted, its items were, or they are in another space)
+ * is not found. The count is written out after HAVING: the name `n` there would be the column
+ * of that name in `items`, not the count.
  */
 export const TAGS_FIND_SQL = `
 SELECT g.name, COUNT(i.id) AS n
@@ -51,7 +53,7 @@ LEFT JOIN item_tags it ON it.tag_id = g.id AND it.deleted_at IS NULL
 LEFT JOIN items i ON i.id = it.item_id AND i.deleted_at IS NULL
 WHERE g.name LIKE ? ESCAPE '\\'
 GROUP BY g.id
-HAVING n > 0
+HAVING COUNT(i.id) > 0
 ORDER BY n DESC, g.name
 LIMIT ?`;
 

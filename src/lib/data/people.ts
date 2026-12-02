@@ -3,6 +3,10 @@
 // makes it findable. It gives that person no access.
 // Sharing is a separate table (`shares`). It is empty until accounts exist, but
 // every screen that says what is shared reads it, so there is one source of truth.
+// A share is of one item or of a whole space, the other side can edit or only read, and it
+// goes one of two ways: you share with a person, or a person shares with you.
+// A person is the same in every space. The mentions and the shares that are listed and
+// counted here are the ones of the space that is open, because they are read through `items`.
 
 import type { ItemKind } from '#lib/design/kinds.js';
 import type { Db } from '#lib/db/driver.js';
@@ -32,8 +36,8 @@ WHERE p.deleted_at IS NULL`;
 
 export const PERSON_SQL = `${PERSON_SELECT} AND p.handle = ? GROUP BY p.id`;
 
-/** The people mentioned most, for the sidebar. */
-export const PEOPLE_TOP_SQL = `${PERSON_SELECT} GROUP BY p.id ORDER BY n DESC, p.handle LIMIT ?`;
+/** The people mentioned most in this space, for the sidebar. */
+export const PEOPLE_TOP_SQL = `${PERSON_SELECT} GROUP BY p.id HAVING COUNT(i.id) > 0 ORDER BY n DESC, p.handle LIMIT ?`;
 
 export const PEOPLE_TABLES = ['people', 'item_people', 'items'] as const;
 
@@ -49,6 +53,8 @@ export interface MentionRow {
 	event_day: Day | null;
 	event_time: string | null;
 	journal_day: Day | null;
+	/** 1 when somebody else can see the item: it is shared, or what it is in is, or its space. */
+	shared: number;
 }
 
 /** Every item that mentions one person. */
@@ -56,7 +62,9 @@ export const MENTIONS_SQL = `
 SELECT i.id, i.kind, i.title, substr(i.body, 1, 160) AS body, i.updated_at,
 	t.done_at, t.due_day, t.due_time,
 	e.day AS event_day, e.time AS event_time,
-	j.day AS journal_day
+	j.day AS journal_day,
+	EXISTS (SELECT 1 FROM shares s WHERE s.deleted_at IS NULL
+		AND (s.item_id IN (i.id, i.parent_id, t.project_id) OR s.space_id = i.space_id)) AS shared
 FROM people p
 JOIN item_people ip ON ip.person_id = p.id AND ip.deleted_at IS NULL
 JOIN items i ON i.id = ip.item_id AND i.deleted_at IS NULL
@@ -69,6 +77,7 @@ ORDER BY i.updated_at DESC`;
 export const MENTION_TABLES = [
 	'people',
 	'item_people',
+	'shares',
 	'items',
 	'todos',
 	'events',
@@ -77,7 +86,10 @@ export const MENTION_TABLES = [
 
 export interface ShareRow {
 	id: string;
+	/** What the other side can do. For something shared with you, what you can do. */
 	role: 'view' | 'edit';
+	/** 1: it is yours and the person may see it. 0: it is the person's, shared with you. */
+	from_me: number;
 	item_id: string;
 	kind: ItemKind;
 	title: string;
@@ -86,18 +98,42 @@ export interface ShareRow {
 }
 
 const SHARE_SELECT = `
-SELECT s.id, s.role, i.id AS item_id, i.kind, i.title, p.handle, p.name
+SELECT s.id, s.role, s.from_me, i.id AS item_id, i.kind, i.title, p.handle, p.name
 FROM shares s
 JOIN items i ON i.id = s.item_id AND i.deleted_at IS NULL
 JOIN people p ON p.id = s.person_id AND p.deleted_at IS NULL
 WHERE s.deleted_at IS NULL`;
 
-/** Everything that is shared, by person. */
-export const SHARES_SQL = `${SHARE_SELECT} ORDER BY p.name, i.updated_at DESC`;
-export const SHARES_WITH_SQL = `${SHARE_SELECT} AND p.handle = ? ORDER BY i.updated_at DESC`;
-export const SHARES_OF_ITEM_SQL = `${SHARE_SELECT} AND i.id = ? ORDER BY p.name`;
+/** Every item of this space that is shared, by person: yours first, then what is shared with you. */
+export const SHARES_SQL = `${SHARE_SELECT} ORDER BY s.from_me DESC, p.name, i.updated_at DESC`;
+export const SHARES_WITH_SQL = `${SHARE_SELECT} AND p.handle = ? ORDER BY s.from_me DESC, i.updated_at DESC`;
 export const SHARE_COUNT_SQL = `SELECT COUNT(*) AS n FROM (${SHARE_SELECT})`;
-export const SHARE_TABLES = ['shares', 'items', 'people'] as const;
+
+/**
+ * Who can see one item, one row for each person. A person can see it when the item is shared
+ * with them, when something it is in is (its project, the to-do it is a step of, the note it
+ * was written in), or when its whole space is. If more than one of those holds, the row says
+ * the most that person can do.
+ */
+export const SHARES_OF_ITEM_SQL = `
+WITH RECURSIVE up (id) AS (
+	SELECT ?1
+	UNION
+	SELECT i.parent_id FROM up JOIN items i ON i.id = up.id WHERE i.parent_id IS NOT NULL
+	UNION
+	SELECT t.project_id FROM up JOIN todos t ON t.item_id = up.id WHERE t.project_id IS NOT NULL
+)
+SELECT MIN(s.id) AS id,
+	CASE WHEN SUM(s.role = 'edit') > 0 THEN 'edit' ELSE 'view' END AS role,
+	s.from_me, i.id AS item_id, i.kind, i.title, p.handle, p.name
+FROM items i
+JOIN shares s ON s.deleted_at IS NULL
+	AND (s.item_id IN (SELECT id FROM up) OR s.space_id = i.space_id)
+JOIN people p ON p.id = s.person_id AND p.deleted_at IS NULL
+WHERE i.id = ?1 AND i.deleted_at IS NULL
+GROUP BY p.id, s.from_me
+ORDER BY s.from_me, p.name`;
+export const SHARE_TABLES = ['shares', 'items', 'todos', 'people'] as const;
 
 /** The letter shown in a person's round mark. */
 export const initial = (name: string): string => (name.trim().charAt(0) || '?').toUpperCase();
@@ -123,11 +159,32 @@ export function nameList(names: string[]): string {
 	return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 }
 
-/** The one sentence that says who can see an item. */
-export function shareText(shares: readonly Pick<ShareRow, 'name' | 'role'>[]): string {
+type Access = Pick<ShareRow, 'role' | 'from_me'>;
+
+/** What a share lets the other side do, or lets you do when it is shared with you. */
+export function roleText(s: Access): string {
+	if (s.role === 'view') return 'read only';
+	return s.from_me ? 'can edit' : 'you can edit';
+}
+
+/**
+ * The one sentence that says who can see an item, or a space when `what` names it.
+ * Something of another person's says so first: then you are not its owner.
+ */
+export function shareText(
+	shares: readonly (Access & Pick<ShareRow, 'name'>)[],
+	what = 'this'
+): string {
 	if (shares.length === 0) return 'Private, only you';
-	const canEdit = shares.every((s) => s.role === 'edit');
-	return `Shared with ${nameList(shares.map((s) => s.name))} · ${canEdit ? 'can edit' : 'can view'}`;
+	const theirs = shares.filter((s) => !s.from_me);
+	if (theirs.length) {
+		const role = theirs.every((s) => s.role === 'edit') ? 'you can edit' : 'read only';
+		const verb = theirs.length === 1 ? 'shares' : 'share';
+		return `${nameList(theirs.map((s) => s.name))} ${verb} ${what} with you · ${role}`;
+	}
+	const same = shares.every((s) => s.role === shares[0].role);
+	if (same) return `Shared with ${nameList(shares.map((s) => s.name))} · ${roleText(shares[0])}`;
+	return `Shared with ${nameList(shares.map((s) => `${s.name} (${roleText(s)})`))}`;
 }
 
 export interface PersonPatch {

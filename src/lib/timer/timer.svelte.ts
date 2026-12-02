@@ -24,6 +24,7 @@ import {
 	type TrackedRow
 } from '#lib/data/time.js';
 import { db, device } from '#lib/db/index.js';
+import { OPEN_SPACE } from '#lib/db/tx.js';
 import {
 	DEFAULT_SETTINGS,
 	blockMs,
@@ -40,6 +41,8 @@ let cursor = $state.raw<Cursor | null>(null);
 let settings = $state.raw<TimerSettings>(DEFAULT_SETTINGS);
 let running = $state.raw<SessionRow | null>(null);
 let title = $state('');
+/** The space the to-do is in, when that is not the space that is open. */
+let elsewhere = $state.raw<{ id: string; name: string } | null>(null);
 let tracked = $state.raw(new Map<string, TrackedRow>());
 let now = $state(Date.now());
 /** What to tell the user when the timer could not do what was asked. */
@@ -68,8 +71,11 @@ async function load(): Promise<void> {
 	const nextCursor = await getCursor(d);
 	const rows = await d.query<TrackedRow>(TRACKED_SQL);
 	const names = nextCursor
-		? await d.query<{ title: string }>(
-				'SELECT title FROM items WHERE id = ? AND deleted_at IS NULL',
+		? // The timer goes on when another space is opened, so the to-do is looked for in all of them.
+			await d.query<{ title: string; space_id: string; space: string; here: number }>(
+				`SELECT i.title, i.space_id, s.name AS space, (i.space_id = ${OPEN_SPACE}) AS here
+				FROM all_items i JOIN spaces s ON s.id = i.space_id
+				WHERE i.id = ? AND i.deleted_at IS NULL`,
 				[nextCursor.itemId]
 			)
 		: [];
@@ -81,6 +87,7 @@ async function load(): Promise<void> {
 	running = nextRunning;
 	cursor = nextCursor;
 	title = names[0]?.title ?? '';
+	elsewhere = names[0] && !names[0].here ? { id: names[0].space_id, name: names[0].space } : null;
 	tracked = new Map(rows.map((r) => [r.item_id, r]));
 	now = Date.now();
 	if (running && !interval) interval = setInterval(() => void tick(), 1000);
@@ -202,6 +209,10 @@ export const timer = {
 	/** The title of the to-do being timed. */
 	get title() {
 		return title;
+	},
+	/** The space of the to-do being timed, when it is not the space that is open. Otherwise null. */
+	get elsewhere() {
+		return elsewhere;
 	},
 	/** Milliseconds left in the pomodoro block. */
 	get remaining() {

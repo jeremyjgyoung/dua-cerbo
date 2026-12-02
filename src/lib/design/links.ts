@@ -3,6 +3,9 @@
 import { resolve } from '$app/paths';
 import { areaById, kindOf, type ItemKind } from './kinds';
 
+/** A custom tracker, selected on its screen. */
+export const trackerHref = (id: string): string => resolve('/trackers/custom') + `?tracker=${id}`;
+
 export function itemHref(item: { kind: ItemKind; id: string; day?: string | null }): string {
 	switch (item.kind) {
 		case 'todo':
@@ -10,7 +13,7 @@ export function itemHref(item: { kind: ItemKind; id: string; day?: string | null
 		case 'note':
 			return resolve('/notes') + `?note=${item.id}`;
 		case 'saved':
-			return resolve('/saved') + `?item=${item.id}`;
+			return resolve('/media') + `?item=${item.id}`;
 		case 'journal':
 			return resolve('/journal') + (item.day ? `?day=${item.day}` : '');
 		case 'project':
@@ -24,6 +27,8 @@ export function itemHref(item: { kind: ItemKind; id: string; day?: string | null
 			return resolve('/calendar') + `?${item.day ? `week=${item.day}&` : ''}event=${item.id}`;
 		case 'capture':
 			return resolve('/inbox') + `?item=${item.id}`;
+		case 'tracker':
+			return trackerHref(item.id);
 		case 'checklist':
 			return resolve('/tasks/checklists') + `?list=${item.id}`;
 		default:

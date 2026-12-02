@@ -4,6 +4,7 @@
 	import { resolve } from '$app/paths';
 	import { actions } from '#lib/actions.js';
 	import QuietCard from '#lib/components/QuietCard.svelte';
+	import XIcon from '#lib/components/XIcon.svelte';
 
 	let name = $state('');
 	let goal = $state('');
@@ -110,18 +111,7 @@
 						aria-label={`Take off the section ${s}`}
 						onclick={() => (sections = sections.filter((_, j) => j !== i))}
 					>
-						<svg
-							aria-hidden="true"
-							width="10"
-							height="10"
-							viewBox="0 0 10 10"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="1.6"
-							stroke-linecap="round"
-						>
-							<path d="M2 2l6 6M8 2l-6 6" />
-						</svg>
+						<XIcon />
 					</button>
 				</span>
 			{/each}

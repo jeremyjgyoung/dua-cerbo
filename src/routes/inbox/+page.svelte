@@ -19,7 +19,7 @@
 		{ kind: 'note', label: 'Note' },
 		{ kind: 'journal', label: 'Journal' },
 		{ kind: 'event', label: 'Event' },
-		{ kind: 'saved', label: 'Saved' },
+		{ kind: 'saved', label: 'Media' },
 		{ kind: 'grocery', label: 'Grocery' },
 		{ kind: 'buy', label: 'To buy' }
 	];

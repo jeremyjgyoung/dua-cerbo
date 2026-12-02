@@ -63,6 +63,22 @@ import {
 import { updateEvent, type EventPatch } from './data/calendar';
 import { deleteTag, renameTag } from './data/tags';
 import {
+	addAlert,
+	addLog,
+	addTracker,
+	logNow,
+	removeAlert,
+	removeLog,
+	updateAlert,
+	updateLog,
+	updateTracker,
+	type LogPatch,
+	type NewAlert,
+	type NewLog,
+	type NewTracker,
+	type TrackerPatch
+} from './data/trackers';
+import {
 	addStep,
 	canHoldSteps,
 	deleteItem,
@@ -116,6 +132,19 @@ export const actions = {
 		sortCapture(db(), device(), id, kind, today),
 	addLink: (fromId: string, toId: string) => addLink(db(), device(), fromId, toId),
 	removeLink: (linkId: string, fromId: string) => removeLink(db(), device(), linkId, fromId),
+	addTracker: (t: NewTracker) => addTracker(db(), device(), t),
+	updateTracker: (id: string, patch: TrackerPatch) => updateTracker(db(), device(), id, patch),
+	/** Writes down one time of a tracker, with the times that are given. */
+	logTracker: (id: string, log: NewLog = {}) => addLog(db(), device(), id, log),
+	/** The one button of a tracker: logs it now, or starts or ends a span. */
+	logNow: (id: string, amount: number | null = null) => logNow(db(), device(), id, amount),
+	updateLog: (logId: string, itemId: string, patch: LogPatch) =>
+		updateLog(db(), device(), logId, itemId, patch),
+	removeLog: (logId: string, itemId: string) => removeLog(db(), device(), logId, itemId),
+	addAlert: (itemId: string, alert: NewAlert) => addAlert(db(), device(), itemId, alert),
+	updateAlert: (alertId: string, itemId: string, patch: Omit<NewAlert, 'kind'>) =>
+		updateAlert(db(), device(), alertId, itemId, patch),
+	removeAlert: (alertId: string, itemId: string) => removeAlert(db(), device(), alertId, itemId),
 	updateMedia: (id: string, patch: MediaPatch) => updateMedia(db(), device(), id, patch),
 	renameTag: (oldName: string, newName: string) => renameTag(db(), device(), oldName, newName),
 	deleteTag: (name: string) => deleteTag(db(), device(), name),

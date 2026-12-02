@@ -23,9 +23,11 @@ pnpm dev
   For a to-do, `+name` puts it in a project and `> name` makes it a step of another to-do.
   `/grocery oat milk x2`, `/buy rain jacket $129 https://… by fri`, `/project`, `/checklist
 surf day sat` (uses a checklist) and `/start a few words` (starts the timer on a to-do).
+  `/track water the ferns every 3 days` adds a tracker, and `/log watered the ferns` or
+  `/log nap 12:50 to 14:25` writes down one time of it.
   Shift+Enter saves plain text to the inbox. `⌘K` or `/` focuses the bar from anywhere.
 - **Today.** To-dos, habits, the day's calendar, the journal entry, recent notes, one tag across
-  all areas, and saved items.
+  all areas, and saved items. The alerts of your trackers that are due are on top.
 - **Inbox.** Captures with no kind yet. Each has one suggestion, and you decide what it is.
 - **Tasks.** Today, later this week, someday, and the selected to-do with its history.
   A to-do can have steps, three levels deep. It is done when its steps are, and ticking it
@@ -39,9 +41,18 @@ surf day sat` (uses a checklist) and `/start a few words` (starts the timer on a
   order, or a store you add). A recipe is a note or saved item with the tag `recipe`, or pasted
   text: its ingredients are read, scaled, and put on the list.
 - **To buy.** Clips with a price, a shop, a link and a day to buy by.
-- **Time.** A timer on a to-do, as pomodoro blocks or a stopwatch. It shows above every screen
-  while it is set, and the time tracked shows beside each estimate.
-- **Habits.** A five-week tracker. A skipped day keeps a streak; a missed day ends it.
+- **Trackers.** One area for the three things that are tracked over time: Habits, Time and
+  Custom.
+  - **Habits.** A five-week tracker. A skipped day keeps a streak; a missed day ends it.
+    A habit is still a to-do that repeats.
+  - **Time.** A timer on a to-do, as pomodoro blocks or a stopwatch. It shows above every
+    screen while it is set, and the time tracked shows beside each estimate.
+  - **Custom.** Anything you log each time it happens, such as a nap or a watered plant. A log
+    is a moment, a span from a start to an end, or an amount. A tracker counts from the last
+    log, not from the calendar. Its alerts come so long after the last log, while a span runs
+    too long, or at a time of day, and they keep quiet hours. An alert shows on Today and, if
+    you allow it, as a notification. Alerts work only while the app is open in a tab: an alert
+    while it is closed needs a server, and that needs accounts.
 - **Calendar.** Plan mode shows a week of events and the times given to to-dos. An event opens
   beside the week, where it can be changed or deleted. Activity mode shows when you made and
   changed things in the last 7 days, read from the change log.
@@ -50,16 +61,27 @@ surf day sat` (uses a checklist) and `/start a few words` (starts the timer on a
   day (to-dos done, habits, events), so you do not have to list it.
 - **Notes.** A Markdown editor. A note can hold to-dos (real to-dos, which also show in Tasks)
   and link to any other item.
-- **Saved.** Links, articles, videos and other media, with a status and your own notes.
+- **Media.** Links, articles, videos and other media, with a status and your own notes.
 - **Tags.** Every tag with its items in each area. A tag can be renamed, joined with another,
   or deleted.
 - **People.** `@sam` in anything you add is a mention. Each person has a page that lists every
   item that mentions them. A mention is not a share: every item shows one label, "Private, only
   you", and the Shared screen lists what is shared (nothing, until accounts exist).
-- **Export.** Every item as a Markdown file in one zip, or the whole database as one file.
+- **Sharing, as it is stored and shown.** A share is with one person. It is of one item, of an
+  item with what is in it (a project with its steps), or of a whole space. The other side can
+  edit or only read. It goes one of two ways: you share with a person, or a person shares with
+  you. The label on an item, the Shared screen and the Spaces screen say all of this. No screen
+  makes a share yet, and "read only" is not enforced yet: both need accounts.
+- **Spaces.** You can keep more than one space, such as Personal and Work. Each has its own
+  to-dos and habits, projects, checklists, grocery list, calendar, journal, notes, saved items,
+  inbox and tags. The sidebar names the space that is open and opens another; the Spaces screen
+  adds, renames and deletes them. People are the same in every space, and each space has its own
+  Shared screen. The timer is one for all spaces: it goes on when you open another space.
+- **Export.** Every item as a Markdown file in one zip, or the whole database as one file. With
+  more than one space, each space is a folder in the zip.
 
 Not built yet: photos in the journal, an installable offline app, accounts, sync and real
-sharing. Without a server the app cannot read a web page, so a
+sharing, and moving an item from one space to another. Without a server the app cannot read a web page, so a
 clip's name and price are typed, and a recipe's ingredients come from your own text.
 
 ## Commands
@@ -83,6 +105,11 @@ sample data again.
   write path (`tx.ts`), migrations, live queries (`live.svelte.ts`) and the sample data.
 - `src/lib/data/`: the questions and changes for each area, and `markdown.ts`, which turns every
   kind of item into Markdown.
+- Spaces: the table of items is `all_items`, and `items` is a view of it that holds only the
+  space that is open (migration `0008_spaces.sql`). So a question that reads `items` stays in
+  that space with no rule of its own, and only `src/lib/data/spaces.ts`, the export and the timer
+  read `all_items`. Rows are written through `src/lib/db/tx.ts`, which puts a new item in the
+  open space.
 - `src/lib/bar/`: the bar's parser (`parse.ts`, a pure function) and its component.
 - `src/lib/timer/`: the rules of the timer (`core.ts`, pure) and the timer on screen.
 - `src/lib/grocery/`: store sections and the ingredient reader (pure).

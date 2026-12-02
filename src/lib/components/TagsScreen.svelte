@@ -40,7 +40,7 @@
 		{ key: 'event', kind: 'event', label: 'calendar' },
 		{ key: 'note', kind: 'note', label: 'notes' },
 		{ key: 'journal', kind: 'journal', label: 'journal' },
-		{ key: 'saved', kind: 'saved', label: 'saved' }
+		{ key: 'saved', kind: 'saved', label: 'media' }
 	];
 	const ORDER: ItemKind[] = [
 		'project',

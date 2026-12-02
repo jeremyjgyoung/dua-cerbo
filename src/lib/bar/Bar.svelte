@@ -29,11 +29,18 @@
 	import { CHECKLISTS_SQL, readChecklistAsk, type ChecklistAsk } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
 	import { FIND_OPEN_TODO_SQL, FIND_TODO_SQL } from '#lib/data/tasks.js';
+	import { matchTracker, parseLog, waitText } from '#lib/data/tracker-words.js';
+	import {
+		RUNNING_LOG_SQL,
+		TRACKERS_SQL,
+		afterAlert,
+		type TrackerRow
+	} from '#lib/data/trackers.js';
 	import { amountText, parseIngredient } from '#lib/grocery/ingredients.js';
 	import { sectionFor } from '#lib/grocery/sections.js';
 	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
-	import { durationText, shortDay } from '#lib/utils/dates.js';
+	import { clockTime, durationText, shortDay } from '#lib/utils/dates.js';
 	import PersonChip from '#lib/components/PersonChip.svelte';
 	import { itemHref } from '#lib/design/links.js';
 	import { bar } from './state.svelte.js';
@@ -47,12 +54,12 @@
 		/** The dashboard version: mode buttons on top and the preview row always shown. */
 		full?: boolean;
 		/** What the bar is set to on this screen while it is empty. */
-		home?: ItemKind | 'search' | 'person' | 'tag';
+		home?: ItemKind | 'search' | 'person' | 'tag' | 'log';
 		/** On a project's screen: the project that a new to-do goes into unless it names another. */
 		into?: { id: string; title: string };
 	} = $props();
 
-	type ModeId = ItemKind | 'search' | 'tag' | 'person';
+	type ModeId = ItemKind | 'search' | 'tag' | 'person' | 'log';
 	const MODES: { id: ModeId; label: string; area: AreaId }[] = [
 		{ id: 'search', label: 'search', area: 'today' },
 		...COMMAND_KINDS.filter((k) => k.button !== false).map((k) => ({
@@ -60,6 +67,8 @@
 			label: k.command!,
 			area: k.area
 		})),
+		// "/log" adds no item: it writes down one time of a tracker.
+		{ id: 'log', label: '/log', area: 'trackers' },
 		{ id: 'tag', label: '#tag', area: 'tags' },
 		{ id: 'person', label: '@person', area: 'people' }
 	];
@@ -76,6 +85,8 @@
 				return 'person';
 			case 'search':
 				return 'search';
+			case 'log':
+				return 'log';
 			case 'start':
 			case 'menu':
 				return null;
@@ -87,7 +98,7 @@
 	const area = $derived<AreaId>(
 		MODES.find((m) => m.id === active)?.area ??
 			(parsed.mode === 'start'
-				? 'tasks'
+				? 'trackers'
 				: active && ITEM_KINDS.includes(active as ItemKind)
 					? kindOf(active as ItemKind).area
 					: 'today')
@@ -99,6 +110,7 @@
 		if (active === 'search') return 'searching';
 		if (active === 'tag') return 'finding a tag';
 		if (active === 'person') return 'finding a person';
+		if (active === 'log') return 'logging';
 		if (active === 'todo' && into && !parsed.project)
 			return `adding to ${into.title.toLowerCase()}`;
 		return kindOf(active as ItemKind).modeLabel!;
@@ -118,7 +130,9 @@
 					grocery: '/grocery oat milk x2',
 					buy: '/buy rain jacket $129',
 					project: '/project Name of the project',
-					checklist: '/checklist name of the list, then a day'
+					checklist: '/checklist name of the list, then a day',
+					tracker: '/track water the monstera every 7 days',
+					log: '/log watered the ferns, or /log nap 12:50 to 14:25'
 				}[home]
 	);
 
@@ -133,6 +147,15 @@
 	let project = $state.raw<{ id: string; title: string } | null>(null);
 	/** What the words after "/checklist" ask for: use a checklist, make one, or neither yet. */
 	let ask = $state.raw<ChecklistAsk<{ id: string; title: string; things: number }> | null>(null);
+	/** The tracker that the words after "/log" point at, and its span that is running, if one is. */
+	let logTarget = $state.raw<{
+		tracker: TrackerRow;
+		running: { id: string; started_at: number } | null;
+	} | null>(null);
+	/** What was typed after "/log": the words that name the tracker, and the times. */
+	const logAsk = $derived(
+		parsed.mode === 'log' ? parseLog(parsed.query, clock.today, clock.now) : null
+	);
 
 	$effect(() => {
 		const p = parsed;
@@ -164,6 +187,21 @@
 					p.project,
 					await db().query<{ id: string; title: string }>(PROJECT_CHOICES_SQL)
 				);
+			}
+			let target: typeof logTarget = null;
+			if (p.mode === 'log') {
+				const words = parseLog(p.query, clock.today, Date.now()).query;
+				const trackers = await db().query<TrackerRow>(TRACKERS_SQL);
+				const tracker = matchTracker(
+					words,
+					trackers.filter((t) => !t.stopped_at)
+				);
+				if (tracker) {
+					const running = await db().query<{ id: string; started_at: number }>(RUNNING_LOG_SQL, [
+						tracker.id
+					]);
+					target = { tracker, running: running[0] ?? null };
+				}
 			}
 			let list: typeof ask = null;
 			if (p.mode === 'add' && p.kind!.kind === 'checklist' && p.plain) {
@@ -202,6 +240,7 @@
 			parent = above;
 			project = named;
 			ask = list;
+			logTarget = target;
 		})().catch(() => {});
 		return () => {
 			dead = true;
@@ -250,6 +289,7 @@
 		if (id === 'search') set(body);
 		else if (id === 'tag') set('#');
 		else if (id === 'person') set('@');
+		else if (id === 'log') set(`/log ${body}`);
 		else set(`${kindOf(id).command} ${body}`);
 	}
 
@@ -266,7 +306,41 @@
 			const todo = parent;
 			if (!todo) return;
 			await timer.start(todo.id);
-			bar.note = { text: `the timer is running on: ${todo.title}`, area: 'tasks' };
+			bar.note = { text: `the timer is running on: ${todo.title}`, area: 'trackers' };
+			bar.text = '';
+			return;
+		}
+		if (p.mode === 'log') {
+			// The words point at a tracker, and Enter writes down one time of it.
+			const hit = logTarget;
+			if (!hit) return;
+			const t = hit.tracker;
+			const typed = parseLog(p.query, clock.today, Date.now());
+			let text: string;
+			if (t.log_kind === 'span') {
+				if (typed.start !== null && typed.end !== null) {
+					await actions.logTracker(t.id, { start: typed.start, end: typed.end });
+					text = `logged ${t.title}: ${clockTime(typed.start)} to ${clockTime(typed.end)}`;
+				} else if (typed.start !== null && hit.running) {
+					const end = Math.max(typed.start, hit.running.started_at);
+					await actions.updateLog(hit.running.id, t.id, { end });
+					text = `ended ${t.title} at ${clockTime(end)}`;
+				} else if (typed.start !== null) {
+					await actions.logTracker(t.id, { start: typed.start, end: null });
+					text = `started ${t.title} at ${clockTime(typed.start)}`;
+				} else {
+					text = `${await actions.logNow(t.id)} ${t.title}`;
+				}
+			} else {
+				// An amount needs its number. Nothing is logged until one is typed.
+				if (t.log_kind === 'amount' && typed.amount === null) return;
+				await actions.logTracker(t.id, {
+					start: typed.start ?? undefined,
+					amount: t.log_kind === 'amount' ? typed.amount : null
+				});
+				text = `logged ${t.title}${typed.start !== null ? ` at ${clockTime(typed.start)}` : ''}`;
+			}
+			bar.note = { text, area: 'trackers' };
 			bar.text = '';
 			return;
 		}
@@ -338,6 +412,19 @@
 				}
 				return;
 			}
+			if (kind.kind === 'tracker') {
+				await actions.addTracker({
+					title: p.title,
+					tags: p.tags,
+					alerts: p.waitMin ? [afterAlert(p.waitMin, p.waitAt)] : []
+				});
+				bar.note = {
+					text: `added to Trackers: ${p.title}${p.waitMin ? `, alert after ${waitText(p.waitMin)}` : ''}`,
+					area: kind.area
+				};
+				bar.text = '';
+				return;
+			}
 			if (kind.kind === 'project') {
 				const id = await actions.addProject({ title: p.title, tags: p.tags, people: p.people });
 				bar.text = '';
@@ -368,7 +455,7 @@
 			const target = kind.kind === 'todo' && !p.isHabit ? (project ?? into ?? null) : null;
 			await actions.add(target ? { ...item, projectId: target.id } : item);
 			bar.note = {
-				text: `added to ${p.isHabit ? 'Tasks as a habit' : (target?.title ?? kind.where)}: ${p.title}${extra ? ' ' + extra : ''}`,
+				text: `added to ${p.isHabit ? 'Habits' : (target?.title ?? kind.where)}: ${p.title}${extra ? ' ' + extra : ''}`,
 				area: kind.area
 			};
 			bar.text = '';
@@ -446,7 +533,7 @@
 				{:else}
 					<span class="quiet">adds a</span>
 					<span class="chip kind">{parsed.isHabit ? 'habit' : kind.noun}</span>
-					<span class="quiet">to {kind.where}:</span>
+					<span class="quiet">to {parsed.isHabit ? 'Habits' : kind.where}:</span>
 					{#if clip}
 						{#if clip.name}<span class="chip">{clip.name}</span>{/if}
 						{#if clip.price}
@@ -527,6 +614,15 @@
 				{:else if noTime}
 					<span class="chip dashed">no time yet</span>
 				{/if}
+				{#if kind.kind === 'tracker'}
+					{#if parsed.waitMin}
+						<span class="chip time">
+							alert after {waitText(parsed.waitMin)}{parsed.waitAt ? ` at ${parsed.waitAt}` : ''}
+						</span>
+					{:else}
+						<span class="chip dashed">no alert yet: add "every 3 days"</span>
+					{/if}
+				{/if}
 				<span class="end quiet">↵ to add</span>
 			{:else if parsed.mode === 'start'}
 				{#if parent}
@@ -536,6 +632,39 @@
 				{:else}
 					<span class="quiet">
 						{parsed.query ? `no to-do is called "${parsed.query}"` : 'type a few words of a to-do'}
+					</span>
+				{/if}
+			{:else if parsed.mode === 'log'}
+				{#if logTarget}
+					{@const t = logTarget.tracker}
+					<span class="quiet">
+						{t.log_kind !== 'span' || (logAsk?.start && logAsk.end)
+							? 'logs'
+							: logTarget.running
+								? 'ends'
+								: 'starts'}
+					</span>
+					<span class="chip trackers">{t.title}</span>
+					{#if t.log_kind === 'amount'}
+						{#if logAsk?.amount !== null && logAsk?.amount !== undefined}
+							<span class="chip">{logAsk.amount}{t.unit ? ` ${t.unit}` : ''}</span>
+						{:else}
+							<span class="chip dashed">type how much</span>
+						{/if}
+					{/if}
+					{#if logAsk?.start && logAsk.end && t.log_kind === 'span'}
+						<span class="chip time">{clockTime(logAsk.start)} to {clockTime(logAsk.end)}</span>
+					{:else if logAsk?.start}
+						<span class="chip time">at {clockTime(logAsk.start)}</span>
+					{:else}
+						<span class="chip time">now</span>
+					{/if}
+					<span class="end quiet">↵ to log</span>
+				{:else}
+					<span class="quiet">
+						{logAsk?.query
+							? `no tracker is called "${logAsk.query}"`
+							: 'type a few words of a tracker, and a time if it was not now'}
 					</span>
 				{/if}
 			{:else if parsed.mode === 'menu'}
@@ -550,7 +679,17 @@
 						{k.command}
 					</button>
 				{/each}
-				<span class="end quiet">short forms: /t /g /b /n /j /e /s /p /c</span>
+				{#if parsed.menuFilter === '/' || '/log'.startsWith(parsed.menuFilter)}
+					<button
+						type="button"
+						class="chip solid"
+						data-area="trackers"
+						onclick={() => set('/log ')}
+					>
+						/log
+					</button>
+				{/if}
+				<span class="end quiet">short forms: /t /g /b /n /j /e /s /p /c /tr /l</span>
 			{:else if parsed.mode === 'tag'}
 				<span class="quiet">
 					{tagHits.length ? `${tagHits.length} found` : 'no tag has this name'}
@@ -780,6 +919,10 @@
 	.chip.tasks {
 		background: var(--tasks-tint);
 		color: var(--tasks-dark);
+	}
+	.chip.trackers {
+		background: var(--trackers-tint);
+		color: var(--trackers-dark);
 	}
 	.chip.time {
 		background: var(--calendar-tint);

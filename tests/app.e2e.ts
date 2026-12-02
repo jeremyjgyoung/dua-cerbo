@@ -88,7 +88,7 @@ test('a person can be renamed', async ({ page }) => {
 });
 
 test('ticking a habit fills today in the tracker and raises the streak', async ({ page }) => {
-	await open(page, '/tasks/habits');
+	await open(page, '/trackers/habits');
 	const walk = page.getByRole('checkbox', { name: 'Done today: Walk 30 min' });
 	await expect(walk).toHaveAttribute('aria-checked', 'false');
 	await expect(page.getByText('7 days').first()).toBeVisible();
@@ -556,7 +556,7 @@ test('the timer tracks time on a to-do, stays on every screen, and survives a re
 	// Pause keeps its place. The Time screen has the same timer, with the day's log.
 	await strip.getByRole('button', { name: 'Pause' }).click();
 	await expect(strip.getByText('paused · focus · block 1 of 4')).toBeVisible();
-	await page.goto('/tasks/time');
+	await page.goto('/trackers/time');
 	await expect(page.getByRole('heading', { level: 1, name: 'Time' })).toBeVisible({
 		timeout: 20_000
 	});
@@ -587,7 +587,7 @@ test('the timer tracks time on a to-do, stays on every screen, and survives a re
 test('a block ends by itself, and tracked time can be found, discarded and taken away', async ({
 	page
 }) => {
-	await open(page, '/tasks/time');
+	await open(page, '/trackers/time');
 	const strip = page.getByRole('region', { name: 'Timer' });
 	const now = page.locator('section', { has: page.getByRole('heading', { name: 'time / now' }) });
 	const log = page.locator('section', {
@@ -749,7 +749,7 @@ test('a note is written, holds a to-do, links to another item, and keeps its tex
 });
 
 test('saved items are filtered by type and change status', async ({ page }) => {
-	await open(page, '/saved');
+	await open(page, '/media');
 	await page
 		.getByRole('group', { name: 'Type' })
 		.getByRole('link', { name: /Videos/ })
@@ -830,7 +830,7 @@ test('an event is changed and deleted, and search shows every hit', async ({ pag
 });
 
 test('a habit gets another name, and the text of a capture can be put right', async ({ page }) => {
-	await open(page, '/tasks/habits');
+	await open(page, '/trackers/habits');
 	await expect(page.getByLabel('Name of the habit')).toBeVisible({ timeout: 20_000 });
 	const was = await page.getByLabel('Name of the habit').inputValue();
 	await page.getByLabel('Name of the habit').fill('Walk in the park');
@@ -887,6 +887,9 @@ test('the export gives a zip of Markdown files and a database file', async ({ pa
 });
 
 test('screens for the eye', async ({ page }, info) => {
+	// It opens every screen in turn. That takes about 20 seconds alone and longer beside the
+	// other tests, so it gets more time than they do.
+	test.setTimeout(120_000);
 	await open(page);
 	await page.screenshot({ path: info.outputPath('today.png'), fullPage: true });
 	await page.goto('/tasks');
@@ -894,7 +897,7 @@ test('screens for the eye', async ({ page }, info) => {
 		timeout: 20_000
 	});
 	await page.screenshot({ path: info.outputPath('tasks.png'), fullPage: true });
-	await page.goto('/tasks/habits');
+	await page.goto('/trackers/habits');
 	await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible({
 		timeout: 20_000
 	});
@@ -935,7 +938,7 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/tasks/buy/new');
 	await expect(page.getByLabel('What is it?')).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('buy-new.png'), fullPage: true });
-	await page.goto('/tasks/time');
+	await page.goto('/trackers/time');
 	await expect(page.getByRole('heading', { level: 1, name: 'Time' })).toBeVisible({
 		timeout: 20_000
 	});
@@ -970,9 +973,9 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/notes/new');
 	await expect(page.getByRole('textbox', { name: 'Note text' })).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('notes-new.png'), fullPage: true });
-	await page.goto('/saved');
+	await page.goto('/media');
 	await expect(page.locator('#s-title')).toBeVisible({ timeout: 20_000 });
-	await page.screenshot({ path: info.outputPath('saved.png'), fullPage: true });
+	await page.screenshot({ path: info.outputPath('media.png'), fullPage: true });
 	await page.goto('/tags');
 	await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible({
 		timeout: 20_000
@@ -984,6 +987,11 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/calendar/activity');
 	await expect(page.locator('.mark').first()).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('activity.png'), fullPage: true });
+	await page.goto('/spaces');
+	await expect(page.getByRole('heading', { level: 1, name: 'Spaces' })).toBeVisible({
+		timeout: 20_000
+	});
+	await page.screenshot({ path: info.outputPath('spaces.png'), fullPage: true });
 	await page.goto('/export');
 	await expect(page.getByRole('button', { name: 'Download the Markdown files' })).toBeVisible({
 		timeout: 20_000
@@ -993,7 +1001,7 @@ test('screens for the eye', async ({ page }, info) => {
 	await page.goto('/');
 	await expect(page.getByRole('navigation', { name: 'Areas' })).toBeVisible({ timeout: 20_000 });
 	await page.screenshot({ path: info.outputPath('today-phone.png'), fullPage: true });
-	await page.goto('/tasks/habits');
+	await page.goto('/trackers/habits');
 	await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible({
 		timeout: 20_000
 	});
@@ -1004,4 +1012,178 @@ test('screens for the eye', async ({ page }, info) => {
 	});
 	await page.screenshot({ path: info.outputPath('grocery-phone.png'), fullPage: true });
 	expect(true).toBe(true);
+});
+
+test('a new space starts empty, keeps what is added to it, and leaves the first one as it was', async ({
+	page
+}) => {
+	await open(page);
+	const today = page.locator('#tasks');
+	const space = (name: string) =>
+		page.getByRole('button', { name: `Space: ${name}. Open another space` });
+	await bar(page).fill('/to-do water the ferns');
+	await bar(page).press('Enter');
+	await expect(today.getByText('water the ferns')).toBeVisible();
+
+	// The sidebar names the space that is open, and leads to a new one.
+	await space('Personal').click();
+	await page.getByRole('link', { name: 'New space' }).click();
+	await expect(page.getByText('1 space · Personal is open')).toBeVisible();
+	await page.getByLabel('Name', { exact: true }).fill('Work');
+	await page.getByRole('button', { name: 'Add and open' }).click();
+
+	// Work is open, on Today, and nothing of Personal is in it.
+	await expect(space('Work')).toBeVisible();
+	await expect(page.getByText('Nothing is planned for today.')).toBeVisible();
+	await expect(today.getByText('water the ferns')).toHaveCount(0);
+	await bar(page).fill('/to-do send the invoice @dana');
+	await bar(page).press('Enter');
+	await expect(today.getByText('send the invoice')).toBeVisible();
+
+	// The space that was open is still open after a reload.
+	await page.reload();
+	await expect(space('Work')).toBeVisible({ timeout: 20_000 });
+	await expect(page.locator('#tasks').getByText('send the invoice')).toBeVisible();
+
+	// What is shared is listed for each space.
+	await page.goto('/shared');
+	await expect(page.getByText('Nothing is shared in Work.')).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByRole('link', { name: 'Person dana, 1 mention' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Open Personal' })).toBeVisible();
+
+	// Back in Personal, everything is as it was, and Work's to-do is not there.
+	await space('Work').click();
+	await page.getByRole('button', { name: /^Personal/ }).click();
+	await expect(space('Personal')).toBeVisible();
+	await expect(page.getByText('Nothing is shared in Personal.')).toBeVisible();
+	await page
+		.getByRole('navigation', { name: 'Areas' })
+		.getByRole('link', { name: /Today/ })
+		.click();
+	await expect(today.getByText('water the ferns')).toBeVisible();
+	await expect(today.getByText('send the invoice')).toHaveCount(0);
+
+	// A space is deleted with what is in it, and the last one cannot be deleted.
+	await page.goto('/spaces');
+	await expect(page.getByText('2 spaces · Personal is open')).toBeVisible({ timeout: 20_000 });
+	page.once('dialog', (dialog) => void dialog.accept());
+	await page.getByRole('button', { name: 'Delete Work' }).click();
+	await expect(page.getByText('1 space · Personal is open')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Delete Personal' })).toBeDisabled();
+});
+
+test('habits and the timer are under Trackers, and an old link still opens them', async ({
+	page
+}) => {
+	await open(page, '/tasks/habits');
+	await expect(page).toHaveURL(/\/trackers\/habits$/);
+	await expect(page.getByRole('heading', { level: 1, name: 'Habits' })).toBeVisible();
+	const areas = page.getByRole('navigation', { name: 'Areas' });
+	await expect(areas.getByRole('link', { name: 'Habits' })).toHaveAttribute('aria-current', 'page');
+
+	// The three kinds of tracker are tabs of one area.
+	const tabs = page.getByRole('navigation', { name: 'Trackers screens' });
+	await tabs.getByRole('link', { name: 'Time' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Time' })).toBeVisible();
+	await expect(page).toHaveURL(/\/trackers\/time$/);
+	await tabs.getByRole('link', { name: 'Custom' }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Custom trackers' })).toBeVisible();
+
+	// Trackers has no screen of its own: its link opens the first kind.
+	await areas.getByRole('link', { name: 'Trackers' }).click();
+	await expect(page).toHaveURL(/\/trackers\/habits$/);
+});
+
+test('a custom tracker counts from the last log, and the bar logs and adds', async ({ page }) => {
+	await open(page, '/trackers/custom');
+	await expect(page.getByRole('heading', { level: 1, name: 'Custom trackers' })).toBeVisible();
+	// At noon: the ferns are a day late, the monstera is due today, the next nap alert is at 12:05.
+	await expect(page.getByText('4 trackers · 2 need you now · next alert 12:05')).toBeVisible();
+	const ferns = page.locator('.line', { hasText: 'Water the ferns' });
+	await expect(ferns.getByText('4 days')).toBeVisible();
+	await expect(ferns.getByText('1 day late')).toBeVisible();
+
+	// One press logs it. The wait starts again from now.
+	await page.getByRole('button', { name: 'Watered: Water the ferns' }).click();
+	await expect(ferns.getByText('0 days')).toBeVisible();
+	await expect(ferns.getByText('1 day late')).toHaveCount(0);
+	await expect(page.getByText('4 trackers · 1 needs you now · next alert 12:05')).toBeVisible();
+
+	// A span starts and ends. The bar finds the tracker from a few words.
+	await bar(page).fill('/log nap');
+	await expect(page.getByText('logging')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('started Naps')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'End nap: Naps' })).toBeVisible();
+	await bar(page).fill('/log nap');
+	await bar(page).press('Enter');
+	await expect(page.getByText('ended Naps')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Start nap: Naps' })).toBeVisible();
+
+	// "/track" adds a tracker with its first alert.
+	await bar(page).fill('/track feeds after 3h #baby');
+	await expect(page.getByText('alert after 3h')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('added to Trackers: feeds, alert after 3h')).toBeVisible();
+	const feeds = page.locator('.line', { hasText: 'feeds' });
+	await expect(feeds.getByText('not logged yet')).toBeVisible();
+
+	// It is all still there after a reload.
+	await page.reload();
+	await expect(page.getByText('5 trackers · 1 needs you now')).toBeVisible({ timeout: 20_000 });
+});
+
+test('alerts that are due are at the top of Today, and "later" puts one off', async ({ page }) => {
+	await open(page);
+	const now = page.locator('#alerts section', { hasText: 'alerts / now' });
+	await expect(now.getByRole('link', { name: 'Water the ferns' })).toBeVisible();
+	await expect(now.getByText('1 day late · every 3 days')).toBeVisible();
+	await expect(now.getByText('due today · every 7 days')).toBeVisible();
+	const next = page.locator('#alerts section', { hasText: 'alerts / next' });
+	await expect(next.getByRole('link', { name: 'Naps' })).toBeVisible();
+	await expect(next.getByText('12:05').first()).toBeVisible();
+
+	await now.getByRole('button', { name: 'Later: Water the monstera' }).click();
+	await expect(now.getByRole('link', { name: 'Water the monstera' })).toHaveCount(0);
+	await now.getByRole('button', { name: 'Watered: Water the ferns' }).click();
+	await expect(now).toHaveCount(0);
+});
+
+test('the new tracker screen starts from a kind of tracker and says when it alerts', async ({
+	page
+}) => {
+	await open(page, '/trackers/custom/new');
+	await page.getByRole('button', { name: 'Watering' }).click();
+	await expect(page.getByLabel('What do you track?')).toHaveValue('Water the plants');
+	await expect(page.getByLabel('BUTTON SAYS')).toHaveValue('Watered');
+	await page.getByLabel('What do you track?').fill('Water the basil');
+
+	// Text that is no length of time is said to be wrong, and nothing can be added.
+	await page.getByLabel('ALERT ME AFTER').fill('soon');
+	await expect(page.getByText('"soon" is not a length of time.')).toBeVisible();
+	await expect(page.getByRole('button', { name: /Add tracker/ })).toBeDisabled();
+	await page.getByLabel('ALERT ME AFTER').fill('2 days');
+	await expect(page.getByText('It alerts 2 days after the last time, at 09:00.')).toBeVisible();
+
+	await page.getByRole('button', { name: /Add tracker/ }).click();
+	await expect(page.getByRole('heading', { level: 1, name: 'Custom trackers' })).toBeVisible();
+	await expect(page.getByLabel('Name of the tracker')).toHaveValue('Water the basil');
+	await expect(page.getByRole('button', { name: 'Watered: Water the basil' })).toBeVisible();
+
+	// The word on the button can be changed, and an empty one brings the plain words back.
+	await page.getByLabel('BUTTON').fill('Gave water');
+	await page.getByLabel('BUTTON').blur();
+	await expect(page.getByRole('button', { name: 'Gave water: Water the basil' })).toBeVisible();
+	await page.getByLabel('BUTTON').fill('');
+	await page.getByLabel('BUTTON').blur();
+	await expect(page.getByRole('button', { name: 'Log it: Water the basil' })).toBeVisible();
+	await expect(page.getByText('2 days after the last time, at 09:00.')).toBeVisible();
+
+	// Its alerts can be changed, and an alert can be added.
+	await page.getByRole('link', { name: 'Change the alerts' }).click();
+	await expect(page.getByText('alerts / water the basil')).toBeVisible();
+	await page.getByLabel('How long after').fill('4 days');
+	await page.getByLabel('How long after').blur();
+	await page.getByRole('link', { name: 'Done' }).click();
+	await expect(page.getByText('4 days after the last time, at 09:00.')).toBeVisible();
 });

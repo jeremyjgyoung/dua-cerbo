@@ -1,4 +1,4 @@
-// Saved media: a note with a source attached. Articles, videos, podcasts, books, images, files and links.
+// Media, the items of kind 'saved': a note with a source attached. Articles, videos, podcasts, books, images, files and links.
 
 import type { Db } from '#lib/db/driver.js';
 import { Tx, type Row } from '#lib/db/tx.js';

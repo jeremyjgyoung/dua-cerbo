@@ -81,7 +81,7 @@
 		event: 'events',
 		note: 'notes',
 		journal: 'journal',
-		saved: 'saved',
+		saved: 'media',
 		capture: 'inbox'
 	};
 	const label = (h: Hit) => h.title || h.body.split('\n')[0] || 'no text';

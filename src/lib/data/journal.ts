@@ -88,6 +88,7 @@ SELECT
 		WHERE i.deleted_at IS NULL AND i.kind = 'saved' AND i.created_at >= ? AND i.created_at < ?) AS saved,
 	(SELECT COALESCE(SUM(s.ended_at - s.started_at), 0) FROM time_sessions s
 		WHERE s.deleted_at IS NULL AND s.kind <> 'break' AND s.ended_at IS NOT NULL
+			AND s.item_id IN (SELECT id FROM items)
 			AND s.started_at >= ? AND s.started_at < ?) AS tracked_ms`;
 
 export function daySummaryParams(day: Day): SqlValue[] {
