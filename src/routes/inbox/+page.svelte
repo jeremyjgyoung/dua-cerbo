@@ -7,12 +7,15 @@
 	import Panel from '#lib/components/Panel.svelte';
 	import { INBOX_SQL, suggestKind, type CaptureRow, type SortKind } from '#lib/data/inbox.js';
 	import { ago } from '#lib/data/overview.js';
+	import { lengthText, recordingOf } from '#lib/data/voice.js';
+	import { db } from '#lib/db/index.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { kindOf } from '#lib/design/kinds.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { shortDay, toDay } from '#lib/utils/dates.js';
+	import { onDestroy } from 'svelte';
 
-	const captures = liveQuery<CaptureRow>(INBOX_SQL, () => [], ['items']);
+	const captures = liveQuery<CaptureRow>(INBOX_SQL, () => [], ['items', 'recordings']);
 
 	const CHOICES: { kind: SortKind; label: string }[] = [
 		{ kind: 'todo', label: 'To-do' },
@@ -49,13 +52,43 @@
 	}
 
 	async function sort(c: CaptureRow, kind: SortKind) {
+		if (playing === c.id) stop();
 		await actions.sortCapture(c.id, kind, clock.today);
 		last = `"${c.title}" is now ${WHERE[kind]}.`;
 	}
 	async function discard(c: CaptureRow) {
+		if (playing === c.id) stop();
 		await actions.deleteItem(c.id);
-		last = `"${c.title}" was discarded.`;
+		last = c.title ? `"${c.title}" was discarded.` : 'The recording was discarded.';
 	}
+
+	// ---- hearing a capture that was spoken ----
+	/** The capture whose recording is playing now. */
+	let playing = $state<string | null>(null);
+	let player: HTMLAudioElement | null = null;
+	let playerUrl: string | null = null;
+
+	function stop() {
+		player?.pause();
+		player = null;
+		if (playerUrl) URL.revokeObjectURL(playerUrl);
+		playerUrl = null;
+		playing = null;
+	}
+	async function hear(c: CaptureRow) {
+		const again = playing === c.id;
+		stop();
+		if (again) return;
+		const rec = await recordingOf(db(), c.id);
+		if (!rec) return;
+		playerUrl = URL.createObjectURL(new Blob([rec.audio as BlobPart], { type: rec.mime }));
+		player = new Audio(playerUrl);
+		player.onended = stop;
+		player.onerror = stop;
+		playing = c.id;
+		await player.play().catch(stop);
+	}
+	onDestroy(stop);
 	const shortOf = (ms: number) => shortDay(toDay(new Date(ms)));
 </script>
 
@@ -76,24 +109,57 @@
 				{@const guess = suggestKind(c.title)}
 				<div class="capture" class:marked={c.id === marked} id={`capture-${c.id}`}>
 					<div class="text">
+						{#if c.heard_ms !== null}
+							<button
+								type="button"
+								class="hear"
+								aria-pressed={playing === c.id}
+								aria-label={playing === c.id
+									? 'Stop the recording'
+									: `Hear the recording${c.title ? ` of "${c.title}"` : ''}`}
+								onclick={() => hear(c)}
+							>
+								{#if playing === c.id}
+									<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+										<path d="M2.5 2.5h7v7h-7z" fill="currentColor" />
+									</svg>
+								{:else}
+									<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12">
+										<path d="M3.5 1.5v9l7-4.5z" fill="currentColor" />
+									</svg>
+								{/if}
+							</button>
+						{/if}
 						<label class="sr-only" for={`ct-${c.id}`}>The text of this capture</label>
 						<input
 							id={`ct-${c.id}`}
 							class="title"
 							type="text"
 							value={c.title}
+							placeholder="No words yet: play it and type them"
 							onblur={(e) => saveText(c, e)}
 							onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
 						/>
-						<span class="when mono">{ago(c.created_at, clock.now, shortOf)}</span>
+						<span class="when mono">
+							{c.heard_ms !== null ? `heard · ${lengthText(c.heard_ms)} · ` : ''}{ago(
+								c.created_at,
+								clock.now,
+								shortOf
+							)}
+						</span>
 					</div>
-					<div class="choices" role="group" aria-label={`What is "${c.title}"?`}>
+					<div
+						class="choices"
+						role="group"
+						aria-label={c.title ? `What is "${c.title}"?` : 'What is this recording?'}
+					>
 						{#each CHOICES as ch (ch.kind)}
 							<button
 								type="button"
 								class="choice"
 								class:suggested={ch.kind === guess}
 								data-area={kindOf(ch.kind).area}
+								disabled={c.title === ''}
 								onclick={() => sort(c, ch.kind)}
 							>
 								<span class="square" aria-hidden="true"
@@ -108,8 +174,8 @@
 			{:else}
 				{#if captures.ready}
 					<p class="empty">
-						The inbox is empty. Type plain text in the bar and press Shift+Enter to capture
-						something without deciding what it is.
+						The inbox is empty. Type plain text in the bar and press Shift+Enter, or hold the talk
+						button and say it, to capture something without deciding what it is.
 					</p>
 				{/if}
 			{/each}
@@ -126,6 +192,15 @@
 					saved item, a time is an event, a first word such as "call" or "buy" is a to-do.
 				</p>
 				<p>A to-do or an event goes to today. You can move it afterwards.</p>
+				<p>
+					A capture that was spoken has a play button. Its recording stays on this device, and only
+					until the capture is sorted or discarded: after that the words are kept and the sound is
+					not.
+				</p>
+				<p>
+					The words come from your browser's own speech recognition. Some browsers, Chrome among
+					them, send the sound to their servers to do this.
+				</p>
 			</div>
 		</Panel>
 	</div>
@@ -149,6 +224,25 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 12px;
+	}
+	.hear {
+		flex: 0 0 36px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		height: 36px;
+		padding: 0;
+		border: 1px solid var(--ink);
+		border-radius: 18px;
+		background: var(--panel);
+		color: var(--ink);
+	}
+	.hear[aria-pressed='true'] {
+		background: var(--ink);
+		color: #ffffff;
+	}
+	.choice:disabled {
+		color: var(--muted);
 	}
 	.title {
 		flex: 1;

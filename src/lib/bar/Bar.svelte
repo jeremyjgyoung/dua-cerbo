@@ -41,8 +41,11 @@
 	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { clockTime, durationText, shortDay } from '#lib/utils/dates.js';
+	import MicIcon from '#lib/components/MicIcon.svelte';
 	import PersonChip from '#lib/components/PersonChip.svelte';
 	import { itemHref } from '#lib/design/links.js';
+	import { voice } from '#lib/voice/voice.svelte.js';
+	import { onDestroy } from 'svelte';
 	import { bar } from './state.svelte.js';
 	import { parseBar } from './parse';
 
@@ -95,15 +98,24 @@
 		}
 	});
 	// A command without a button, such as /project, still colours the bar with its area.
+	// While it listens the bar is the inbox's: that is where what is said goes.
 	const area = $derived<AreaId>(
-		MODES.find((m) => m.id === active)?.area ??
-			(parsed.mode === 'start'
-				? 'trackers'
-				: active && ITEM_KINDS.includes(active as ItemKind)
-					? kindOf(active as ItemKind).area
-					: 'today')
+		voice.on
+			? 'inbox'
+			: (MODES.find((m) => m.id === active)?.area ??
+					(parsed.mode === 'start'
+						? 'trackers'
+						: active && ITEM_KINDS.includes(active as ItemKind)
+							? kindOf(active as ItemKind).area
+							: 'today'))
 	);
 	const modeLabel = $derived.by(() => {
+		if (voice.phase === 'starting') return 'waiting for the microphone';
+		if (voice.phase === 'keeping') return 'keeping it';
+		if (voice.phase === 'listening') {
+			const s = Math.floor(voice.elapsed / 1000);
+			return `listening ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+		}
 		if (parsed.mode === 'menu') return 'add to…';
 		if (parsed.mode === 'start') return 'starting a timer';
 		if (parsed.mode === 'add' && parsed.isHabit) return 'adding a habit';
@@ -293,6 +305,64 @@
 		else set(`${kindOf(id).command} ${body}`);
 	}
 
+	// ---- talking ----
+	// Hold the talk button, or Ctrl+Space, and let go: what was said is kept.
+	// A short press leaves it listening, and the next press keeps it.
+	const HOLD_MS = 400;
+	/** When the press that opened the microphone began. 0: this press did not open it. */
+	let pressAt = 0;
+	let keyAt = 0;
+
+	function talkDown(e: PointerEvent) {
+		if (e.button !== 0) return;
+		if (voice.on) {
+			pressAt = 0;
+			return;
+		}
+		pressAt = Date.now();
+		// The finger may slide off the button while it is held. Letting go still counts.
+		(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+		void voice.start();
+	}
+	function talkUp() {
+		if (pressAt && Date.now() - pressAt >= HOLD_MS) void voice.keep();
+	}
+	function talkClick(e: MouseEvent) {
+		if (e.detail === 0) {
+			// From the keyboard there is no holding: one press starts, the next keeps.
+			void (voice.on ? voice.keep() : voice.start());
+			return;
+		}
+		if (!pressAt) void voice.keep();
+		pressAt = 0;
+	}
+	function windowDown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && voice.on) {
+			e.preventDefault();
+			voice.drop();
+			return;
+		}
+		if (e.code !== 'Space' || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !voice.can)
+			return;
+		e.preventDefault();
+		if (e.repeat) return;
+		if (voice.on) {
+			keyAt = 0;
+			void voice.keep();
+		} else {
+			keyAt = Date.now();
+			void voice.start();
+		}
+	}
+	function windowUp(e: KeyboardEvent) {
+		if (!keyAt || (e.code !== 'Space' && e.key !== 'Control')) return;
+		const held = Date.now() - keyAt >= HOLD_MS;
+		keyAt = 0;
+		if (held) void voice.keep();
+	}
+	// Leaving the screen while it listens keeps what was said: nothing spoken is lost.
+	onDestroy(() => void voice.keep());
+
 	async function onkeydown(e: KeyboardEvent) {
 		if (e.key === 'Escape') {
 			bar.text = '';
@@ -474,7 +544,15 @@
 	}
 </script>
 
-<section class="bar" class:full data-area={area} aria-label="Search and add">
+<svelte:window onkeydown={windowDown} onkeyup={windowUp} />
+
+<section
+	class="bar"
+	class:full
+	class:listening={voice.on}
+	data-area={area}
+	aria-label="Search and add"
+>
 	<div class="modes mono" role="group" aria-label="What the bar is doing">
 		{#each MODES as m (m.id)}
 			<button
@@ -490,25 +568,63 @@
 
 	<div class="field">
 		<span class="mode mono">{modeLabel}</span>
-		<label class="sr-only" for="bar-input">Search everything, or type a slash to add</label>
-		<input
-			id="bar-input"
-			type="text"
-			class="mono"
-			autocomplete="off"
-			autocapitalize="off"
-			spellcheck="false"
-			{placeholder}
-			value={bar.text}
-			oninput={(e) => (bar.text = e.currentTarget.value)}
-			{onkeydown}
-		/>
-		{#if full}<span class="hint mono" aria-hidden="true">↵ enter</span>{/if}
+		{#if voice.on}
+			<p class="heard mono" aria-live="polite">
+				{#if voice.said || voice.hearing}
+					{voice.said}
+					<span class="quiet">{voice.hearing}</span>
+				{:else if voice.phase === 'starting'}
+					<span class="quiet">allow the microphone, and then talk</span>
+				{:else if voice.wordless}
+					<span class="quiet">recording. This browser gives no words, so the sound is kept</span>
+				{:else}
+					<span class="quiet">say it</span>
+				{/if}
+			</p>
+		{:else}
+			<label class="sr-only" for="bar-input">Search everything, or type a slash to add</label>
+			<input
+				id="bar-input"
+				type="text"
+				class="mono"
+				autocomplete="off"
+				autocapitalize="off"
+				spellcheck="false"
+				{placeholder}
+				value={bar.text}
+				oninput={(e) => (bar.text = e.currentTarget.value)}
+				{onkeydown}
+			/>
+		{/if}
+		{#if voice.can}
+			<button
+				type="button"
+				class="talk"
+				aria-pressed={voice.on}
+				aria-label={voice.on ? 'Keep' : 'Talk'}
+				title={voice.on
+					? 'Keep what was said in the inbox'
+					: 'Hold and talk, then let go. Or click to start and click again to keep. Ctrl+Space does the same.'}
+				disabled={voice.phase === 'keeping'}
+				onpointerdown={talkDown}
+				onpointerup={talkUp}
+				onpointercancel={() => (pressAt = 0)}
+				onclick={talkClick}
+			>
+				<MicIcon />{#if full || voice.on}<span>{voice.on ? 'Keep' : 'Talk'}</span>{/if}
+			</button>
+		{/if}
+		{#if full && !voice.on}<span class="hint mono" aria-hidden="true">↵ enter</span>{/if}
 	</div>
 
-	{#if full || parsed.mode !== 'empty' || bar.note}
+	{#if full || parsed.mode !== 'empty' || bar.note || voice.on}
 		<div class="preview mono" aria-live="polite">
-			{#if parsed.mode === 'add'}
+			{#if voice.on}
+				<span class="quiet">let go, or press Keep, and it is kept in the</span>
+				<span class="chip solid" data-area="inbox">inbox</span>
+				<button type="button" class="chip dashed" onclick={() => voice.drop()}>throw away</button>
+				<span class="end quiet">Ctrl+Space keeps · Esc throws away</span>
+			{:else if parsed.mode === 'add'}
 				{@const kind = parsed.kind!}
 				{#if kind.kind === 'checklist'}
 					{#if ask?.do === 'use'}
@@ -753,7 +869,9 @@
 					>
 						/journal
 					</button>
-					<span class="end quiet">⌘K or / from anywhere</span>
+					<span class="end quiet">
+						⌘K or / from anywhere{voice.can ? ' · hold Ctrl+Space to talk' : ''}
+					</span>
 				{/if}
 			{/if}
 		</div>
@@ -818,7 +936,6 @@
 		display: flex;
 		align-items: center;
 		gap: 6px 12px;
-		min-width: 0;
 		padding: 6px 8px 6px 12px;
 	}
 	.full .field {
@@ -837,7 +954,8 @@
 	}
 	input {
 		flex: 1 1 200px;
-		min-width: 0;
+		/* Room to see what is typed. In a narrow one-row bar the mode buttons wrap to give it. */
+		min-width: 160px;
 		min-height: 44px;
 		border: 0;
 		background: transparent;
@@ -861,6 +979,76 @@
 		padding: 0 8px;
 		font-size: 12px;
 		color: var(--muted);
+	}
+	.heard {
+		flex: 1 1 200px;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		margin: 0;
+		padding: 11px 0;
+		font-size: 15px;
+		line-height: 1.5;
+	}
+	.full .heard {
+		padding: 12px 0;
+		font-size: 16px;
+	}
+	.talk {
+		flex: 0 0 auto;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		min-width: 44px;
+		min-height: 40px;
+		padding: 0 12px;
+		border: 1px solid var(--ink);
+		border-radius: var(--radius-s);
+		background: var(--panel);
+		color: var(--ink);
+		font-weight: 600;
+		/* Holding it must not scroll the page or select its word. */
+		touch-action: none;
+		user-select: none;
+	}
+	.talk[aria-pressed='true'] {
+		background: var(--ink);
+		color: #ffffff;
+	}
+	/* In the one-row bar the mode buttons would leave the words a sliver. They come back when it stops. */
+	@media (min-width: 901px) {
+		.bar.listening:not(.full) {
+			grid-template-columns: 1fr;
+			grid-template-areas:
+				'field'
+				'preview';
+		}
+		.bar.listening:not(.full) .modes {
+			display: none;
+		}
+	}
+	.listening .mode::before {
+		content: '';
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		margin-right: 8px;
+		border-radius: 4px;
+		background: currentColor;
+		animation: listening 1s ease-in-out infinite alternate;
+	}
+	@keyframes listening {
+		from {
+			opacity: 0.3;
+		}
+		to {
+			opacity: 1;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.listening .mode::before {
+			animation: none;
+		}
 	}
 
 	.preview {
@@ -962,6 +1150,10 @@
 		}
 		.mode {
 			display: none;
+		}
+		/* The label is the only sign of how long it has listened. */
+		.listening .mode {
+			display: inline;
 		}
 	}
 </style>

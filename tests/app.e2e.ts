@@ -1187,3 +1187,69 @@ test('the new tracker screen starts from a kind of tracker and says when it aler
 	await page.getByRole('link', { name: 'Done' }).click();
 	await expect(page.getByText('4 days after the last time, at 09:00.')).toBeVisible();
 });
+
+test('what is said is kept in the inbox with its recording, and can be thrown away', async ({
+	page
+}) => {
+	// A made-up microphone and made-up speech recognition, so the test does not depend on the
+	// machine's sound or on a speech service. The recorder is the browser's own.
+	await page.addInitScript(() => {
+		navigator.mediaDevices.getUserMedia = () => {
+			const ctx = new AudioContext();
+			const tone = ctx.createOscillator();
+			const out = ctx.createMediaStreamDestination();
+			tone.connect(out);
+			tone.start();
+			return Promise.resolve(out.stream);
+		};
+		type Result = { results: (Array<{ transcript: string }> & { isFinal: boolean })[] };
+		class Recognition {
+			onresult: ((e: Result) => void) | null = null;
+			onerror: (() => void) | null = null;
+			onend: (() => void) | null = null;
+			start() {
+				// One sentence: first as a guess, then for sure.
+				const say = (transcript: string, isFinal: boolean) =>
+					this.onresult?.({ results: [Object.assign([{ transcript }], { isFinal })] });
+				setTimeout(() => say('ask mira', false), 50);
+				setTimeout(() => say('ask Mira about the cabin', true), 200);
+			}
+			stop() {
+				setTimeout(() => this.onend?.(), 10);
+			}
+			abort() {}
+		}
+		Object.assign(window, { SpeechRecognition: Recognition, webkitSpeechRecognition: Recognition });
+	});
+	await open(page, '/inbox');
+	const heard = page.getByRole('region', { name: 'Search and add' }).getByRole('paragraph');
+
+	// A click starts it and leaves it open. Esc throws it away.
+	await page.getByRole('button', { name: 'Talk' }).click();
+	await expect(page.getByText(/^listening \d:\d\d$/)).toBeVisible();
+	await expect(heard).toHaveText('ask Mira about the cabin');
+	await page.keyboard.press('Escape');
+	await expect(page.getByText('thrown away: nothing was kept')).toBeVisible();
+	await expect(page.locator('.capture')).toHaveCount(3);
+
+	// A second click keeps it, with nothing to confirm.
+	await page.getByRole('button', { name: 'Talk' }).click();
+	await expect(heard).toHaveText('ask Mira about the cabin');
+	await page.waitForTimeout(600);
+	await page.getByRole('button', { name: 'Keep' }).click();
+	await expect(page.getByText('kept in the inbox: Ask Mira about the cabin')).toBeVisible();
+
+	const row = page.locator('.capture').first();
+	await expect(row.getByLabel('The text of this capture')).toHaveValue('Ask Mira about the cabin');
+	await expect(
+		row.getByRole('button', { name: 'Hear the recording of "Ask Mira about the cabin"' })
+	).toBeVisible();
+	await expect(row.getByText(/heard · \d+ seconds?/)).toBeVisible();
+
+	// It is sorted as any capture is.
+	await row.getByRole('button', { name: /To-do/ }).click();
+	await expect(
+		page.getByText('"Ask Mira about the cabin" is now a to-do for today.')
+	).toBeVisible();
+	await expect(page.locator('.capture')).toHaveCount(3);
+});

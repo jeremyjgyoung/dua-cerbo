@@ -50,6 +50,7 @@ export async function hasSample(db: Db): Promise<boolean> {
 /** The tables that hold items, in an order that lets each be emptied before the ones it points at. */
 const TABLES = [
 	'change_log',
+	'recordings',
 	'tracker_alerts',
 	'tracker_logs',
 	'trackers',

@@ -14,11 +14,14 @@ export interface CaptureRow {
 	title: string;
 	body: string;
 	created_at: number;
+	/** For a capture that was spoken: how long its recording is. Null for one that was typed. */
+	heard_ms: number | null;
 }
 
 export const INBOX_SQL = `
-SELECT i.id, i.title, i.body, i.created_at
+SELECT i.id, i.title, i.body, i.created_at, r.duration_ms AS heard_ms
 FROM items i
+LEFT JOIN recordings r ON r.item_id = i.id
 WHERE i.kind = 'capture' AND i.deleted_at IS NULL
 ORDER BY i.created_at DESC, i.n DESC`;
 

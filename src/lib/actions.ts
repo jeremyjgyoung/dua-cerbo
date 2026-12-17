@@ -23,6 +23,7 @@ import {
 	type NewRecipe
 } from './data/grocery';
 import { sortCapture, type SortKind } from './data/inbox';
+import { addHeard, type Heard } from './data/voice';
 import { addBuy, updateBuy, type BuyPatch, type NewBuy } from './data/buy';
 import {
 	addChecklist,
@@ -94,8 +95,21 @@ import { db, device } from './db';
 import type { Section } from './grocery/sections';
 import type { Day } from './utils/dates';
 
+/**
+ * Runs one job after the one before it has ended. For a change that first looks for a row
+ * and then adds one: two of them at once would both find nothing and both add.
+ */
+let turn: Promise<unknown> = Promise.resolve();
+function inTurn<T>(job: () => Promise<T>): Promise<T> {
+	const next = turn.then(job, job);
+	turn = next.catch(() => {});
+	return next;
+}
+
 export const actions = {
 	add: (item: NewItem) => addItem(db(), device(), item),
+	/** Keeps what was said as a capture in the inbox, with its recording. */
+	addHeard: (heard: Heard) => addHeard(db(), device(), heard),
 	/** Ticking a to-do that is being timed stops its timer: the timer sees that itself. */
 	setDone: (id: string, done: boolean) => setDone(db(), device(), id, done),
 	updateTodo: (id: string, patch: TodoPatch) => updateTodo(db(), device(), id, patch),
@@ -184,7 +198,8 @@ export const actions = {
 	saveAsChecklist: (todoId: string) => saveAsChecklist(db(), device(), todoId),
 	addBuy: (b: NewBuy) => addBuy(db(), device(), b),
 	updateBuy: (id: string, patch: BuyPatch) => updateBuy(db(), device(), id, patch),
-	addGrocery: (g: NewGrocery) => addGrocery(db(), device(), g),
+	/** Two things of one name become one thing, so an add waits for the add before it. */
+	addGrocery: (g: NewGrocery) => inTurn(() => addGrocery(db(), device(), g)),
 	setGot: (id: string, got: boolean) => setGot(db(), device(), id, got),
 	setSection: (id: string, section: string) => setSection(db(), device(), id, section),
 	removeGrocery: (id: string) => removeGrocery(db(), device(), id),
