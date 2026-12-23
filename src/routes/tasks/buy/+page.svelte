@@ -103,6 +103,8 @@
 	}
 </script>
 
+<svelte:head><title>To buy · Dua Cerbo</title></svelte:head>
+
 <PageHeader
 	kicker={`${open.length} to buy · ${decided.length} decided · ${open.filter((b) => b.due_day).length} with a date`}
 	title="To buy"
@@ -326,7 +328,7 @@
 							</div>
 							<div class="field">
 								<span class="k mono">SHARED</span>
-								<ShareLabel itemId={selected.id} />
+								<ShareLabel itemId={selected.id} title={selected.title} />
 							</div>
 						</div>
 					{/key}

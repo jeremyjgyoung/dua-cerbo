@@ -214,3 +214,110 @@ export async function deleteSpace(db: Db, deviceId: string, id: string): Promise
 	await tx.commit(db);
 	return 'ok';
 }
+
+/** The spaces to choose from, by name. `title` is the name, so the name matchers can read it. */
+export const SPACE_CHOICES_SQL = `
+SELECT id, name AS title, (id = ${OPEN_SPACE}) AS open FROM spaces
+WHERE deleted_at IS NULL ORDER BY position, created_at, id`;
+export interface SpaceChoice {
+	id: string;
+	title: string;
+	open: number;
+}
+
+export interface DeletedSpaceRow {
+	id: string;
+	name: string;
+	deleted_at: number;
+	/** What is still in it, and comes back with it. */
+	items: number;
+}
+
+/** The spaces that were deleted, the last one first. They can be restored. */
+export const DELETED_SPACES_SQL = `
+SELECT s.id, s.name, s.deleted_at,
+	(SELECT COUNT(*) FROM all_items i WHERE i.space_id = s.id AND i.deleted_at IS NULL) AS items
+FROM spaces s
+WHERE s.deleted_at IS NOT NULL
+ORDER BY s.deleted_at DESC, s.id`;
+
+/**
+ * Brings a deleted space back, with everything that was in it. It is not opened.
+ * If another space has taken its name meanwhile, it comes back as "Name (restored)".
+ * Returns the name it has now, or null when there is no such deleted space.
+ */
+export async function restoreSpace(db: Db, deviceId: string, id: string): Promise<string | null> {
+	const gone = await db.query<{ name: string }>(
+		`SELECT name FROM spaces WHERE id = ? AND deleted_at IS NOT NULL`,
+		[id]
+	);
+	if (!gone.length) return null;
+	const live = await db.query<Live>(LIVE_SQL);
+	const taken = (name: string) => live.some((s) => sameName(s.name, name));
+	let name = gone[0].name;
+	for (let n = 1; taken(name); n++) {
+		const mark = n === 1 ? ' (restored)' : ` (restored ${n})`;
+		name = gone[0].name.slice(0, NAME_MAX - mark.length).trim() + mark;
+	}
+	const tx = new Tx(deviceId);
+	const last = Math.max(0, ...live.map((s) => s.position));
+	tx.update('spaces', { id }, { deleted_at: null, name, position: last + 1 }, null, id);
+	await tx.commit(db);
+	return name;
+}
+
+export type MoveResult =
+	| 'ok'
+	/** The item, or the space, is not there. */
+	| 'gone'
+	/** It is in that space already. */
+	| 'same'
+	/** A journal entry is the entry of its day in its space. It stays there. */
+	| 'journal';
+
+/**
+ * Moves an item into another space, with everything under it: the steps of a to-do, the to-dos
+ * written in a note, the to-dos of a project and their steps. Its tags, mentions, history and
+ * tracked time go with it. It leaves what it was under: a step that is moved alone is a to-do
+ * of its own in the other space, and a to-do leaves its project.
+ */
+export async function moveToSpace(
+	db: Db,
+	deviceId: string,
+	itemId: string,
+	spaceId: string
+): Promise<MoveResult> {
+	const found = await db.query<{ kind: string; parent_id: string | null; space_id: string }>(
+		`SELECT kind, parent_id, space_id FROM all_items WHERE id = ? AND deleted_at IS NULL`,
+		[itemId]
+	);
+	const item = found[0];
+	const space = await db.query(`SELECT 1 AS ok FROM spaces WHERE id = ? AND deleted_at IS NULL`, [
+		spaceId
+	]);
+	if (!item || !space.length) return 'gone';
+	if (item.space_id === spaceId) return 'same';
+	if (item.kind === 'journal') return 'journal';
+
+	const under = await db.query<{ id: string }>(
+		`WITH RECURSIVE under (id) AS (
+			SELECT ?
+			UNION SELECT c.id FROM all_items c JOIN under u ON c.parent_id = u.id
+			UNION SELECT t.item_id FROM todos t JOIN under u ON t.project_id = u.id
+		) SELECT id FROM under`,
+		[itemId]
+	);
+	const tx = new Tx(deviceId);
+	for (const { id } of under) tx.update('items', { id }, { space_id: spaceId }, id);
+	if (item.parent_id) tx.update('items', { id: itemId }, { parent_id: null }, itemId);
+	if (item.kind === 'todo') {
+		const todo = await db.query<{ project_id: string | null }>(
+			'SELECT project_id FROM todos WHERE item_id = ?',
+			[itemId]
+		);
+		if (todo[0]?.project_id)
+			tx.update('todos', { item_id: itemId }, { project_id: null, section_id: null }, itemId);
+	}
+	await tx.commit(db);
+	return 'ok';
+}

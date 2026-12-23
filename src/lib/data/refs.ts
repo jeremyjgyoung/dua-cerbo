@@ -6,6 +6,18 @@ import type { Db } from '#lib/db/driver.js';
 import type { Tx } from '#lib/db/tx.js';
 import { newId } from '#lib/utils/ids.js';
 
+/** "#name" and "@name" in a line of text, each at the start of a word. */
+export const TAG_RE = /(^|\s)#([\p{L}\p{N}_-]+)/gu;
+export const PERSON_RE = /(^|\s)@([\p{L}\p{N}_-]+)/gu;
+
+/** A line of text split into its words, its tags and the people it mentions. */
+export function readRefs(text: string): { text: string; tags: string[]; people: string[] } {
+	const tags = [...text.matchAll(TAG_RE)].map((m) => m[2].toLowerCase());
+	const people = [...text.matchAll(PERSON_RE)].map((m) => m[2].toLowerCase());
+	const rest = text.replace(TAG_RE, ' ').replace(PERSON_RE, ' ').replace(/\s+/g, ' ').trim();
+	return { text: rest, tags, people };
+}
+
 const marks = (n: number) => Array.from({ length: n }, () => '?').join(', ');
 
 const unique = (names: string[]) => {
@@ -50,11 +62,15 @@ export async function mentionPeople(
 ): Promise<void> {
 	const wanted = unique(handles);
 	if (wanted.length === 0) return;
-	const found = await db.query<{ id: string; handle: string }>(
-		`SELECT id, handle FROM people WHERE handle IN (${marks(wanted.length)})`,
+	const found = await db.query<{ id: string; handle: string; deleted_at: number | null }>(
+		`SELECT id, handle, deleted_at FROM people WHERE handle IN (${marks(wanted.length)})`,
 		wanted
 	);
 	const byHandle = new Map(found.map((p) => [p.handle.toLowerCase(), p.id]));
+	// A person who was deleted and is mentioned again is in the list again.
+	for (const p of found) {
+		if (p.deleted_at !== null) tx.update('people', { id: p.id }, { deleted_at: null }, null, p.id);
+	}
 	for (const handle of wanted) {
 		let id = byHandle.get(handle.toLowerCase());
 		if (!id) {

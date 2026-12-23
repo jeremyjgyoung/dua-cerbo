@@ -36,6 +36,7 @@ import {
 	getSettings,
 	nextTimerBlock,
 	pauseTimer,
+	putOnTodo,
 	removeSession,
 	restartBlock,
 	resumeTimer,
@@ -368,5 +369,39 @@ describe('the timer', () => {
 
 		const choices = await db.query<TodoChoice>(OPEN_TODOS_FIND_SQL, [likeContains('')]);
 		expect(choices.map((c) => c.title)).toEqual(['Book the dentist']);
+	});
+
+	it('runs on no to-do, and its time is put on a to-do afterwards', async () => {
+		const db = await openTestDb();
+		const a = await todo(db, 'Sort the receipts');
+		expect(await startTimer(db, DEVICE, null, 'stopwatch', T0)).toBe(true);
+		expect(await getCursor(db)).toMatchObject({ itemId: null, mode: 'stopwatch' });
+		expect((await running(db)).item_id).toBeNull();
+		expect((await running(db)).kind).toBe('stopwatch');
+		// Nothing is done or gone, so it is not stopped as a timer whose to-do went away.
+		expect(await stopTimerIfGone(db, DEVICE, T0 + MIN)).toBe(false);
+
+		await pauseTimer(db, DEVICE, T0 + 10 * MIN);
+		await resumeTimer(db, DEVICE, T0 + 20 * MIN);
+		// It is on no to-do, so no to-do has tracked time yet.
+		expect(await db.query<TrackedRow>(TRACKED_SQL)).toEqual([]);
+
+		// While it runs: all of it goes onto the to-do, and the timer is on that to-do from now on.
+		expect(await putOnTodo(db, DEVICE, a)).toBe(2);
+		expect(await getCursor(db)).toMatchObject({ itemId: a });
+		expect((await running(db)).item_id).toBe(a);
+		await stopTimer(db, DEVICE, T0 + 25 * MIN);
+		expect((await tracked(db, a))?.ms).toBe(15 * MIN);
+
+		// After it was stopped: one session at a time.
+		await startTimer(db, DEVICE, null, 'stopwatch', T0 + 30 * MIN);
+		await stopTimer(db, DEVICE, T0 + 34 * MIN);
+		const [free] = await db.query<{ id: string }>(
+			`SELECT id FROM time_sessions WHERE item_id IS NULL AND kind <> 'break'`
+		);
+		expect(await putOnTodo(db, DEVICE, 'no-such-to-do', free.id)).toBe(0);
+		expect(await putOnTodo(db, DEVICE, a, free.id)).toBe(1);
+		expect(await putOnTodo(db, DEVICE, a, free.id)).toBe(0);
+		expect((await tracked(db, a))?.ms).toBe(19 * MIN);
 	});
 });

@@ -189,8 +189,12 @@ const OPEN_TODO_SQL = `
 SELECT 1 AS ok FROM all_items i JOIN todos t ON t.item_id = i.id
 WHERE i.id = ? AND i.deleted_at IS NULL AND t.done_at IS NULL`;
 
-/** True while the to-do is there and not done. Only such a to-do is timed. */
-async function isOpenTodo(db: Db, itemId: string): Promise<boolean> {
+/**
+ * True while the to-do is there and not done. Only such a to-do is timed.
+ * A timer on no to-do (null) has nothing that can be done or gone, so it can always go on.
+ */
+async function isOpenTodo(db: Db, itemId: string | null): Promise<boolean> {
+	if (itemId === null) return true;
 	return (await db.query(OPEN_TODO_SQL, [itemId])).length > 0;
 }
 
@@ -214,11 +218,12 @@ export async function stopTimerIfGone(
  * Starts the timer on a to-do. One timer runs at a time: a timer on another to-do is stopped,
  * and its time is kept. Starting the to-do that is paused goes on where it was, and starting
  * the one that is running changes nothing. Returns false for a to-do that is done or gone.
+ * With null for the to-do, the time is on no to-do: `putOnTodo` gives it one afterwards.
  */
 export async function startTimer(
 	db: Db,
 	deviceId: string,
-	itemId: string,
+	itemId: string | null,
 	mode?: TimerMode,
 	at: number = Date.now()
 ): Promise<boolean> {
@@ -425,4 +430,38 @@ export async function removeSession(db: Db, deviceId: string, id: string): Promi
 	const tx = new Tx(deviceId);
 	tx.update('time_sessions', { id }, { deleted_at: tx.at }, null);
 	await tx.commit(db);
+}
+
+/**
+ * Puts time that was tracked on no to-do onto a to-do: one session, or with no session named,
+ * all of them. If the timer is on no to-do, it is on this one from now on. Breaks stay breaks.
+ * Returns how many sessions were moved.
+ */
+export async function putOnTodo(
+	db: Db,
+	deviceId: string,
+	itemId: string,
+	sessionId?: string
+): Promise<number> {
+	const found = await db.query(
+		`SELECT 1 AS ok FROM all_items i JOIN todos t ON t.item_id = i.id
+		WHERE i.id = ? AND i.deleted_at IS NULL`,
+		[itemId]
+	);
+	if (!found.length) return 0;
+	const free = await db.query<{ id: string; ended_at: number | null }>(
+		`SELECT id, ended_at FROM time_sessions
+		WHERE item_id IS NULL AND kind <> 'break' AND deleted_at IS NULL AND (? IS NULL OR id = ?)`,
+		[sessionId ?? null, sessionId ?? null]
+	);
+	if (!free.length) return 0;
+	const tx = new Tx(deviceId);
+	for (const s of free) tx.update('time_sessions', { id: s.id }, { item_id: itemId }, itemId);
+	const was = await getCursor(db);
+	// The timer follows its time: the session that is running, or all of the time when none is named.
+	const follows = !!was && was.itemId === null && (!sessionId || free.some((s) => !s.ended_at));
+	if (follows)
+		tx.raw(cursorStmt({ ...was, itemId }).sql, cursorStmt({ ...was, itemId }).params, ['meta']);
+	await tx.commit(db);
+	return free.length;
 }

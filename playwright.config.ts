@@ -8,7 +8,9 @@ export default defineConfig({
 	testMatch: '**/*.e2e.{ts,js}',
 	fullyParallel: true,
 	timeout: 30_000,
-	use: { baseURL: 'http://localhost:4173' },
+	// The service worker is off in the tests, but for the one that opens the app offline:
+	// each test has a new browser profile, and would copy every file of the app again.
+	use: { baseURL: 'http://localhost:4173', serviceWorkers: 'block' },
 	projects: [
 		{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: size } },
 		// Safari is the weak point for data stored in the browser, so the tests should run there too.

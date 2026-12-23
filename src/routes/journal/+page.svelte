@@ -15,6 +15,7 @@
 		yearBefore,
 		type EntryRow
 	} from '#lib/data/journal.js';
+	import { photoText } from '#lib/data/photos.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import {
@@ -135,7 +136,7 @@
 				{#each entries.rows as e (e.id)}
 					<a href={dayHref(e.day)} aria-current={e.day === selected ? 'true' : undefined}>
 						<span class="when mono">{e.day === today ? 'Today' : shortDay(e.day)}</span>
-						<span class="serif line">{firstLine(e.body)}</span>
+						<span class="serif line">{firstLine(e.body) || photoText(e.photos)}</span>
 					</a>
 				{:else}
 					{#if entries.ready}<p class="empty">

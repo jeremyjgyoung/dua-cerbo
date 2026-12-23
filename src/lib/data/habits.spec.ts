@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { openTestDb } from '#lib/db/test-db.js';
+import { addItem } from './add';
 import {
+	changeRepeat,
 	dayStates,
+	daysOfRepeat,
 	isDue,
 	longestStreak,
+	readEarlier,
+	repeatFromDays,
 	repeatFromWords,
 	repeatText,
 	streak,
@@ -81,5 +87,82 @@ describe('dayStates', () => {
 			'open',
 			'later'
 		]);
+	});
+});
+
+describe('a rule that is changed', () => {
+	const DEVICE = 'test-device';
+	// Monday 16 November 2026 to Friday 20 November 2026.
+	const MON = '2026-11-16';
+	const FRI = '2026-11-20';
+
+	it('is written in its shortest form from the days it is due on', () => {
+		expect(repeatFromDays([1, 2, 3, 4, 5, 6, 7])).toBe('daily');
+		expect(repeatFromDays([5, 1, 3, 2, 4])).toBe('weekdays');
+		expect(repeatFromDays([3, 1, 3])).toBe('weekly:1,3');
+		expect(repeatFromDays([])).toBeNull();
+		expect(daysOfRepeat('weekdays')).toEqual([1, 2, 3, 4, 5]);
+		expect(daysOfRepeat('weekly:2,6')).toEqual([2, 6]);
+	});
+
+	it('leaves the days before the change as they were', async () => {
+		const db = await openTestDb();
+		const id = await addItem(db, DEVICE, {
+			kind: 'todo',
+			title: 'Stretch',
+			repeat: 'daily',
+			day: MON,
+			at: new Date(2026, 10, 16, 8).getTime()
+		});
+		const records = new Map<string, Record>([
+			[MON, 'done'],
+			['2026-11-17', 'done']
+		]);
+		const rule = async () =>
+			(
+				await db.query<{ repeat: string; repeat_before: string | null }>(
+					'SELECT repeat, repeat_before FROM todos WHERE item_id = ?',
+					[id]
+				)
+			)[0];
+		const pattern = async (today: string) => {
+			const r = await rule();
+			return dayStates(r.repeat, MON, MON, today, records, today, readEarlier(r.repeat_before))
+				.map((s) => s.state[0])
+				.join('');
+		};
+		expect(await pattern(FRI)).toBe('ddmmo');
+
+		// From Friday on it is due on Mondays only. Wednesday and Thursday stay missed, as they were.
+		expect(await changeRepeat(db, DEVICE, id, 'weekly:1', FRI)).toBe(true);
+		expect(await changeRepeat(db, DEVICE, id, 'weekly:1', FRI)).toBe(false);
+		expect(await pattern(FRI)).toBe('ddmmn');
+		expect(readEarlier((await rule()).repeat_before)).toEqual([
+			{ until: '2026-11-19', repeat: 'daily' }
+		]);
+
+		// Changed again on the same day: the rule of this morning was in force on no day.
+		expect(await changeRepeat(db, DEVICE, id, 'weekdays', FRI)).toBe(true);
+		expect(await pattern(FRI)).toBe('ddmmo');
+		expect(readEarlier((await rule()).repeat_before)).toEqual([
+			{ until: '2026-11-19', repeat: 'daily' }
+		]);
+
+		// And once more the Monday after: weekdays held from Friday to Sunday.
+		expect(await changeRepeat(db, DEVICE, id, 'weekly:6', '2026-11-23')).toBe(true);
+		expect(readEarlier((await rule()).repeat_before)).toEqual([
+			{ until: '2026-11-19', repeat: 'daily' },
+			{ until: '2026-11-22', repeat: 'weekdays' }
+		]);
+		expect(await pattern('2026-11-23')).toBe('ddmmmnnn');
+		expect(isDue('weekly:6', '2026-11-18', MON, readEarlier((await rule()).repeat_before))).toBe(
+			true
+		);
+	});
+
+	it('is not for a plain to-do', async () => {
+		const db = await openTestDb();
+		const id = await addItem(db, DEVICE, { kind: 'todo', title: 'Call the bank' });
+		expect(await changeRepeat(db, DEVICE, id, 'daily', FRI)).toBe(false);
 	});
 });

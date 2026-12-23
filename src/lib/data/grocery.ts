@@ -14,6 +14,7 @@ import {
 } from '#lib/grocery/sections.js';
 import { newId } from '#lib/utils/ids.js';
 import { movedBy } from '#lib/utils/order.js';
+import { TAGS_COL, tagItem } from './refs';
 
 export interface GroceryRow {
 	id: string;
@@ -27,6 +28,8 @@ export interface GroceryRow {
 	recipes: string | null;
 	/** The amounts it is on the list for, as JSON: one for what was typed, one for each recipe. */
 	parts: string | null;
+	/** Its tags, with a space between them. */
+	tags: string | null;
 }
 
 /**
@@ -51,10 +54,11 @@ function readParts(json: string | null): { amount: number | null; unit: string }
 
 /** Everything on the list and in the basket. Things that were cleared away are not in it. */
 export const GROCERY_SQL = `
-SELECT i.id, i.title, g.amount, g.unit, g.section, g.got_at,
+SELECT i.id, i.title, g.amount, g.unit, g.section, g.got_at, ${TAGS_COL} AS tags,
 	(SELECT group_concat(s.recipe_title, char(10) ORDER BY s.recipe_title) FROM grocery_sources s
 		WHERE s.item_id = i.id AND s.deleted_at IS NULL AND s.recipe_title <> '') AS recipes,
-	(SELECT json_group_array(json_object('amount', s.amount, 'unit', s.unit)) FROM grocery_sources s
+	(SELECT json_group_array(json_object('amount', s.amount, 'unit', s.unit) ORDER BY s.created_at, s.id)
+		FROM grocery_sources s
 		WHERE s.item_id = i.id AND s.deleted_at IS NULL) AS parts
 FROM items i JOIN grocery_items g ON g.item_id = i.id
 WHERE i.deleted_at IS NULL AND i.kind = 'grocery' AND g.cleared_at IS NULL
@@ -66,6 +70,8 @@ export const GROCERY_TABLES = [
 	'grocery_sources',
 	'stores',
 	'store_sections',
+	'item_tags',
+	'tags',
 	'meta'
 ] as const;
 
@@ -270,6 +276,8 @@ export interface NewGrocery {
 	section?: string;
 	/** The recipe that needs it. Without one it was added by hand. */
 	recipe?: { itemId?: string | null; title: string; serves?: number | null };
+	/** Tags for the thing. One that is on the list already keeps the tags it has, and gets these too. */
+	tags?: string[];
 	at?: number;
 }
 
@@ -364,6 +372,7 @@ export async function addGrocery(db: Db, deviceId: string, g: NewGrocery): Promi
 			{ id: newId(at + 1), item_id: id, ...source, created_at: at },
 			null
 		);
+		await tagItem(db, tx, id, g.tags ?? []);
 		await tx.commit(db);
 		return id;
 	}
@@ -407,6 +416,7 @@ export async function addGrocery(db: Db, deviceId: string, g: NewGrocery): Promi
 		null,
 		id
 	);
+	await tagItem(db, tx, id, g.tags ?? []);
 	await tx.commit(db);
 	return id;
 }
@@ -436,10 +446,12 @@ export interface GroceryPatch {
 	amount?: number | null;
 	unit?: string;
 	section?: string;
+	/** The tags it has from now on. They replace the ones it had. */
+	tags?: string[];
 }
 
 /**
- * Changes a thing on the list: its name, its amount, or where it is in the store.
+ * Changes a thing on the list: its name, its amount, its tags, or where it is in the store.
  * The amount that is typed is what the list shows. What recipes need stays as it is, so
  * taking a recipe off later still takes off the right amount.
  */
@@ -479,6 +491,15 @@ export async function updateGrocery(
 		}
 	}
 	tx.update('grocery_items', { item_id: id }, row, null, id);
+	if (patch.tags) {
+		// Take away every tag link, then put back the ones that stay.
+		tx.raw(
+			'UPDATE item_tags SET deleted_at = ? WHERE item_id = ? AND deleted_at IS NULL',
+			[tx.at, id],
+			['item_tags']
+		);
+		await tagItem(db, tx, id, patch.tags);
+	}
 	if (tx.stmts.length === 0) return;
 	await tx.commit(db);
 }

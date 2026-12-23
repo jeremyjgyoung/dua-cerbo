@@ -222,7 +222,10 @@
 							</div>
 						{/if}
 						<div class="field">
-							<span class="name mono">SHARED</span><ShareLabel itemId={note.id} />
+							<span class="name mono">SHARED</span><ShareLabel
+								itemId={note.id}
+								title={note.title}
+							/>
 						</div>
 						<div class="field">
 							<span class="name mono">MADE</span><span>{longDay(dayOf(note.created_at))}</span>

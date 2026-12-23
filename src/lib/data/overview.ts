@@ -2,6 +2,7 @@
 // that do not have their own screen yet.
 
 import type { ItemKind } from '#lib/design/kinds.js';
+import { HAS_ENTRY } from './journal';
 import { PEOPLE_COL, TAGS_COL } from './refs';
 
 /** One row with a count for each sidebar number. */
@@ -64,12 +65,12 @@ WHERE i.deleted_at IS NULL AND j.day = ?`;
 export const JOURNAL_BEFORE_SQL = `
 SELECT i.id, j.day, i.body, i.updated_at, ${TAGS_COL} AS tags
 FROM items i JOIN journals j ON j.item_id = i.id
-WHERE i.deleted_at IS NULL AND j.day < ? AND i.body <> ''
+WHERE i.deleted_at IS NULL AND j.day < ? AND ${HAS_ENTRY}
 ORDER BY j.day DESC LIMIT 1`;
 
 export const JOURNAL_COUNT_SQL = `
 SELECT COUNT(*) AS n FROM items i JOIN journals j ON j.item_id = i.id
-WHERE i.deleted_at IS NULL AND i.body <> '' AND j.day >= ? AND j.day <= ?`;
+WHERE i.deleted_at IS NULL AND ${HAS_ENTRY} AND j.day >= ? AND j.day <= ?`;
 
 export interface NoteRow {
 	id: string;

@@ -88,9 +88,21 @@ LEFT JOIN trackers tk ON tk.item_id = i.id
 WHERE i.deleted_at IS NULL AND i.space_id = ?
 ORDER BY i.created_at, i.n`;
 
+/** The photos of the journal of one space, the oldest day first. */
+const PHOTOS_SQL = `
+SELECT j.day, p.mime, p.bytes
+FROM journal_photos p
+JOIN journals j ON j.item_id = p.item_id
+JOIN all_items i ON i.id = p.item_id
+WHERE i.deleted_at IS NULL AND i.space_id = ?
+ORDER BY j.day, p.created_at, p.id`;
+
 export interface ExportFile {
 	path: string;
+	/** The text of a Markdown file. Empty for a file that is not text. */
 	text: string;
+	/** For a file that is not text, such as a photo of the journal. */
+	bytes?: Uint8Array;
 }
 
 /** A file name made from a title: lower case, words joined by "-". */
@@ -251,12 +263,25 @@ export async function buildExport(db: Db): Promise<ExportFile[]> {
 	const used = new Set<string>();
 	for (const s of spaces) {
 		const files = exportFiles(await db.query<ExportRow>(EXPORT_SQL, [s.id]));
+		// The photos of the journal go beside its entries, and each entry links to its own.
+		const photos = await db.query<{ day: string; mime: string; bytes: Uint8Array }>(PHOTOS_SQL, [
+			s.id
+		]);
+		const counts = new Map<string, number>();
+		for (const p of photos) {
+			const n = (counts.get(p.day) ?? 0) + 1;
+			counts.set(p.day, n);
+			const name = `${p.day}-${n}.${p.mime === 'image/png' ? 'png' : 'jpg'}`;
+			files.push({ path: `journal/photos/${name}`, text: '', bytes: p.bytes });
+			const entry = files.find((f) => f.path === `journal/${p.day}.md`);
+			if (entry) entry.text = `${entry.text.trimEnd()}\n\n![Photo ${n}](photos/${name})\n`;
+		}
 		if (spaces.length === 1) return files;
 		let folder = slug(s.name);
 		// Two spaces whose names make the same folder: add the end of the ID to the second one.
 		if (used.has(folder)) folder = `${folder}-${s.id.slice(-6)}`;
 		used.add(folder);
-		for (const f of files) out.push({ path: `${folder}/${f.path}`, text: f.text });
+		for (const f of files) out.push({ ...f, path: `${folder}/${f.path}` });
 	}
 	return out;
 }
@@ -265,6 +290,6 @@ export async function buildExport(db: Db): Promise<ExportFile[]> {
 export async function zipFiles(files: readonly ExportFile[]): Promise<Uint8Array> {
 	const { strToU8, zipSync } = await import('fflate');
 	const entries: Record<string, Uint8Array> = {};
-	for (const f of files) entries[f.path] = strToU8(f.text);
+	for (const f of files) entries[f.path] = f.bytes ?? strToU8(f.text);
 	return zipSync(entries, { level: 6 });
 }

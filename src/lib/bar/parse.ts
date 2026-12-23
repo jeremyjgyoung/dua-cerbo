@@ -10,15 +10,18 @@
 //   /note, /journal, /event, /save    add to the other areas
 //   /track water the ferns every 3 days   add a tracker, with an alert after each wait
 //   /log watered the ferns            write down one time of a tracker
+//   /space work, /space new garden    open another space, or make one and open it
 //
 // Days are plain words (today, tomorrow, fri) because @ means a person.
 
 import { kindForCommand, type Kind } from '#lib/design/kinds.js';
 import { repeatFromWords, repeatText } from '#lib/data/habits.js';
+import { PERSON_RE as PERSON, TAG_RE as TAG } from '#lib/data/refs.js';
 import { parseTrack } from '#lib/data/tracker-words.js';
 import { addDays, isoWeekday, type Day } from '#lib/utils/dates.js';
 
-export type BarMode = 'empty' | 'search' | 'tag' | 'person' | 'menu' | 'add' | 'start' | 'log';
+export type BarMode =
+	'empty' | 'search' | 'tag' | 'person' | 'menu' | 'add' | 'start' | 'log' | 'space';
 
 export interface Parsed {
 	mode: BarMode;
@@ -26,7 +29,10 @@ export interface Parsed {
 	kind: Kind | null;
 	/** In menu mode: what was typed after the slash, to narrow the choices. */
 	menuFilter: string;
-	/** In search, tag and person mode: the text to look for. In log mode: the words after "/log". */
+	/**
+	 * In search, tag and person mode: the text to look for. In log mode: the words after "/log".
+	 * In space mode: the name of the space, and `make` is true after "/space new".
+	 */
 	query: string;
 	title: string;
 	tags: string[];
@@ -61,8 +67,6 @@ export interface Parsed {
 	words: { duration?: string; time?: string; day?: string; repeat?: string; wait?: string };
 }
 
-const TAG = /(^|\s)#([\p{L}\p{N}_-]+)/gu;
-const PERSON = /(^|\s)@([\p{L}\p{N}_-]+)/gu;
 const DURATION = /(^|\s)(\d{1,3})\s?(min|m|h)(?=\s|$)/i;
 const TIME = /(^|\s)([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/;
 const REPEAT =
@@ -134,6 +138,16 @@ export function parseBar(
 	// "/log watered the ferns" writes down one time of a tracker. It adds no item.
 	if (first.toLowerCase() === '/log' || first.toLowerCase() === '/l')
 		return { ...blank('log'), query: t.slice(first.length).trim() };
+	// "/space work" opens another space. "/space new garden" makes one and opens it.
+	if (first.toLowerCase() === '/space' || first.toLowerCase() === '/sp') {
+		const words = t.slice(first.length).trim().replace(/\s+/g, ' ');
+		const fresh = /^new(?:\s+|$)/i.exec(words);
+		return {
+			...blank('space'),
+			query: fresh ? words.slice(fresh[0].length) : words,
+			make: !!fresh
+		};
+	}
 	const kind = kindForCommand(first);
 	if (!kind) return { ...blank('menu'), menuFilter: first.toLowerCase() };
 

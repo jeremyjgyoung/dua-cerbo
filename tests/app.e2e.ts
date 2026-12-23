@@ -1253,3 +1253,320 @@ test('what is said is kept in the inbox with its recording, and can be thrown aw
 	).toBeVisible();
 	await expect(page.locator('.capture')).toHaveCount(3);
 });
+
+// A made-up microphone, and speech recognition that hears the given sentences, one for each
+// time the microphone is opened.
+async function hears(page: Page, sentences: string[]) {
+	await page.addInitScript((said: string[]) => {
+		navigator.mediaDevices.getUserMedia = () => {
+			const ctx = new AudioContext();
+			const tone = ctx.createOscillator();
+			const out = ctx.createMediaStreamDestination();
+			tone.connect(out);
+			tone.start();
+			return Promise.resolve(out.stream);
+		};
+		type Result = { results: (Array<{ transcript: string }> & { isFinal: boolean })[] };
+		let turn = 0;
+		class Recognition {
+			onresult: ((e: Result) => void) | null = null;
+			onerror: (() => void) | null = null;
+			onend: (() => void) | null = null;
+			start() {
+				const transcript = said[Math.min(turn++, said.length - 1)];
+				setTimeout(
+					() => this.onresult?.({ results: [Object.assign([{ transcript }], { isFinal: true })] }),
+					50
+				);
+			}
+			stop() {
+				setTimeout(() => this.onend?.(), 10);
+			}
+			abort() {}
+		}
+		Object.assign(window, { SpeechRecognition: Recognition, webkitSpeechRecognition: Recognition });
+	}, sentences);
+}
+
+test('a kind that is said does what the same words typed would do', async ({ page }) => {
+	await hears(page, [
+		'Slash note Make sure to eat the leftovers hashtag food',
+		'to do call the bank tomorrow at 9:30 a.m. hashtag money',
+		'slash log the cat sat on the mat'
+	]);
+	await open(page, '/inbox');
+	const heard = page.getByRole('region', { name: 'Search and add' }).getByRole('paragraph');
+	const say = async (words: string) => {
+		await page.getByRole('button', { name: 'Talk' }).click();
+		await expect(heard).toHaveText(words);
+		await page.waitForTimeout(400);
+	};
+
+	// "slash note" and "hashtag food": a note with a tag. The line below says so before it is kept.
+	await say('Slash note Make sure to eat the leftovers hashtag food');
+	await expect(page.getByText('let go, or press Keep, and it adds a')).toBeVisible();
+	await page.getByRole('button', { name: 'Keep' }).click();
+	await expect(
+		page.getByText('added to Notes: Make sure to eat the leftovers #food')
+	).toBeVisible();
+	await expect(page.locator('.capture')).toHaveCount(3);
+
+	// "to do" with no slash, and a day and a time as they are said.
+	await say('to do call the bank tomorrow at 9:30 a.m. hashtag money');
+	await page.getByRole('button', { name: 'Keep' }).click();
+	await expect(page.getByText('added to Tasks: Call the bank #money')).toBeVisible();
+	await expect(page.locator('.capture')).toHaveCount(3);
+
+	// A command that cannot be done is not lost: it waits in the inbox with its recording.
+	await say('slash log the cat sat on the mat');
+	await page.getByRole('button', { name: 'Keep' }).click();
+	await expect(page.getByText(/^kept in the inbox, because no tracker matches/)).toBeVisible();
+	const row = page.locator('.capture').first();
+	await expect(row.getByLabel('The text of this capture')).toHaveValue('The cat sat on the mat');
+	await expect(row.getByText(/heard · \d+ seconds?/)).toBeVisible();
+
+	await page.goto('/notes');
+	await expect(page.getByText('Make sure to eat the leftovers').first()).toBeVisible({
+		timeout: 20_000
+	});
+	await page.goto('/tasks');
+	await expect(page.getByText('Call the bank').first()).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText('09:30').first()).toBeVisible();
+});
+
+test('a capture with a tag in its words keeps the tag when it is sorted', async ({ page }) => {
+	await hears(page, ['pick up the leftovers hashtag food']);
+	await open(page, '/inbox');
+	await page.getByRole('button', { name: 'Talk' }).click();
+	await page.waitForTimeout(400);
+	await page.getByRole('button', { name: 'Keep' }).click();
+	await expect(page.getByText('kept in the inbox: Pick up the leftovers #food')).toBeVisible();
+	await page.locator('.capture').first().getByRole('button', { name: /To-do/ }).click();
+	await page.goto('/tags/food');
+	await expect(page.getByText('Pick up the leftovers').first()).toBeVisible({ timeout: 20_000 });
+});
+
+test('two things added at once with the same new tag are both kept', async ({ page }) => {
+	await open(page);
+	// Both are sent before the first is saved: the second must not fail on the tag the first made.
+	await page.evaluate(() => {
+		const input = document.getElementById('bar-input') as HTMLInputElement;
+		for (const text of ['/to-do oil the hinges #shed', '/to-do sweep the floor #shed']) {
+			input.value = text;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		}
+	});
+	const today = page.locator('#tasks');
+	await expect(today.getByText('oil the hinges')).toBeVisible();
+	await expect(today.getByText('sweep the floor')).toBeVisible();
+	await page.goto('/tags/shed');
+	await expect(page.getByText('oil the hinges').first()).toBeVisible({ timeout: 20_000 });
+	await expect(page.getByText('sweep the floor').first()).toBeVisible();
+});
+
+test('every screen names itself in the tab', async ({ page }) => {
+	await open(page, '/journal');
+	await expect(page).toHaveTitle('Journal · Dua Cerbo');
+	// Today had no title of its own, so the tab kept the title of the screen before it.
+	await page
+		.getByRole('navigation', { name: 'Areas' })
+		.getByRole('link', { name: /Today/ })
+		.click();
+	await expect(page).toHaveTitle('Today · Dua Cerbo');
+	await page
+		.getByRole('navigation', { name: 'Areas' })
+		.getByRole('link', { name: /Tasks/ })
+		.first()
+		.click();
+	await expect(page).toHaveTitle('Tasks · Dua Cerbo');
+	await page.goto('/trackers/custom');
+	await expect(page).toHaveTitle('Custom trackers · Dua Cerbo');
+});
+
+test('the bar opens a space, an item moves to another space, and a deleted space comes back', async ({
+	page
+}) => {
+	await open(page);
+	await bar(page).fill('/space new Work');
+	await expect(page.getByText('making a space')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('made the space Work, and opened it')).toBeVisible();
+	await bar(page).fill('/to-do write the roadmap');
+	await bar(page).press('Enter');
+	await expect(page.locator('#tasks').getByText('write the roadmap')).toBeVisible();
+
+	// The to-do moves to the first space, and is gone from this one.
+	await page.goto('/tasks');
+	await page.getByText('write the roadmap').first().click();
+	await page.getByLabel('Move to another space').selectOption({ label: 'Personal' });
+	await expect(page.getByText('moved to the space Personal: write the roadmap')).toBeVisible();
+	await expect(page.getByText('write the roadmap', { exact: true })).toHaveCount(0);
+
+	await bar(page).fill('/space pers');
+	await expect(page.getByText('opens the space')).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('opened the space Personal')).toBeVisible();
+	await expect(page.getByText('write the roadmap').first()).toBeVisible();
+
+	// A deleted space is listed, and comes back with what it holds.
+	await page.goto('/spaces');
+	page.once('dialog', (dialog) => void dialog.accept());
+	await page.getByRole('button', { name: 'Delete Work' }).click();
+	await expect(page.getByRole('button', { name: 'Restore Work' })).toBeVisible();
+	await page.getByRole('button', { name: 'Restore Work' }).click();
+	await expect(page.getByText('Work is back, with nothing in it.')).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Open Work' })).toBeVisible();
+});
+
+test('the timer runs on no to-do, and its time is put on one afterwards', async ({ page }) => {
+	await open(page, '/trackers/time');
+	await page.getByRole('button', { name: 'Start with no to-do' }).click();
+	await expect(page.getByRole('heading', { name: 'No to-do yet' })).toBeVisible();
+	await page.clock.runFor(5 * 60_000);
+	await page.getByRole('main').getByRole('button', { name: 'Stop', exact: true }).click();
+
+	const put = page.getByLabel(/^Put the time from .* on a to-do$/);
+	await expect(put).toBeVisible();
+	const first = await put.locator('option').nth(1).textContent();
+	await put.selectOption({ index: 1 });
+	await expect(put).toHaveCount(0);
+	await expect(page.locator('.log .what').filter({ hasText: first!.trim() }).first()).toBeVisible();
+
+	// "/start" with no words does the same from the bar.
+	await bar(page).fill('/start');
+	await expect(page.getByText('no to-do yet').first()).toBeVisible();
+	await bar(page).press('Enter');
+	await expect(page.getByText('the timer is running, on no to-do yet')).toBeVisible();
+});
+
+test("a habit's rule is changed from today on", async ({ page }) => {
+	await open(page, '/trackers/habits');
+	await page
+		.getByRole('link', { name: /every day/ })
+		.first()
+		.click();
+	const how = page.getByLabel('How often it repeats');
+	await expect(how).toHaveValue('daily');
+	await how.selectOption('weekdays');
+	await expect(page.getByText('The days before keep the rule they had.')).toBeVisible();
+	await how.selectOption('days');
+	await page
+		.getByRole('group', { name: 'The days it is due on' })
+		.getByRole('button', { name: 'Friday' })
+		.click();
+	await expect(page.getByRole('button', { name: 'Friday' })).toHaveAttribute(
+		'aria-pressed',
+		'false'
+	);
+});
+
+test('a person is deleted, and their mentions go with them', async ({ page }) => {
+	await open(page, '/people/sam');
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('Sam');
+	page.once('dialog', (dialog) => {
+		expect(dialog.message()).toContain('Delete Sam from your people?');
+		void dialog.accept();
+	});
+	await page.getByRole('button', { name: 'Delete this person' }).click();
+	await expect(page).toHaveURL(/\/shared$/);
+	await page.goto('/people/sam');
+	await expect(page.getByText('There is no person with this name.')).toBeVisible({
+		timeout: 20_000
+	});
+});
+
+test('a grocery thing has tags, from the bar and from its row', async ({ page }) => {
+	await open(page, '/tasks/grocery');
+	await bar(page).fill('/grocery oat milk x2 #costco');
+	await bar(page).press('Enter');
+	await expect(page.getByText(/added to Grocery: oat milk .* #costco/i)).toBeVisible();
+	const row = page.locator('.row', { hasText: 'Oat milk' });
+	await expect(row.getByText('#costco')).toBeVisible();
+	await row.getByRole('button', { name: 'Change Oat milk' }).click();
+	await page.getByLabel('Tags of Oat milk').fill('#costco #weekly');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(row.getByText('#costco #weekly')).toBeVisible();
+});
+
+test('a day of the journal holds photos, which open large, stay after a reload and can be removed', async ({
+	page
+}) => {
+	await open(page, '/journal?day=2026-01-05');
+	// A day with no entry: the photo makes one.
+	const png = Buffer.from(
+		'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+		'base64'
+	);
+	await page
+		.locator('.photos input[type=file]')
+		.setInputFiles([{ name: 'beach.png', mimeType: 'image/png', buffer: png }]);
+	const photo = page.getByRole('img', { name: /^Photo 1 of / });
+	await expect(photo).toBeVisible();
+	// Under the entry, and as the line of the day in the list of newest entries.
+	await expect(page.getByText('1 photo', { exact: true })).toHaveCount(2);
+
+	await page.getByRole('button', { name: 'Open photo 1' }).click();
+	await expect(page.getByRole('dialog', { name: 'Photo 1, large' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+
+	await page.reload();
+	await expect(page.getByRole('img', { name: /^Photo 1 of / })).toBeVisible({ timeout: 20_000 });
+	// The day is marked as written in the month, though it has no text.
+	await expect(page.getByRole('link', { name: /5 January, has an entry/ })).toBeVisible();
+
+	// A file that is no picture is refused, in words.
+	await page
+		.locator('.photos input[type=file]')
+		.setInputFiles([{ name: 'broken.png', mimeType: 'image/png', buffer: Buffer.from('no') }]);
+	await expect(page.getByText('One file could not be read as a picture')).toBeVisible();
+
+	page.once('dialog', (dialog) => void dialog.accept());
+	await page.getByRole('button', { name: 'Remove photo 1' }).click();
+	await expect(page.getByRole('img', { name: /^Photo 1 of / })).toHaveCount(0);
+});
+
+test.describe('with the service worker', () => {
+	test.use({ serviceWorkers: 'allow' });
+
+	test('the app can be installed, and opens with no connection', async ({ page, context }) => {
+		await open(page);
+		// What a browser needs to offer "Install": a manifest with a name, a start page and icons.
+		const manifest = await page.evaluate(async () => {
+			const link = document.querySelector<HTMLLinkElement>('link[rel=manifest]')!;
+			return (await (await fetch(link.href)).json()) as {
+				name: string;
+				display: string;
+				icons: { src: string; sizes: string }[];
+			};
+		});
+		expect(manifest).toMatchObject({ name: 'Dua Cerbo', display: 'standalone' });
+		expect(manifest.icons.map((i) => i.sizes)).toEqual(
+			expect.arrayContaining(['192x192', '512x512'])
+		);
+		for (const icon of manifest.icons) expect((await page.request.get(icon.src)).ok()).toBe(true);
+
+		await bar(page).fill('/to-do water the plants');
+		await bar(page).press('Enter');
+		await expect(page.locator('#tasks').getByText('water the plants')).toBeVisible();
+
+		// The sidebar says so once the browser holds a copy of every file.
+		await expect(page.getByText('opens with no connection')).toBeVisible({ timeout: 20_000 });
+
+		await context.setOffline(true);
+		await page.reload();
+		await expect(page.getByRole('navigation', { name: 'Areas' })).toBeVisible({ timeout: 20_000 });
+		await expect(page.locator('#tasks').getByText('water the plants')).toBeVisible({
+			timeout: 20_000
+		});
+		// A screen that was never opened while there was a connection, opened by its address.
+		await page.goto('/tasks/grocery');
+		await expect(page.getByRole('heading', { level: 1, name: 'Grocery' })).toBeVisible({
+			timeout: 20_000
+		});
+		await bar(page).fill('/grocery oat milk');
+		await bar(page).press('Enter');
+		await expect(page.locator('.row', { hasText: 'Oat milk' })).toBeVisible();
+	});
+});

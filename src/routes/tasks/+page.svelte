@@ -91,6 +91,8 @@
 	);
 </script>
 
+<svelte:head><title>Tasks · Dua Cerbo</title></svelte:head>
+
 <PageHeader
 	kicker={`${open} open · ${doneToday} done today · ${noTime} without a time${withSteps ? ` · ${withSteps} with steps` : ''}`}
 	title="Tasks"

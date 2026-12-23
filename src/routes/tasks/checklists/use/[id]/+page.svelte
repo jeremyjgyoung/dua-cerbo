@@ -78,6 +78,8 @@
 	);
 </script>
 
+<svelte:head><title>{`${todo?.title ?? 'Checklist in use'} · Dua Cerbo`}</title></svelte:head>
+
 {#if todo}
 	<PageHeader
 		kicker={`checklists / in use · ${doneCount} of ${live.length} done`}

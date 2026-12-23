@@ -17,6 +17,7 @@ import {
 	resumeTimer,
 	setSettings,
 	setTimerMode,
+	putOnTodo,
 	startTimer,
 	stopTimer,
 	stopTimerIfGone,
@@ -70,7 +71,7 @@ async function load(): Promise<void> {
 	if (await run(() => stopTimerIfGone(d, device()))) return;
 	const nextCursor = await getCursor(d);
 	const rows = await d.query<TrackedRow>(TRACKED_SQL);
-	const names = nextCursor
+	const names = nextCursor?.itemId
 		? // The timer goes on when another space is opened, so the to-do is looked for in all of them.
 			await d.query<{ title: string; space_id: string; space: string; here: number }>(
 				`SELECT i.title, i.space_id, s.name AS space, (i.space_id = ${OPEN_SPACE}) AS here
@@ -86,7 +87,7 @@ async function load(): Promise<void> {
 	settings = nextSettings;
 	running = nextRunning;
 	cursor = nextCursor;
-	title = names[0]?.title ?? '';
+	title = names[0]?.title ?? (nextCursor && nextCursor.itemId === null ? 'No to-do yet' : '');
 	elsewhere = names[0] && !names[0].here ? { id: names[0].space_id, name: names[0].space } : null;
 	tracked = new Map(rows.map((r) => [r.item_id, r]));
 	now = Date.now();
@@ -254,6 +255,11 @@ export const timer = {
 	},
 
 	start: (itemId: string, mode?: TimerMode) => run(() => startTimer(db(), device(), itemId, mode)),
+	/** Starts the timer on no to-do. The time can be put on a to-do afterwards. */
+	startFree: (mode?: TimerMode) => run(() => startTimer(db(), device(), null, mode)),
+	/** Puts time that is on no to-do onto a to-do: one session, or all of it. */
+	putOnTodo: (itemId: string, sessionId?: string) =>
+		run(() => putOnTodo(db(), device(), itemId, sessionId)),
 	pause: () => run(() => pauseTimer(db(), device())),
 	resume: () => run(() => resumeTimer(db(), device())),
 	stop: () => run(() => stopTimer(db(), device())),

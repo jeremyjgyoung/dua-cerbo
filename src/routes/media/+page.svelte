@@ -268,7 +268,10 @@
 								</div>
 							{/if}
 							<div class="field">
-								<span class="name mono">SHARED</span><ShareLabel itemId={selected.id} />
+								<span class="name mono">SHARED</span><ShareLabel
+									itemId={selected.id}
+									title={selected.title}
+								/>
 							</div>
 						</div>
 

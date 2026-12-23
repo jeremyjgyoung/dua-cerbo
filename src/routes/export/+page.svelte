@@ -64,7 +64,8 @@
 		try {
 			const files = await buildExport(db());
 			download(await zipFiles(files), `dua-cerbo-${clock.today}.zip`, 'application/zip');
-			message = `${files.length} Markdown files were put in dua-cerbo-${clock.today}.zip.`;
+			const photos = files.filter((f) => f.bytes).length;
+			message = `${files.length - photos} Markdown files${photos ? ` and ${photos === 1 ? '1 photo' : `${photos} photos`}` : ''} were put in dua-cerbo-${clock.today}.zip.`;
 		} catch (err) {
 			message = `The export did not work: ${err instanceof Error ? err.message : String(err)}`;
 		}

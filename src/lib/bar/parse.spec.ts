@@ -162,4 +162,22 @@ describe('dayFromWord', () => {
 		// A longer word that starts the same way is not the command.
 		expect(parseBar('/started', FRI).mode).toBe('menu');
 	});
+
+	it('reads "/space" as opening a space, and "/space new" as making one', () => {
+		expect(parseBar('/space work', FRI)).toMatchObject({
+			mode: 'space',
+			query: 'work',
+			make: false
+		});
+		expect(parseBar('/sp  Side  projects', FRI)).toMatchObject({
+			mode: 'space',
+			query: 'Side projects'
+		});
+		expect(parseBar('/space new Garden', FRI)).toMatchObject({
+			mode: 'space',
+			query: 'Garden',
+			make: true
+		});
+		expect(parseBar('/space', FRI)).toMatchObject({ mode: 'space', query: '' });
+	});
 });

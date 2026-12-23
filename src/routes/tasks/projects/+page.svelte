@@ -71,6 +71,8 @@
 	const percent = (p: ProjectRow) => (p.todos ? Math.round((p.todos_done / p.todos) * 100) : 0);
 </script>
 
+<svelte:head><title>Projects · Dua Cerbo</title></svelte:head>
+
 <PageHeader
 	kicker={`${active.length} active · ${openCount} open to-dos · ${dated} with a date`}
 	title="Projects"

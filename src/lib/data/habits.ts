@@ -17,12 +17,60 @@ export function weeklyDays(repeat: string): number[] {
 	return repeat.startsWith('weekly:') ? repeat.slice(7).split(',').map(Number) : [];
 }
 
-/** Is the habit due on this day? It is never due before its first day. */
-export function isDue(repeat: string, day: Day, start: Day): boolean {
+/** A rule a habit had before, and the last day it was in force. */
+export interface EarlierRule {
+	until: Day;
+	repeat: string;
+}
+
+/** The earlier rules of a habit as they are stored: JSON, the oldest first. */
+export function readEarlier(json: string | null | undefined): EarlierRule[] {
+	if (!json) return [];
+	try {
+		const list = JSON.parse(json) as EarlierRule[];
+		return Array.isArray(list) ? list.filter((r) => r && r.until && r.repeat) : [];
+	} catch {
+		return [];
+	}
+}
+
+/** The rule that was in force on a day: an earlier one up to its last day, else the rule of now. */
+export function ruleOn(repeat: string, day: Day, before: readonly EarlierRule[] = []): string {
+	for (const b of before) if (day <= b.until) return b.repeat;
+	return repeat;
+}
+
+/**
+ * Is the habit due on this day? It is never due before its first day.
+ * A day before the rule was changed is judged by the rule it had then.
+ */
+export function isDue(
+	repeat: string,
+	day: Day,
+	start: Day,
+	before: readonly EarlierRule[] = []
+): boolean {
 	if (day < start) return false;
-	if (repeat === 'daily') return true;
-	if (repeat === 'weekdays') return isoWeekday(day) <= 5;
-	return weeklyDays(repeat).includes(isoWeekday(day));
+	const rule = ruleOn(repeat, day, before);
+	if (rule === 'daily') return true;
+	if (rule === 'weekdays') return isoWeekday(day) <= 5;
+	return weeklyDays(rule).includes(isoWeekday(day));
+}
+
+/** A rule from the weekdays it is due on (1 is Monday), in its shortest form. Null for no days. */
+export function repeatFromDays(days: readonly number[]): string | null {
+	const set = [...new Set(days)].filter((d) => d >= 1 && d <= 7).sort((a, b) => a - b);
+	if (set.length === 0) return null;
+	if (set.length === 7) return 'daily';
+	if (set.join(',') === '1,2,3,4,5') return 'weekdays';
+	return `weekly:${set.join(',')}`;
+}
+
+/** The weekdays a rule is due on (1 is Monday). */
+export function daysOfRepeat(repeat: string): number[] {
+	if (repeat === 'daily') return [1, 2, 3, 4, 5, 6, 7];
+	if (repeat === 'weekdays') return [1, 2, 3, 4, 5];
+	return weeklyDays(repeat);
 }
 
 /**
@@ -59,10 +107,11 @@ export function stateOf(
 	start: Day,
 	day: Day,
 	record: Record | undefined,
-	today: Day
+	today: Day,
+	before: readonly EarlierRule[] = []
 ): DayState {
 	if (day > today) return 'later';
-	if (!isDue(repeat, day, start)) return 'notdue';
+	if (!isDue(repeat, day, start, before)) return 'notdue';
 	if (record === 'done') return 'done';
 	if (record === 'skipped') return 'skipped';
 	return day === today ? 'open' : 'missed';
@@ -75,13 +124,14 @@ export function dayStates(
 	from: Day,
 	to: Day,
 	records: ReadonlyMap<Day, Record>,
-	today: Day
+	today: Day,
+	before: readonly EarlierRule[] = []
 ): { day: Day; state: DayState }[] {
 	const out: { day: Day; state: DayState }[] = [];
 	const n = diffDays(to, from);
 	for (let i = 0; i <= n; i++) {
 		const day = addDays(from, i);
-		out.push({ day, state: stateOf(repeat, start, day, records.get(day), today) });
+		out.push({ day, state: stateOf(repeat, start, day, records.get(day), today, before) });
 	}
 	return out;
 }
@@ -162,4 +212,38 @@ export async function setHabitDay(
 	const tx = new Tx(deviceId, at);
 	tx.upsert('habit_days', { item_id: itemId, day }, { state, at }, itemId);
 	await tx.commit(db);
+}
+
+/**
+ * Gives a habit another repeat rule, from `today` on. The days before today keep the rule
+ * they had: the rule of until now is put away with yesterday as its last day.
+ * Returns false, and changes nothing, when it is no habit or the rule is the one it has.
+ */
+export async function changeRepeat(
+	db: Db,
+	deviceId: string,
+	itemId: string,
+	repeat: string,
+	today: Day
+): Promise<boolean> {
+	const rows = await db.query<{ repeat: string | null; repeat_before: string | null }>(
+		'SELECT repeat, repeat_before FROM todos WHERE item_id = ?',
+		[itemId]
+	);
+	const was = rows[0];
+	if (!was?.repeat || was.repeat === repeat) return false;
+	const yesterday = addDays(today, -1);
+	// A rule that was set today was in force on no day yet, so it leaves no trace.
+	const before = readEarlier(was.repeat_before).filter((r) => r.until < yesterday);
+	const last = readEarlier(was.repeat_before).find((r) => r.until === yesterday);
+	before.push(last ?? { until: yesterday, repeat: was.repeat });
+	const tx = new Tx(deviceId);
+	tx.update(
+		'todos',
+		{ item_id: itemId },
+		{ repeat, repeat_before: JSON.stringify(before) },
+		itemId
+	);
+	await tx.commit(db);
+	return true;
 }

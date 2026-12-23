@@ -192,6 +192,18 @@ describe('a thing on the grocery list', () => {
 		expect((await list(db)).map(line)).toEqual(['Oat milk']);
 	});
 
+	it('has tags: a thing that is added again gets the new ones too, and they can be replaced', async () => {
+		const db = await openTestDb();
+		const id = (await addGrocery(db, DEVICE, { name: 'oat milk', tags: ['costco'] }))!;
+		expect((await list(db))[0].tags).toBe('costco');
+		await addGrocery(db, DEVICE, { name: 'Oat milk', amount: 1, tags: ['weekly'] });
+		expect((await list(db)).map((r) => [r.title, r.tags])).toEqual([['Oat milk', 'costco weekly']]);
+		await updateGrocery(db, DEVICE, id, { tags: ['weekly', 'breakfast'] });
+		expect((await list(db))[0].tags).toBe('breakfast weekly');
+		await updateGrocery(db, DEVICE, id, { tags: [] });
+		expect((await list(db))[0].tags).toBeNull();
+	});
+
 	it('keeps what recipes need when its amount is changed by hand', async () => {
 		const db = await openTestDb();
 		await addRecipe(db, DEVICE, {

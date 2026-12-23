@@ -29,13 +29,17 @@ import {
 	type TagHit
 } from './search';
 import {
+	DELETED_SPACES_SQL,
 	OPEN_SPACE_SQL,
 	SPACES_SQL,
 	addSpace,
 	cleanSpaceName,
 	deleteSpace,
+	moveToSpace,
 	openSpace,
 	renameSpace,
+	restoreSpace,
+	type DeletedSpaceRow,
 	spaceAccess,
 	spaceIsShared,
 	spaceShareText,
@@ -43,7 +47,7 @@ import {
 	type SpaceRow
 } from './spaces';
 import { TAGS_ALL_SQL, deleteTag, renameTag, type TagRow } from './tags';
-import { TODAY_SQL, todayParams, type TodoRow } from './tasks';
+import { TODAY_SQL, addStep, todayParams, type TodoRow } from './tasks';
 import {
 	RUNNING_SQL,
 	SESSIONS_BETWEEN_SQL,
@@ -482,5 +486,78 @@ describe('spaces', () => {
 		await Promise.resolve();
 		expect(asked).toBe(1);
 		off();
+	});
+
+	it('bring a deleted space back with what was in it, under a name that is free', async () => {
+		const { db, personal, work } = await twoSpaces();
+		expect(await deleteSpace(db, DEVICE, personal)).toBe('ok');
+		const gone = await db.query<DeletedSpaceRow>(DELETED_SPACES_SQL);
+		expect(gone.map((s) => [s.id, s.name, s.items])).toEqual([[personal, 'Personal', 3]]);
+
+		expect(await restoreSpace(db, DEVICE, personal)).toBe('Personal');
+		expect(await db.query(DELETED_SPACES_SQL)).toEqual([]);
+		// It is back, and it is not opened.
+		expect((await spacesOf(db)).map((s) => [s.name, s.open, s.items])).toEqual([
+			['Work', 1, 0],
+			['Personal', 0, 3]
+		]);
+		await openSpace(db, personal);
+		expect(await titlesToday(db)).toEqual(['Water the plants']);
+
+		// Its name was taken while it was gone.
+		expect(await deleteSpace(db, DEVICE, work)).toBe('ok');
+		await addSpace(db, DEVICE, 'Work');
+		expect(await restoreSpace(db, DEVICE, work)).toBe('Work (restored)');
+		expect(await restoreSpace(db, DEVICE, work)).toBeNull();
+		expect(await restoreSpace(db, DEVICE, 'no-such-space')).toBeNull();
+	});
+
+	it('move an item to another space with what is under it, and with its tags', async () => {
+		const { db, personal, work } = await twoSpaces();
+		const [todo] = await db.query<TodoRow>(TODAY_SQL, todayParams(TODAY));
+		const step = (await addStep(db, DEVICE, todo.id, 'Fill the can'))!;
+		const project = await addProject(db, DEVICE, { title: 'Garden' });
+		const inProject = await addItem(db, DEVICE, {
+			kind: 'todo',
+			title: 'Buy soil',
+			projectId: project,
+			at: NOW
+		});
+
+		expect(await moveToSpace(db, DEVICE, todo.id, work)).toBe('ok');
+		expect(await moveToSpace(db, DEVICE, todo.id, work)).toBe('same');
+		expect(await moveToSpace(db, DEVICE, todo.id, 'no-such-space')).toBe('gone');
+		expect(await titlesToday(db)).toEqual([]);
+		const where = async (id: string) =>
+			(await db.query<{ space_id: string }>('SELECT space_id FROM all_items WHERE id = ?', [id]))[0]
+				.space_id;
+		expect(await where(step)).toBe(work);
+
+		// A project takes its to-dos with it.
+		expect(await moveToSpace(db, DEVICE, project, work)).toBe('ok');
+		expect(await where(inProject)).toBe(work);
+
+		// The journal entry of a day stays in its space.
+		const [entry] = await db.query<{ id: string }>(`SELECT id FROM items WHERE kind = 'journal'`);
+		expect(await moveToSpace(db, DEVICE, entry.id, work)).toBe('journal');
+
+		await openSpace(db, work);
+		expect(await titlesToday(db)).toEqual(['Water the plants']);
+		const tags = await db.query<TagHit>(TAGS_FIND_SQL, ['%', 9]);
+		expect(tags.map((t) => t.name).sort()).toEqual(['home', 'weekly']);
+
+		// A step that is moved alone leaves the to-do it was under, and a to-do leaves its project.
+		expect(await moveToSpace(db, DEVICE, step, personal)).toBe('ok');
+		expect(await moveToSpace(db, DEVICE, inProject, personal)).toBe('ok');
+		expect(
+			await db.query(
+				`SELECT i.parent_id, t.project_id FROM all_items i JOIN todos t ON t.item_id = i.id
+				WHERE i.id IN (?, ?)`,
+				[step, inProject]
+			)
+		).toEqual([
+			{ parent_id: null, project_id: null },
+			{ parent_id: null, project_id: null }
+		]);
 	});
 });

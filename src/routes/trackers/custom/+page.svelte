@@ -293,6 +293,8 @@
 	}
 </script>
 
+<svelte:head><title>Custom trackers · Dua Cerbo</title></svelte:head>
+
 <PageHeader kicker={summaryText(views)} title="Custom trackers">
 	<a class="btn" data-area="trackers" href={resolve('/trackers/custom/new')}>
 		<PlusIcon />
@@ -538,7 +540,10 @@
 									{/key}
 								</div>
 								<div class="mid">
-									<span class="name mono">SHARED</span><ShareLabel itemId={row.id} />
+									<span class="name mono">SHARED</span><ShareLabel
+										itemId={row.id}
+										title={row.title}
+									/>
 								</div>
 							</div>
 

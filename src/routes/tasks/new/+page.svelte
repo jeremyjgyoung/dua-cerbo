@@ -174,6 +174,8 @@
 	}
 </script>
 
+<svelte:head><title>New to-do · Dua Cerbo</title></svelte:head>
+
 <div class="page" data-area="tasks">
 	<div class="top">
 		<h1 class="mono">TASKS / NEW TO-DO</h1>

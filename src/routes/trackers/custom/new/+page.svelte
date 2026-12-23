@@ -105,6 +105,8 @@
 	}
 </script>
 
+<svelte:head><title>New tracker · Dua Cerbo</title></svelte:head>
+
 <QuietCard
 	area="trackers"
 	crumb="TRACKERS / CUSTOM / NEW TRACKER"

@@ -70,6 +70,8 @@
 	}
 </script>
 
+<svelte:head><title>New clip · Dua Cerbo</title></svelte:head>
+
 <QuietCard
 	crumb="TO BUY / NEW CLIP"
 	backHref={resolve('/tasks/buy')}

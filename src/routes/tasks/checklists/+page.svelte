@@ -142,6 +142,8 @@
 	}
 </script>
 
+<svelte:head><title>Checklists · Dua Cerbo</title></svelte:head>
+
 <PageHeader
 	kicker={`${lists.rows.length} checklists · ${uses.rows.length} in use now · used ${usedAll} times`}
 	title="Checklists"

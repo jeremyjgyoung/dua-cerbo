@@ -10,6 +10,7 @@
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Panel from '#lib/components/Panel.svelte';
 	import PlusIcon from '#lib/components/PlusIcon.svelte';
+	import RepeatPicker from '#lib/components/RepeatPicker.svelte';
 	import ShareLabel from '#lib/components/ShareLabel.svelte';
 	import AreaViews from '#lib/components/AreaViews.svelte';
 	import { habitView, shareDone, windowStates } from '#lib/data/habit-view.js';
@@ -26,6 +27,7 @@
 	import {
 		addDays,
 		clockTime,
+		dateText,
 		durationText,
 		fromMinutes,
 		isoWeekday,
@@ -112,6 +114,11 @@
 			: ''
 	);
 
+	/** Another repeat rule for the habit that is open, from today on. */
+	function setRule(rule: string) {
+		if (selected) void actions.changeRepeat(selected.id, rule, today);
+	}
+
 	function saveTitle(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (selected && value && value !== selected.title)
@@ -129,6 +136,8 @@
 		await goto(resolve('/trackers/habits'), { reset: false });
 	}
 </script>
+
+<svelte:head><title>Habits · Dua Cerbo</title></svelte:head>
 
 <PageHeader
 	kicker={`${habits.length} habits · ${due.length} due today · ${doneCount} done`}
@@ -236,11 +245,18 @@
 						</div>
 
 						<div class="fields">
-							<div>
-								<span class="name mono">REPEATS</span><span>
-									{repeatText(selected.repeat).replace(/^./, (c) => c.toUpperCase())}
-								</span>
+							<div class="mid">
+								<span class="name mono">REPEATS</span>
+								{#key selected.id}
+									<RepeatPicker repeat={selected.repeat} onchange={setRule} />
+								{/key}
 							</div>
+							{#if selected.changed}<div>
+									<span class="name mono"></span><span class="since">
+										{repeatText(selected.repeat).replace(/^./, (c) => c.toUpperCase())} since
+										{dateText(selected.changed)}. The days before keep the rule they had.
+									</span>
+								</div>{/if}
 							{#if selected.time}<div>
 									<span class="name mono">TIME</span><span>{selected.time}</span>
 								</div>{/if}
@@ -255,7 +271,10 @@
 									</span>
 								</div>{/if}
 							<div class="mid">
-								<span class="name mono">SHARED</span><ShareLabel itemId={selected.id} />
+								<span class="name mono">SHARED</span><ShareLabel
+									itemId={selected.id}
+									title={selected.title}
+								/>
 							</div>
 						</div>
 
@@ -491,6 +510,10 @@
 		padding-top: 3px;
 		font-size: 11px;
 		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+	.since {
+		font-size: 13px;
 		color: var(--muted);
 	}
 	.sub {

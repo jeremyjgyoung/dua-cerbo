@@ -4,10 +4,28 @@
 const HEX: string[] = [];
 for (let i = 0; i < 256; i++) HEX.push((i + 0x100).toString(16).slice(1));
 
-/** A UUID version 7: the first 48 bits are the time, so IDs sort by when they were made. */
+let lastNow = -1;
+let last: Uint8Array<ArrayBuffer> | null = null;
+
+/**
+ * A UUID version 7: the first 48 bits are the time, so IDs sort by when they were made.
+ * IDs made within one millisecond count up from the first, so they keep their order too.
+ */
 export function newId(now: number = Date.now()): string {
-	const b = new Uint8Array(16);
-	crypto.getRandomValues(b);
+	let b: Uint8Array<ArrayBuffer>;
+	if (now === lastNow && last) {
+		// The same millisecond as the ID before: one more than it, so the two sort as they were made.
+		b = last.slice();
+		for (let i = 15; i >= 9; i--) {
+			b[i] = (b[i] + 1) & 0xff;
+			if (b[i] !== 0) break;
+		}
+	} else {
+		b = new Uint8Array(16);
+		crypto.getRandomValues(b);
+	}
+	lastNow = now;
+	last = b;
 	b[0] = Math.floor(now / 2 ** 40) & 0xff;
 	b[1] = Math.floor(now / 2 ** 32) & 0xff;
 	b[2] = Math.floor(now / 2 ** 24) & 0xff;

@@ -2,7 +2,7 @@
 // and this device's ID, so components do not pass them around.
 
 import { addItem, type NewItem } from './data/add';
-import { setHabitDay, type Record } from './data/habits';
+import { changeRepeat, setHabitDay, type Record } from './data/habits';
 import {
 	addGrocery,
 	addRecipe,
@@ -47,7 +47,8 @@ import {
 } from './data/checklists';
 import { addLink, removeLink, updateItem, type ItemPatch } from './data/items';
 import { saveJournal } from './data/journal';
-import { updatePerson, type PersonPatch } from './data/people';
+import { addPhoto, clearEntry, removePhoto, type NewPhoto } from './data/photos';
+import { deletePerson, updatePerson, type PersonPatch } from './data/people';
 import { updateMedia, type MediaPatch } from './data/saved';
 import {
 	addProject,
@@ -106,7 +107,7 @@ function inTurn<T>(job: () => Promise<T>): Promise<T> {
 	return next;
 }
 
-export const actions = {
+const each = {
 	add: (item: NewItem) => addItem(db(), device(), item),
 	/** Keeps what was said as a capture in the inbox, with its recording. */
 	addHeard: (heard: Heard) => addHeard(db(), device(), heard),
@@ -140,8 +141,18 @@ export const actions = {
 		return id;
 	},
 	setHabitDay: (id: string, day: Day, state: Record) => setHabitDay(db(), device(), id, day, state),
+	/** Another repeat rule for a habit, from today on. The days before keep the rule they had. */
+	changeRepeat: (id: string, repeat: string, today: Day) =>
+		changeRepeat(db(), device(), id, repeat, today),
 	saveJournal: (day: Day, body: string) => saveJournal(db(), device(), day, body),
+	/** Adds a photo to a day of the journal. The day gets an entry if it has none. */
+	addPhoto: (day: Day, photo: NewPhoto) => addPhoto(db(), device(), day, photo),
+	removePhoto: (id: string) => removePhoto(db(), device(), id),
+	/** Deletes a day's entry: its text and its photos. */
+	clearEntry: (day: Day) => clearEntry(db(), device(), day),
 	updatePerson: (id: string, patch: PersonPatch) => updatePerson(db(), device(), id, patch),
+	/** Takes a person off your list, and their mentions off the items. The items stay. */
+	deletePerson: (id: string) => deletePerson(db(), device(), id),
 	sortCapture: (id: string, kind: SortKind, today: Day) =>
 		sortCapture(db(), device(), id, kind, today),
 	addLink: (fromId: string, toId: string) => addLink(db(), device(), fromId, toId),
@@ -198,8 +209,8 @@ export const actions = {
 	saveAsChecklist: (todoId: string) => saveAsChecklist(db(), device(), todoId),
 	addBuy: (b: NewBuy) => addBuy(db(), device(), b),
 	updateBuy: (id: string, patch: BuyPatch) => updateBuy(db(), device(), id, patch),
-	/** Two things of one name become one thing, so an add waits for the add before it. */
-	addGrocery: (g: NewGrocery) => inTurn(() => addGrocery(db(), device(), g)),
+	/** Two things of one name become one thing, which is one reason every change takes its turn. */
+	addGrocery: (g: NewGrocery) => addGrocery(db(), device(), g),
 	setGot: (id: string, got: boolean) => setGot(db(), device(), id, got),
 	setSection: (id: string, section: string) => setSection(db(), device(), id, section),
 	removeGrocery: (id: string) => removeGrocery(db(), device(), id),
@@ -215,3 +226,21 @@ export const actions = {
 	resetOrder: (storeId: string) => resetOrder(db(), storeId),
 	addStore: (name: string, order: readonly Section[]) => addStore(db(), device(), name, order)
 };
+
+type InTurn<T> = {
+	[K in keyof T]: T[K] extends (...args: infer A) => infer R
+		? (...args: A) => Promise<Awaited<R>>
+		: never;
+};
+
+/**
+ * Every change waits for the change before it. A change that makes a new tag or a new person
+ * first looks whether there is one: two at once would both find none and both make it, and the
+ * second would fail. No action here calls another action, so none waits for itself.
+ */
+export const actions = Object.fromEntries(
+	Object.entries(each).map(([name, fn]) => [
+		name,
+		(...args: unknown[]) => inTurn(() => (fn as (...a: unknown[]) => Promise<unknown>)(...args))
+	])
+) as InTurn<typeof each>;

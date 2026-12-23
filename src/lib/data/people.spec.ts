@@ -13,6 +13,7 @@ import {
 	nameList,
 	roleText,
 	shareText,
+	deletePerson,
 	updatePerson,
 	type MentionRow,
 	type PersonRow,
@@ -93,6 +94,30 @@ describe('people', () => {
 		await updatePerson(db, DEVICE, sam.id, { name: '   ', email: '' });
 		const [last] = await db.query<PersonRow>(PERSON_SQL, ['sam']);
 		expect(last).toMatchObject({ name: 'Samira', email: null });
+	});
+
+	it('deletes a person: the mentions go, the items stay, and a new mention brings them back', async () => {
+		const db = await withMentions();
+		const [sam] = await db.query<PersonRow>(PERSON_SQL, ['sam']);
+		await updatePerson(db, DEVICE, sam.id, { name: 'Samira' });
+		const items = async () =>
+			(await db.query<{ n: number }>('SELECT COUNT(*) AS n FROM items WHERE deleted_at IS NULL'))[0]
+				.n;
+		const before = await items();
+
+		await deletePerson(db, DEVICE, sam.id);
+		expect(await db.query(PERSON_SQL, ['sam'])).toEqual([]);
+		expect(await db.query(MENTIONS_SQL, ['sam'])).toEqual([]);
+		expect(await items()).toBe(before);
+		// The other person of the dinner is still mentioned there.
+		expect((await db.query<MentionRow>(MENTIONS_SQL, ['priya'])).map((m) => m.title)).toEqual([
+			'Dinner'
+		]);
+
+		// Mentioned again: the same person, with the name they had, and only the new mention.
+		await addItem(db, DEVICE, { kind: 'todo', title: 'Send the photos', people: ['sam'] });
+		const [back] = await db.query<PersonRow>(PERSON_SQL, ['sam']);
+		expect(back).toMatchObject({ id: sam.id, name: 'Samira', n: 1 });
 	});
 });
 

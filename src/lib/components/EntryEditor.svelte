@@ -15,8 +15,18 @@
 		type DaySummary,
 		type EntryRow
 	} from '#lib/data/journal.js';
+	import {
+		PHOTOS_SQL,
+		PHOTO_TABLES,
+		photoBytes,
+		photoText,
+		type PhotoRow
+	} from '#lib/data/photos.js';
+	import { db } from '#lib/db/index.js';
 	import { liveQuery } from '#lib/db/live.svelte.js';
+	import { shrink } from '#lib/journal/shrink.js';
 	import { clockTime, longDay, type Day, durationText } from '#lib/utils/dates.js';
+	import { onDestroy } from 'svelte';
 
 	let { day, large = false }: { day: Day; large?: boolean } = $props();
 
@@ -83,18 +93,112 @@
 	});
 	const savedAt = $derived(entry.rows[0] ? clockTime(entry.rows[0].updated_at) : null);
 
-	/** An entry with no text is no entry: the day is no longer marked, and it is in no list. */
+	// ---- the photos of the day ----
+	const photos = liveQuery<PhotoRow>(PHOTOS_SQL, () => [day], PHOTO_TABLES);
+	/** A photo's ID to the address the browser shows it from. Made when the photo is first seen. */
+	let urls = $state.raw<Record<string, string>>({});
+	// Only this component reads it, and `urls` is what the screen follows, so a plain map is enough.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const made = new Map<string, string>();
+	/** The photo that is shown large, or null. */
+	let shown = $state<string | null>(null);
+	let adding = $state(0);
+	let problem = $state('');
+
+	$effect(() => {
+		const rows = photos.rows;
+		const here = new Set(rows.map((p) => p.id));
+		for (const [id, url] of made) {
+			if (here.has(id)) continue;
+			URL.revokeObjectURL(url);
+			made.delete(id);
+		}
+		void (async () => {
+			for (const p of rows) {
+				if (made.has(p.id)) continue;
+				const got = await photoBytes(db(), p.id);
+				if (!got || made.has(p.id)) continue;
+				made.set(p.id, URL.createObjectURL(new Blob([got.bytes as BlobPart], { type: got.mime })));
+			}
+			urls = Object.fromEntries(made);
+		})();
+	});
+	onDestroy(() => {
+		for (const url of made.values()) URL.revokeObjectURL(url);
+	});
+
+	async function addPhotos(files: Iterable<File>) {
+		const pictures = [...files].filter((f) => f.type.startsWith('image/'));
+		if (!pictures.length) return;
+		problem = '';
+		adding += pictures.length;
+		let failed = 0;
+		for (const file of pictures) {
+			const small = await shrink(file);
+			if (!small || !(await actions.addPhoto(day, small))) failed++;
+			adding--;
+		}
+		if (failed) {
+			problem =
+				failed === 1
+					? 'One file could not be read as a picture, so it was not added.'
+					: `${failed} files could not be read as pictures, so they were not added.`;
+		}
+	}
+	function pick(e: Event) {
+		const input = e.currentTarget as HTMLInputElement;
+		void addPhotos(input.files ?? []);
+		input.value = '';
+	}
+	function onpaste(e: ClipboardEvent) {
+		const files = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		if (!files.length) return;
+		e.preventDefault();
+		void addPhotos(files);
+	}
+	function ondrop(e: DragEvent) {
+		if (!e.dataTransfer?.files.length) return;
+		e.preventDefault();
+		void addPhotos(e.dataTransfer.files);
+	}
+	function removePhoto(p: PhotoRow, n: number) {
+		if (!confirm(`Remove photo ${n} from ${longDay(day)}? It is not kept anywhere.`)) return;
+		if (shown === p.id) shown = null;
+		void actions.removePhoto(p.id);
+	}
+
+	function closeOnEsc(e: KeyboardEvent) {
+		if (e.key === 'Escape' && shown) shown = null;
+	}
+
+	const hasEntry = $derived(!!entry.rows[0]?.body || photos.rows.length > 0);
+
+	/** An entry with no text and no photo is no entry: the day is no longer marked, and it is in no list. */
 	async function remove() {
-		if (!confirm(`Delete the entry for ${longDay(day)}? Its text is lost.`)) return;
+		const n = photos.rows.length;
+		const what = n
+			? `Its text and its ${photoText(n).replace(/^1 /, '')} are lost.`
+			: 'Its text is lost.';
+		if (!confirm(`Delete the entry for ${longDay(day)}? ${what}`)) return;
 		if (timer) clearTimeout(timer);
 		timer = null;
 		editing = false;
 		draft = '';
-		await actions.saveJournal(day, '');
+		shown = null;
+		await actions.clearEntry(day);
 	}
 </script>
 
-<div class="entry" class:large>
+<svelte:window onkeydown={closeOnEsc} />
+
+<div
+	class="entry"
+	class:large
+	role="group"
+	aria-label={`The entry for ${longDay(day)}`}
+	ondragover={(e) => e.preventDefault()}
+	{ondrop}
+>
 	<h2 class="serif">{longDay(day)}</h2>
 
 	<div class="facts mono" role="group" aria-label="The day, captured for you">
@@ -116,18 +220,167 @@
 		placeholder="Write about the day"
 		value={draft}
 		{oninput}
-		{onblur}></textarea>
+		{onblur}
+		{onpaste}></textarea>
+
+	<div class="photos" role="group" aria-label="Photos of the day">
+		{#each photos.rows as p, i (p.id)}
+			<div class="photo">
+				<button
+					type="button"
+					class="shot"
+					aria-label={`Open photo ${i + 1}`}
+					onclick={() => (shown = p.id)}
+				>
+					{#if urls[p.id]}
+						<img
+							src={urls[p.id]}
+							alt={`Photo ${i + 1} of ${longDay(day)}`}
+							width={p.width}
+							height={p.height}
+						/>
+					{/if}
+				</button>
+				<button
+					type="button"
+					class="off"
+					aria-label={`Remove photo ${i + 1}`}
+					onclick={() => removePhoto(p, i + 1)}
+				>
+					×
+				</button>
+			</div>
+		{/each}
+		<label class="add mono">
+			<input type="file" accept="image/*" multiple class="sr-only" onchange={pick} />
+			{adding ? `adding ${photoText(adding)}…` : '+ add photos'}
+		</label>
+	</div>
+	{#if problem}<p class="problem" role="alert">{problem}</p>{/if}
 
 	<div class="foot mono">
 		<span>{wordCount(draft)} {wordCount(draft) === 1 ? 'word' : 'words'}</span>
 		<span>{savedAt ? `saved ${savedAt}` : 'saved as you type'}</span>
-		{#if entry.rows[0]?.body}
+		{#if photos.rows.length}<span>{photoText(photos.rows.length)}</span>{/if}
+		{#if hasEntry}
 			<button type="button" class="delete" onclick={remove}>Delete this entry</button>
 		{/if}
 	</div>
 </div>
 
+{#if shown && urls[shown]}
+	{@const n = photos.rows.findIndex((p) => p.id === shown) + 1}
+	<div class="large-photo" role="dialog" aria-modal="true" aria-label={`Photo ${n}, large`}>
+		<button type="button" class="back" aria-label="Close the photo" onclick={() => (shown = null)}
+		></button>
+		<img src={urls[shown]} alt={`Photo ${n} of ${longDay(day)}`} />
+		<button type="button" class="close mono" onclick={() => (shown = null)}>close · esc</button>
+	</div>
+{/if}
+
 <style>
+	.photos {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin-top: 14px;
+	}
+	.photo {
+		position: relative;
+	}
+	.shot {
+		display: block;
+		width: 112px;
+		height: 112px;
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: var(--radius-s);
+		background: var(--neutral-tint);
+		overflow: hidden;
+		cursor: zoom-in;
+	}
+	.large .shot {
+		width: 148px;
+		height: 148px;
+	}
+	.shot img {
+		display: block;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.off {
+		position: absolute;
+		top: 4px;
+		right: 4px;
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: rgb(0 0 0 / 0.55);
+		color: #fff;
+		font-size: 15px;
+		line-height: 1;
+	}
+	.add {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 112px;
+		min-height: 44px;
+		padding: 0 12px;
+		border: 1px dashed var(--line);
+		border-radius: var(--radius-s);
+		font-size: 12px;
+		color: var(--journal-dark);
+		cursor: pointer;
+	}
+	.add:focus-within {
+		outline: 2px solid var(--journal-dark);
+		outline-offset: 2px;
+	}
+	.problem {
+		margin-top: 8px;
+		font-size: 13px;
+		color: var(--journal-dark);
+	}
+	.large-photo {
+		position: fixed;
+		inset: 0;
+		z-index: 50;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 12px;
+		padding: 24px;
+		background: rgb(20 18 14 / 0.86);
+	}
+	.large-photo .back {
+		position: absolute;
+		inset: 0;
+		border: 0;
+		background: none;
+		cursor: zoom-out;
+	}
+	.large-photo img {
+		position: relative;
+		max-width: 100%;
+		max-height: calc(100% - 48px);
+		border-radius: var(--radius-s);
+	}
+	.large-photo .close {
+		position: relative;
+		min-height: 32px;
+		padding: 0 12px;
+		border: 1px solid rgb(255 255 255 / 0.5);
+		border-radius: var(--radius-s);
+		background: none;
+		color: #fff;
+		font-size: 12px;
+	}
+
 	.delete {
 		margin-left: auto;
 		padding: 0;

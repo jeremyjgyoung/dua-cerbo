@@ -32,8 +32,8 @@ export const BLOCKS = 4;
 
 /** Where the timer is. It is kept while the timer is paused, and cleared when it is stopped. */
 export interface Cursor {
-	/** The to-do being timed. */
-	itemId: string;
+	/** The to-do being timed. Null for time that is on no to-do yet: it can be put on one later. */
+	itemId: string | null;
 	mode: TimerMode;
 	phase: Phase;
 	/** The pomodoro block, 1 to 4. */

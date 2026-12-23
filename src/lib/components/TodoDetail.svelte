@@ -387,7 +387,7 @@
 				{/if}
 				<div class="field">
 					<span class="name mono">SHARED</span>
-					<ShareLabel itemId={todo.id} />
+					<ShareLabel itemId={todo.id} title={todo.title} />
 				</div>
 			</div>
 		{/key}

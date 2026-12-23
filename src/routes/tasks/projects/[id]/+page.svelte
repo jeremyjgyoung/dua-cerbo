@@ -100,6 +100,8 @@
 	const tagText = $derived(tagLine(project?.tags ?? null));
 </script>
 
+<svelte:head><title>{`${project?.title ?? 'Project'} · Dua Cerbo`}</title></svelte:head>
+
 {#if project}
 	<PageHeader
 		kicker={`projects · ${project.todos_done} of ${project.todos} done${project.due_day ? ` · due ${dateText(project.due_day)}` : ''}${standing === 'active' ? '' : ` · ${standing}`}`}
@@ -267,7 +269,7 @@
 						{/if}
 						<div class="field">
 							<span class="k mono">SHARED</span>
-							<ShareLabel itemId={id} />
+							<ShareLabel itemId={id} title={project.title} />
 						</div>
 					</div>
 

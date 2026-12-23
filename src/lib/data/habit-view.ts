@@ -5,6 +5,7 @@ import {
 	dayStates,
 	isDue,
 	longestStreak,
+	readEarlier,
 	percent,
 	repeatText,
 	streak,
@@ -22,6 +23,8 @@ export interface HabitView {
 	title: string;
 	repeat: string;
 	start: Day;
+	/** The first day of the rule it has now, when the rule was changed. Null when it never was. */
+	changed: Day | null;
 	tags: string[];
 	durationMin: number | null;
 	time: string | null;
@@ -48,7 +51,8 @@ export function habitView(
 	const repeat = row.repeat!;
 	const start = row.due_day ?? today;
 	const recs = records ?? new Map<Day, Record>();
-	const states = dayStates(repeat, start, start, today, recs, today);
+	const before = readEarlier(row.repeat_before);
+	const states = dayStates(repeat, start, start, today, recs, today, before);
 	const list = states.map((s) => s.state);
 	const n = streak(list);
 	const unit = streakUnit(repeat);
@@ -58,11 +62,12 @@ export function habitView(
 		title: row.title,
 		repeat,
 		start,
+		changed: before.length ? addDays(before[before.length - 1].until, 1) : null,
 		tags: splitWords(row.tags),
 		durationMin: row.duration_min,
 		time: row.due_time,
 		plan: repeatText(repeat) + est,
-		dueToday: isDue(repeat, today, start),
+		dueToday: isDue(repeat, today, start, before),
 		today: list[list.length - 1] ?? 'notdue',
 		streak: n,
 		unit,

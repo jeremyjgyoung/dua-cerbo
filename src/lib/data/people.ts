@@ -205,3 +205,24 @@ export async function updatePerson(
 	tx.update('people', { id }, row, null, id);
 	await tx.commit(db);
 }
+
+/**
+ * Deletes a person from your list. Every mention of them is taken off its item, in every space,
+ * and what was shared with them or by them is ended. The items themselves stay as they are.
+ * Typing "@handle" again later puts the person back, with the name they had.
+ */
+export async function deletePerson(db: Db, deviceId: string, id: string): Promise<void> {
+	const tx = new Tx(deviceId);
+	tx.raw(
+		'UPDATE item_people SET deleted_at = ? WHERE person_id = ? AND deleted_at IS NULL',
+		[tx.at, id],
+		['item_people']
+	);
+	tx.raw(
+		'UPDATE shares SET deleted_at = ? WHERE person_id = ? AND deleted_at IS NULL',
+		[tx.at, id],
+		['shares']
+	);
+	tx.update('people', { id }, { deleted_at: tx.at }, null, id);
+	await tx.commit(db);
+}

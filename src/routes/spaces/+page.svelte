@@ -10,15 +10,20 @@
 	import SpaceMark from '#lib/components/SpaceMark.svelte';
 	import {
 		NAME_MAX,
+		DELETED_SPACES_SQL,
 		addSpace,
 		cleanSpaceName,
 		deleteSpace,
 		renameSpace,
+		restoreSpace,
 		spaceIsShared,
 		spaceShareText,
 		spaceText,
+		type DeletedSpaceRow,
 		type SpaceRow
 	} from '#lib/data/spaces.js';
+	import { liveQuery } from '#lib/db/live.svelte.js';
+	import { dateText, toDay } from '#lib/utils/dates.js';
 	import { db, device } from '#lib/db/index.js';
 	import { liveSpaces } from '#lib/spaces/live.svelte.js';
 	import { spaceSwitch } from '#lib/spaces/switch.svelte.js';
@@ -26,6 +31,9 @@
 
 	const spaces = liveSpaces();
 	const open = $derived(spaces.open);
+	const deleted = liveQuery<DeletedSpaceRow>(DELETED_SPACES_SQL, () => [], ['spaces', 'items']);
+	/** What the last restore did, in words. */
+	let restored = $state('');
 
 	let newName = $state('');
 	let newInput = $state<HTMLInputElement>();
@@ -88,11 +96,23 @@
 		const what =
 			s.items === 0
 				? 'It is empty.'
-				: `Everything in it is deleted with it: ${count(s.items, 'item')}, of every kind.`;
-		if (!confirm(`Delete the space "${s.name}"? ${what} This cannot be undone.`)) return;
+				: `Everything in it goes with it: ${count(s.items, 'item')}, of every kind.`;
+		if (!confirm(`Delete the space "${s.name}"? ${what} It can be restored from this screen.`))
+			return;
+		restored = '';
 		const result = await deleteSpace(db(), device(), s.id);
 		if (result === 'timer')
 			problem = { id: s.id, text: `The timer is on a to-do of ${s.name}. Stop the timer first.` };
+	}
+
+	async function restore(s: DeletedSpaceRow) {
+		problem = null;
+		const name = await restoreSpace(db(), device(), s.id);
+		if (!name) return;
+		restored =
+			name === s.name
+				? `${name} is back, with ${s.items === 0 ? 'nothing in it' : count(s.items, 'item')}.`
+				: `It is back as "${name}", because another space is called ${s.name}.`;
 	}
 </script>
 
@@ -178,6 +198,38 @@
 				{/each}
 			</ul>
 		</Panel>
+
+		{#if deleted.rows.length || restored}
+			<Panel area="today" title="spaces / deleted">
+				{#snippet meta()}<span>{deleted.rows.length}</span>{/snippet}
+				{#if restored}<p class="restored" role="status">{restored}</p>{/if}
+				<ul>
+					{#each deleted.rows as s (s.id)}
+						<li class="gone">
+							<SpaceMark name={s.name} hollow large />
+							<div class="text">
+								<h3 class="serif">{s.name}</h3>
+								<p class="what mono">
+									{s.items === 0 ? 'empty' : count(s.items, 'item')} · deleted {dateText(
+										toDay(new Date(s.deleted_at))
+									)}
+								</p>
+							</div>
+							<div class="acts">
+								<button
+									type="button"
+									class="btn small solid"
+									aria-label={`Restore ${s.name}`}
+									onclick={() => restore(s)}
+								>
+									Restore
+								</button>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			</Panel>
+		{/if}
 	</div>
 
 	<div class="col side">
@@ -214,6 +266,12 @@
 					is shared with you, and who can edit or only read.
 				</p>
 				<p>The timer is one for all spaces: it goes on when you open another space.</p>
+				<p>
+					An item moves to another space with "Move to…", beside the label that says who can see it.
+					What is under it goes with it. In the bar, <span class="mono">/space work</span>
+					opens a space and <span class="mono">/space new garden</span> makes one. A deleted space is
+					kept, and can be restored here.
+				</p>
 			</div>
 		</Panel>
 	</div>
@@ -284,6 +342,13 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 6px;
+	}
+	.gone h3 {
+		color: var(--ink-2);
+	}
+	.restored {
+		padding: 12px 16px 0;
+		color: var(--ink-2);
 	}
 	.rename {
 		display: flex;

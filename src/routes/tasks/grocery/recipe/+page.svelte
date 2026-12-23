@@ -79,6 +79,8 @@
 	}
 </script>
 
+<svelte:head><title>From a recipe · Dua Cerbo</title></svelte:head>
+
 <QuietCard
 	crumb="GROCERY / FROM A RECIPE"
 	backHref={resolve('/tasks/grocery')}

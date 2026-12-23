@@ -3,11 +3,20 @@
 // a browser with no speech recognition, or one that is offline, still gives a recording.
 //
 // Kept outside the bar's component, as the bar's text is, so it survives moving between screens.
-// Stopping saves at once: there is nothing to confirm. What was said goes to the inbox.
+// Stopping saves at once: there is nothing to confirm. Words that begin with a kind ("slash note",
+// "to do", "remind me to") do what the same words typed in the bar would do. Everything else, and
+// a command that cannot be done, goes to the inbox with its recording.
 
 import { actions } from '#lib/actions.js';
+import { parseBar } from '#lib/bar/parse.js';
+import { runBar } from '#lib/bar/run.js';
 import { bar } from '#lib/bar/state.svelte.js';
-import { lengthText, tidyWords } from '#lib/data/voice.js';
+import { PROJECT_CHOICES_SQL } from '#lib/data/projects.js';
+import { TAGS_FIND_SQL } from '#lib/data/search.js';
+import { lengthText } from '#lib/data/voice.js';
+import { db } from '#lib/db/index.js';
+import { clock } from '#lib/utils/clock.svelte.js';
+import { readSpoken, type Known } from './spoken';
 
 export type VoicePhase = 'idle' | 'starting' | 'listening' | 'keeping';
 
@@ -45,6 +54,8 @@ let hearing = $state('');
 let elapsed = $state(0);
 /** True when this browser gives no words, so only the sound is being kept. */
 let wordless = $state(false);
+/** The tags, people and projects there are, so that spoken words can be matched to them. */
+let known = $state.raw<Known>({});
 
 let stream: MediaStream | null = null;
 let recorder: MediaRecorder | null = null;
@@ -55,6 +66,24 @@ let before = '';
 let startedAt = 0;
 let ticker: ReturnType<typeof setInterval> | null = null;
 let recognitionDone: (() => void) | null = null;
+
+/** Read once when the microphone opens. Without it the words are still read, only less exactly. */
+async function loadKnown(): Promise<void> {
+	try {
+		const [tags, people, projects] = await Promise.all([
+			db().query<{ name: string }>(TAGS_FIND_SQL, ['%', 500]),
+			db().query<{ handle: string }>('SELECT handle FROM people WHERE deleted_at IS NULL'),
+			db().query<{ title: string }>(PROJECT_CHOICES_SQL)
+		]);
+		known = {
+			tags: tags.map((t) => t.name.toLowerCase()),
+			people: people.map((p) => p.handle.toLowerCase()),
+			projects: projects.map((p) => p.title)
+		};
+	} catch {
+		known = {};
+	}
+}
 
 function recognizerClass(): (new () => Recognizer) | null {
 	if (typeof window === 'undefined') return null;
@@ -174,6 +203,7 @@ function letGo(): void {
 	before = '';
 	said = '';
 	hearing = '';
+	known = {};
 	elapsed = 0;
 	wordless = false;
 	phase = 'idle';
@@ -199,6 +229,14 @@ export const voice = {
 	},
 	get wordless(): boolean {
 		return wordless;
+	},
+	/** The words so far as they would have been typed in the bar: "/note Buy stamps #post". */
+	get typed(): string {
+		return readSpoken(`${said} ${hearing}`, known).typed;
+	},
+	/** The command heard at the start of the words so far, such as "/note", or null. */
+	get command(): string | null {
+		return readSpoken(`${said} ${hearing}`, known).command;
 	},
 	/** False in a browser that cannot record. The talk button is not shown there. */
 	get can(): boolean {
@@ -231,6 +269,7 @@ export const voice = {
 			return;
 		}
 		stream = got;
+		void loadKnown();
 		const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m));
 		try {
 			recorder = new MediaRecorder(got, mime ? { mimeType: mime } : undefined);
@@ -252,7 +291,7 @@ export const voice = {
 		phase = 'listening';
 	},
 
-	/** Stops, and keeps what was said in the inbox. */
+	/** Stops, and keeps what was said: as what its words ask for, or else in the inbox. */
 	async keep(): Promise<void> {
 		if (phase !== 'listening') return;
 		phase = 'keeping';
@@ -260,7 +299,8 @@ export const voice = {
 		if (ticker) clearInterval(ticker);
 		ticker = null;
 		const [blob] = await Promise.all([stopRecorder(), stopWords()]);
-		const words = tidyWords(`${said} ${hearing}`);
+		const spoken = readSpoken(`${said} ${hearing}`, known);
+		const words = spoken.plain;
 		const mime = blob?.type || 'audio/webm';
 		const audio = blob && blob.size ? new Uint8Array(await blob.arrayBuffer()) : null;
 		letGo();
@@ -269,12 +309,28 @@ export const voice = {
 			bar.note = { text: 'nothing was heard, so nothing was kept', area: 'inbox' };
 			return;
 		}
+		// A kind was said first: the words do what they would do typed in the bar.
+		let why = '';
+		if (spoken.command) {
+			try {
+				const ran = await runBar(parseBar(spoken.typed, clock.today), { today: clock.today });
+				if (ran.done) {
+					bar.note = ran.note ?? { text: `done: ${spoken.typed}`, area: 'inbox' };
+					return;
+				}
+				why = ran.why ?? '';
+			} catch {
+				why = 'it could not be saved that way';
+			}
+		}
 		try {
 			await actions.addHeard({ words, audio, mime, durationMs });
 			bar.note = {
-				text: words
-					? `kept in the inbox: ${words}`
-					: `kept in the inbox: a recording of ${lengthText(durationMs)}, with no words yet`,
+				text: !words
+					? `kept in the inbox: a recording of ${lengthText(durationMs)}, with no words yet`
+					: why
+						? `kept in the inbox, because ${why}: ${words}`
+						: `kept in the inbox: ${words}`,
 				area: 'inbox'
 			};
 		} catch {

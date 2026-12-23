@@ -53,6 +53,8 @@
 	}
 </script>
 
+<svelte:head><title>New project · Dua Cerbo</title></svelte:head>
+
 <QuietCard
 	crumb="PROJECTS / NEW PROJECT"
 	backHref={resolve('/tasks/projects')}

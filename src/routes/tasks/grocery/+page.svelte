@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Grocery: the things to get, in the order of the sections of the store you are in.
 	// On a phone it is the same list with bigger rows, for use in the store.
+	import { changedTags, tagLine } from '#lib/utils/fields.js';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
@@ -89,7 +90,8 @@
 			name: name && name !== it.title ? name : undefined,
 			// Only an amount that was changed is written: one that came from recipes stays theirs.
 			...(amountText(amount.amount, amount.unit) === was ? {} : amount),
-			section: field('section')
+			section: field('section'),
+			tags: changedTags(field('tags'), it.tags) ?? undefined
 		});
 		editing = null;
 	}
@@ -112,6 +114,8 @@
 		if (await actions.addStore(newStore, order)) newStore = '';
 	}
 </script>
+
+<svelte:head><title>Grocery · Dua Cerbo</title></svelte:head>
 
 <PageHeader
 	kicker={`${open} to get · ${basket.length} in the basket · from ${recipes.rows.length} ${recipes.rows.length === 1 ? 'recipe' : 'recipes'}`}
@@ -165,6 +169,7 @@
 						/>
 						<span class="name">{it.title}</span>
 						{#if it.recipes}<span class="recipe">{recipeChip(it)}</span>{/if}
+						{#if it.tags}<span class="tags mono">{tagLine(it.tags)}</span>{/if}
 						<span class="qty mono">{shownAmount(it)}</span>
 						<label class="sr-only" for={`sec-${it.id}`}>Where {it.title} is in the store</label>
 						<select
@@ -222,6 +227,16 @@
 								autocapitalize="off"
 								aria-invalid={badAmount}
 								value={amountText(it.amount, it.unit)}
+							/>
+							<label class="sr-only" for={`et-${it.id}`}>Tags of {it.title}</label>
+							<input
+								id={`et-${it.id}`}
+								class="e-tags mono"
+								name="tags"
+								type="text"
+								placeholder="#tags"
+								autocapitalize="off"
+								value={tagLine(it.tags)}
 							/>
 							<label class="sr-only" for={`es-${it.id}`}>Where it is in the store</label>
 							<select id={`es-${it.id}`} class="mono" name="section" value={it.section}>
@@ -595,6 +610,14 @@
 	.e-amount {
 		flex: 1 1 110px;
 		font-size: 13px;
+	}
+	.e-tags {
+		flex: 1 1 110px;
+		font-size: 13px;
+	}
+	.row .tags {
+		font-size: 12px;
+		color: var(--muted);
 	}
 	.e-amount[aria-invalid='true'] {
 		border-color: var(--journal-dark);

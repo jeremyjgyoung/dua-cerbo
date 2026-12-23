@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { openTestDb } from '#lib/db/test-db.js';
 import { INBOX_SQL, sortCapture, type CaptureRow } from './inbox';
+import { PEOPLE_COL, TAGS_COL } from './refs';
 import { deleteItem } from './tasks';
 import { addHeard, lengthText, recordingOf, tidyWords } from './voice';
 
@@ -68,6 +69,26 @@ describe('the recording of a capture', () => {
 			[id]
 		);
 		expect(kept).toEqual([{ kind: 'todo', title: 'Call the bank' }]);
+	});
+
+	it('has its "#tag" and "@person" made into a tag and a mention when it gets a kind', async () => {
+		const db = await openTestDb();
+		const id = (await addHeard(db, DEVICE, heard('Pick up the leftovers #food @sam')))!;
+		await sortCapture(db, DEVICE, id, 'todo', TODAY);
+		const kept = await db.query<{ title: string; tags: string; people: string }>(
+			`SELECT i.title, ${TAGS_COL} AS tags, ${PEOPLE_COL} AS people FROM items i WHERE i.id = ?`,
+			[id]
+		);
+		expect(kept).toEqual([{ title: 'Pick up the leftovers', tags: 'food', people: 'sam' }]);
+
+		// A capture that is only a tag keeps its words as its name.
+		const only = (await addHeard(db, DEVICE, heard('#food')))!;
+		await sortCapture(db, DEVICE, only, 'note', TODAY);
+		const note = await db.query<{ title: string; tags: string }>(
+			`SELECT i.title, ${TAGS_COL} AS tags FROM items i WHERE i.id = ?`,
+			[only]
+		);
+		expect(note).toEqual([{ title: '#food', tags: 'food' }]);
 	});
 
 	it('goes when the capture is put into the journal or discarded', async () => {

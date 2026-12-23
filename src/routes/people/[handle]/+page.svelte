@@ -1,6 +1,8 @@
 <script lang="ts">
 	// A person: everything that mentions them, what is shared with them, and their details.
 	// A mention is not a share. This screen says so in plain words.
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { actions } from '#lib/actions.js';
 	import Bar from '#lib/bar/Bar.svelte';
@@ -70,6 +72,22 @@
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
 		if (person && value && value !== person.name)
 			void actions.updatePerson(person.id, { name: value });
+	}
+	async function remove() {
+		if (!person) return;
+		const n = mentions.rows.length;
+		const what = n
+			? `${count(n, 'item mentions', 'items mention')} ${person.name} here. ${n === 1 ? 'It stays' : 'They stay'}, without the mention.`
+			: `Nothing mentions ${person.name} here.`;
+		const ended = shares.rows.length ? ' What is shared between you is no longer shared.' : '';
+		if (
+			!confirm(
+				`Delete ${person.name} from your people? ${what}${ended} Typing @${person.handle} again puts ${person.name} back.`
+			)
+		)
+			return;
+		await actions.deletePerson(person.id);
+		await goto(resolve('/shared'));
 	}
 	function saveEmail(e: Event) {
 		const value = (e.currentTarget as HTMLInputElement).value.trim();
@@ -205,6 +223,12 @@
 								<span>Mentioned on {longDay(dayOf(person.first_at))}</span>
 							</div>
 						{/if}
+						<div class="field">
+							<span class="name mono"></span>
+							<button type="button" class="btn small quiet" onclick={remove}>
+								Delete this person
+							</button>
+						</div>
 					{/key}
 				</div>
 			</Panel>

@@ -7,6 +7,7 @@ import type { Day } from '#lib/utils/dates.js';
 import { parseIngredient } from '#lib/grocery/ingredients.js';
 import { addGrocery } from './grocery';
 import { saveJournal } from './journal';
+import { mentionPeople, readRefs, tagItem } from './refs';
 import { hostOf } from './saved';
 
 export interface CaptureRow {
@@ -46,7 +47,10 @@ export function suggestKind(text: string): SortKind {
 	return 'note';
 }
 
-/** Gives a capture its kind. A journal line goes into today's entry and the capture is put away. */
+/**
+ * Gives a capture its kind. A journal line goes into today's entry and the capture is put away.
+ * "#name" and "@name" in the words become the item's tags and mentions, as they do in the bar.
+ */
 export async function sortCapture(
 	db: Db,
 	deviceId: string,
@@ -78,8 +82,9 @@ export async function sortCapture(
 	if (kind === 'grocery') {
 		// The thing goes on the grocery list, where one of the same name may already be. The capture is put away.
 		// A capture that cannot be read as a thing to get stays in the inbox: nothing is lost.
-		const thing = parseIngredient(capture.title);
-		if (!thing || !(await addGrocery(db, deviceId, thing))) return;
+		const refs = readRefs(capture.title);
+		const thing = parseIngredient(refs.text || capture.title);
+		if (!thing || !(await addGrocery(db, deviceId, { ...thing, tags: refs.tags }))) return;
 		const away = new Tx(deviceId);
 		away.update('items', { id }, { deleted_at: away.at }, id);
 		await away.commit(db);
@@ -87,23 +92,28 @@ export async function sortCapture(
 	}
 
 	const tx = new Tx(deviceId);
+	// A capture that is only a tag keeps its words: an item needs a name.
+	const refs = readRefs(capture.title);
+	const words = refs.text || capture.title;
 	if (kind === 'buy') {
-		const m = URL_RE.exec(capture.title);
+		const m = URL_RE.exec(words);
 		const url = m ? m[0] : null;
-		const title = m ? capture.title.replace(m[0], '').trim() || hostOf(m[0]) : capture.title;
+		const title = m ? words.replace(m[0], '').trim() || hostOf(m[0]) : words;
 		tx.update('items', { id }, { kind, title }, id);
 		tx.insert('todos', { item_id: id }, id);
 		tx.insert('buys', { item_id: id, url, shop: url ? hostOf(url) : '' }, id);
 	} else if (kind === 'saved') {
-		const m = URL_RE.exec(capture.title);
+		const m = URL_RE.exec(words);
 		const url = m ? m[0] : null;
-		const title = m ? capture.title.replace(m[0], '').trim() || m[0] : capture.title;
+		const title = m ? words.replace(m[0], '').trim() || m[0] : words;
 		tx.update('items', { id }, { kind, title }, id);
 		tx.insert('media', { item_id: id, url, media_kind: 'link', status: 'todo' }, id);
 	} else {
-		tx.update('items', { id }, { kind }, id);
+		tx.update('items', { id }, { kind, title: words }, id);
 		if (kind === 'todo') tx.insert('todos', { item_id: id, due_day: today }, id);
 		if (kind === 'event') tx.insert('events', { item_id: id, day: today }, id);
 	}
+	await tagItem(db, tx, id, refs.tags);
+	await mentionPeople(db, tx, id, refs.people);
 	await tx.commit(db);
 }

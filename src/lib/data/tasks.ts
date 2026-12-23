@@ -20,6 +20,8 @@ export interface TodoRow {
 	due_time: string | null;
 	duration_min: number | null;
 	repeat: string | null;
+	/** For a habit whose rule was changed: the rules it had before, as JSON. */
+	repeat_before?: string | null;
 	tags: string | null;
 	people: string | null;
 	/** The item it sits inside: a note, or the to-do it is a step of. */
@@ -57,7 +59,7 @@ const LIVE_STEPS = `FROM items c JOIN todos ct ON ct.item_id = c.id WHERE c.pare
 
 const COLUMNS = `
 SELECT i.id, i.kind, i.title, i.body, i.created_at, i.updated_at,
-	t.done_at, t.due_day, t.due_time, t.duration_min, t.repeat,
+	t.done_at, t.due_day, t.due_time, t.duration_min, t.repeat, t.repeat_before,
 	${TAGS_COL} AS tags,
 	${PEOPLE_COL} AS people,
 	i.parent_id, t.position,

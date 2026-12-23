@@ -247,6 +247,8 @@
 	const statusText = { todo: 'not started', going: 'started', done: 'finished' } as const;
 </script>
 
+<svelte:head><title>Today · Dua Cerbo</title></svelte:head>
+
 <PageHeader
 	kicker={`${today.slice(0, 4)} · week ${weekNumber(today)} · day ${dayOfYear(today)}`}
 	title={longDay(today)}

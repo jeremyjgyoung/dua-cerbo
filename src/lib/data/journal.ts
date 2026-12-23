@@ -37,26 +37,33 @@ export interface EntryRow {
 	updated_at: number;
 	tags: string | null;
 	people: string | null;
+	/** How many photos the day has. */
+	photos: number;
 }
 
+/** True for an entry that holds something: text, or a photo. An entry with neither is no entry. */
+export const HAS_ENTRY = `(i.body <> '' OR EXISTS (SELECT 1 FROM journal_photos ph WHERE ph.item_id = i.id))`;
+
 const ENTRY_SELECT = `
-SELECT i.id, j.day, i.body, i.updated_at, ${TAGS_COL} AS tags, ${PEOPLE_COL} AS people
+SELECT i.id, j.day, i.body, i.updated_at, ${TAGS_COL} AS tags, ${PEOPLE_COL} AS people,
+	(SELECT COUNT(*) FROM journal_photos ph WHERE ph.item_id = i.id) AS photos
 FROM items i JOIN journals j ON j.item_id = i.id
 WHERE i.deleted_at IS NULL`;
 
 export const ENTRY_SQL = `${ENTRY_SELECT} AND j.day = ?`;
 
-/** The newest entries that have text. */
-export const ENTRIES_SQL = `${ENTRY_SELECT} AND i.body <> '' ORDER BY j.day DESC LIMIT ?`;
+/** The newest entries that have text or a photo. */
+export const ENTRIES_SQL = `${ENTRY_SELECT} AND ${HAS_ENTRY} ORDER BY j.day DESC LIMIT ?`;
 
-/** The days in a range that have an entry with text. */
+/** The days in a range that have an entry with text or a photo. */
 export const ENTRY_DAYS_SQL = `
 SELECT j.day FROM items i JOIN journals j ON j.item_id = i.id
-WHERE i.deleted_at IS NULL AND i.body <> '' AND j.day >= ? AND j.day <= ?`;
+WHERE i.deleted_at IS NULL AND ${HAS_ENTRY} AND j.day >= ? AND j.day <= ?`;
 
 export const JOURNAL_TABLES = [
 	'items',
 	'journals',
+	'journal_photos',
 	'item_tags',
 	'tags',
 	'item_people',

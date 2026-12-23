@@ -28,17 +28,12 @@
 	import { BUY_FIND_SQL, parseClip, priceText } from '#lib/data/buy.js';
 	import { CHECKLISTS_SQL, readChecklistAsk, type ChecklistAsk } from '#lib/data/checklists.js';
 	import { PROJECT_CHOICES_SQL, matchProject } from '#lib/data/projects.js';
+	import { SPACE_CHOICES_SQL, cleanSpaceName, type SpaceChoice } from '#lib/data/spaces.js';
 	import { FIND_OPEN_TODO_SQL, FIND_TODO_SQL } from '#lib/data/tasks.js';
 	import { matchTracker, parseLog, waitText } from '#lib/data/tracker-words.js';
-	import {
-		RUNNING_LOG_SQL,
-		TRACKERS_SQL,
-		afterAlert,
-		type TrackerRow
-	} from '#lib/data/trackers.js';
+	import { RUNNING_LOG_SQL, TRACKERS_SQL, type TrackerRow } from '#lib/data/trackers.js';
 	import { amountText, parseIngredient } from '#lib/grocery/ingredients.js';
 	import { sectionFor } from '#lib/grocery/sections.js';
-	import { timer } from '#lib/timer/timer.svelte.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { clockTime, durationText, shortDay } from '#lib/utils/dates.js';
 	import MicIcon from '#lib/components/MicIcon.svelte';
@@ -46,6 +41,7 @@
 	import { itemHref } from '#lib/design/links.js';
 	import { voice } from '#lib/voice/voice.svelte.js';
 	import { onDestroy } from 'svelte';
+	import { runBar } from './run';
 	import { bar } from './state.svelte.js';
 	import { parseBar } from './parse';
 
@@ -77,6 +73,8 @@
 	];
 
 	const parsed = $derived(parseBar(bar.text, clock.today, bar.ignored));
+	/** While it listens: what the words so far would do if they were kept now. */
+	const heardAs = $derived(voice.on && voice.command ? parseBar(voice.typed, clock.today) : null);
 
 	const active = $derived.by((): ModeId | null => {
 		switch (parsed.mode) {
@@ -91,6 +89,7 @@
 			case 'log':
 				return 'log';
 			case 'start':
+			case 'space':
 			case 'menu':
 				return null;
 			default:
@@ -98,10 +97,14 @@
 		}
 	});
 	// A command without a button, such as /project, still colours the bar with its area.
-	// While it listens the bar is the inbox's: that is where what is said goes.
+	// While it listens the bar has the colour of where the words will go: the inbox, unless a kind was said.
 	const area = $derived<AreaId>(
 		voice.on
-			? 'inbox'
+			? heardAs?.mode === 'add'
+				? heardAs.kind!.area
+				: heardAs?.mode === 'log' || heardAs?.mode === 'start'
+					? 'trackers'
+					: 'inbox'
 			: (MODES.find((m) => m.id === active)?.area ??
 					(parsed.mode === 'start'
 						? 'trackers'
@@ -118,6 +121,7 @@
 		}
 		if (parsed.mode === 'menu') return 'add to…';
 		if (parsed.mode === 'start') return 'starting a timer';
+		if (parsed.mode === 'space') return parsed.make ? 'making a space' : 'opening a space';
 		if (parsed.mode === 'add' && parsed.isHabit) return 'adding a habit';
 		if (active === 'search') return 'searching';
 		if (active === 'tag') return 'finding a tag';
@@ -164,6 +168,8 @@
 		tracker: TrackerRow;
 		running: { id: string; started_at: number } | null;
 	} | null>(null);
+	/** The space that the words after "/space" point at, or null when none matches. */
+	let spaceHit = $state.raw<SpaceChoice | null>(null);
 	/** What was typed after "/log": the words that name the tracker, and the times. */
 	const logAsk = $derived(
 		parsed.mode === 'log' ? parseLog(parsed.query, clock.today, clock.now) : null
@@ -215,6 +221,10 @@
 					target = { tracker, running: running[0] ?? null };
 				}
 			}
+			let space: SpaceChoice | null = null;
+			if (p.mode === 'space' && !p.make && p.query) {
+				space = matchProject(p.query, await db().query<SpaceChoice>(SPACE_CHOICES_SQL));
+			}
 			let list: typeof ask = null;
 			if (p.mode === 'add' && p.kind!.kind === 'checklist' && p.plain) {
 				list = readChecklistAsk(
@@ -253,6 +263,7 @@
 			project = named;
 			ask = list;
 			logTarget = target;
+			spaceHit = space;
 		})().catch(() => {});
 		return () => {
 			dead = true;
@@ -371,164 +382,16 @@
 		if (e.key !== 'Enter' || e.isComposing) return;
 		const p = parsed;
 
-		if (p.mode === 'start') {
-			// The words point at a to-do, and Enter starts the timer on it.
-			const todo = parent;
-			if (!todo) return;
-			await timer.start(todo.id);
-			bar.note = { text: `the timer is running on: ${todo.title}`, area: 'trackers' };
+		if (p.mode === 'start' || p.mode === 'log' || p.mode === 'add' || p.mode === 'space') {
+			// The same path as a command that is spoken. The line under the field has said what it does.
+			const ran = await runBar(p, { today: clock.today, into });
+			if (!ran.done) {
+				if (ran.note) bar.note = ran.note;
+				return;
+			}
 			bar.text = '';
-			return;
-		}
-		if (p.mode === 'log') {
-			// The words point at a tracker, and Enter writes down one time of it.
-			const hit = logTarget;
-			if (!hit) return;
-			const t = hit.tracker;
-			const typed = parseLog(p.query, clock.today, Date.now());
-			let text: string;
-			if (t.log_kind === 'span') {
-				if (typed.start !== null && typed.end !== null) {
-					await actions.logTracker(t.id, { start: typed.start, end: typed.end });
-					text = `logged ${t.title}: ${clockTime(typed.start)} to ${clockTime(typed.end)}`;
-				} else if (typed.start !== null && hit.running) {
-					const end = Math.max(typed.start, hit.running.started_at);
-					await actions.updateLog(hit.running.id, t.id, { end });
-					text = `ended ${t.title} at ${clockTime(end)}`;
-				} else if (typed.start !== null) {
-					await actions.logTracker(t.id, { start: typed.start, end: null });
-					text = `started ${t.title} at ${clockTime(typed.start)}`;
-				} else {
-					text = `${await actions.logNow(t.id)} ${t.title}`;
-				}
-			} else {
-				// An amount needs its number. Nothing is logged until one is typed.
-				if (t.log_kind === 'amount' && typed.amount === null) return;
-				await actions.logTracker(t.id, {
-					start: typed.start ?? undefined,
-					amount: t.log_kind === 'amount' ? typed.amount : null
-				});
-				text = `logged ${t.title}${typed.start !== null ? ` at ${clockTime(typed.start)}` : ''}`;
-			}
-			bar.note = { text, area: 'trackers' };
-			bar.text = '';
-			return;
-		}
-		if (p.mode === 'add') {
-			if (p.title === '') return;
-			const kind = p.kind!;
-			const item = {
-				kind: kind.kind,
-				title: p.title,
-				tags: p.tags,
-				people: p.people,
-				day: p.day,
-				time: p.time,
-				durationMin: p.durationMin,
-				repeat: p.repeat
-			};
-			const extra = [...p.tags.map((t) => '#' + t), ...p.people.map((x) => '@' + x)].join(' ');
-			if (kind.kind === 'buy') {
-				if (!clip || (!clip.name && !clip.url)) return;
-				await actions.addBuy({
-					title: clip.name,
-					url: clip.url,
-					priceCents: clip.price?.cents,
-					currency: clip.price?.currency,
-					dueDay: clip.dueDay,
-					tags: p.tags,
-					people: p.people
-				});
-				const price = clip.price ? ' ' + priceText(clip.price.cents, clip.price.currency) : '';
-				bar.note = {
-					text: `clipped to To buy: ${clip.name || clip.url}${price}`,
-					area: kind.area
-				};
-				bar.text = '';
-				return;
-			}
-			if (kind.kind === 'grocery') {
-				if (!thing) return;
-				await actions.addGrocery({ name: thing.name, amount: thing.amount, unit: thing.unit });
-				const amount = amountText(thing.amount, thing.unit);
-				bar.note = {
-					text: `added to Grocery: ${thing.name}${amount ? ' ' + amount : ''}, in ${sectionFor(thing.name)}`,
-					area: kind.area
-				};
-				bar.text = '';
-				return;
-			}
-			if (kind.kind === 'checklist') {
-				// The preview line has said which it will be: use a checklist, or make a new one.
-				const a = ask;
-				if (!a || a.do === 'none') return;
-				bar.text = '';
-				if (a.do === 'use') {
-					const id = await actions.useChecklist(a.list.id, {
-						title: a.runName ?? undefined,
-						day: !a.timed || p.day === undefined ? clock.today : p.day,
-						time: a.timed ? p.time : null
-					});
-					if (id) await goto(resolve('/tasks/checklists/use/[id]', { id }));
-					else {
-						bar.note = {
-							text: `${a.list.title} has nothing on it yet, so it was not used`,
-							area: 'tasks'
-						};
-					}
-				} else {
-					const id = await actions.addChecklist({ title: a.name, tags: p.tags });
-					await goto(resolve('/tasks/checklists') + `?list=${id}`);
-				}
-				return;
-			}
-			if (kind.kind === 'tracker') {
-				await actions.addTracker({
-					title: p.title,
-					tags: p.tags,
-					alerts: p.waitMin ? [afterAlert(p.waitMin, p.waitAt)] : []
-				});
-				bar.note = {
-					text: `added to Trackers: ${p.title}${p.waitMin ? `, alert after ${waitText(p.waitMin)}` : ''}`,
-					area: kind.area
-				};
-				bar.text = '';
-				return;
-			}
-			if (kind.kind === 'project') {
-				const id = await actions.addProject({ title: p.title, tags: p.tags, people: p.people });
-				bar.text = '';
-				await goto(resolve('/tasks/projects/[id]', { id }));
-				return;
-			}
-			if (p.under) {
-				// Nothing is added until the words after ">" point at a to-do that can take a step.
-				const above = parent;
-				if (!above) return;
-				const id = await actions.addUnder(above.id, item);
-				if (!id) {
-					bar.note = {
-						text: `"${above.title}" is already three levels deep. It cannot take a step.`,
-						area: kind.area
-					};
-					return;
-				}
-				bar.note = {
-					text: `added as a step of ${above.title}: ${p.title}${extra ? ' ' + extra : ''}`,
-					area: kind.area
-				};
-				bar.text = '';
-				return;
-			}
-			// A to-do goes into the project it names with "+", or into the project of this screen.
-			if (p.project && !project) return;
-			const target = kind.kind === 'todo' && !p.isHabit ? (project ?? into ?? null) : null;
-			await actions.add(target ? { ...item, projectId: target.id } : item);
-			bar.note = {
-				text: `added to ${p.isHabit ? 'Habits' : (target?.title ?? kind.where)}: ${p.title}${extra ? ' ' + extra : ''}`,
-				area: kind.area
-			};
-			bar.text = '';
+			if (ran.goto) await goto(ran.goto);
+			else if (ran.note) bar.note = ran.note;
 		} else if (p.mode === 'search' && e.shiftKey) {
 			await actions.add({ kind: 'capture', title: p.query });
 			bar.note = { text: `saved to the inbox: ${p.query}`, area: 'inbox' };
@@ -603,7 +466,7 @@
 				aria-pressed={voice.on}
 				aria-label={voice.on ? 'Keep' : 'Talk'}
 				title={voice.on
-					? 'Keep what was said in the inbox'
+					? 'Keep what was said'
 					: 'Hold and talk, then let go. Or click to start and click again to keep. Ctrl+Space does the same.'}
 				disabled={voice.phase === 'keeping'}
 				onpointerdown={talkDown}
@@ -620,8 +483,35 @@
 	{#if full || parsed.mode !== 'empty' || bar.note || voice.on}
 		<div class="preview mono" aria-live="polite">
 			{#if voice.on}
-				<span class="quiet">let go, or press Keep, and it is kept in the</span>
-				<span class="chip solid" data-area="inbox">inbox</span>
+				{#if heardAs?.mode === 'add'}
+					{@const kind = heardAs.kind!}
+					<span class="quiet">let go, or press Keep, and it adds a</span>
+					<span class="chip solid" data-area={kind.area}>
+						{heardAs.isHabit ? 'habit' : kind.noun}
+					</span>
+					<span class="quiet">to {heardAs.isHabit ? 'Habits' : kind.where}</span>
+					{#each heardAs.tags as t (t)}<span class="chip tag">#{t}</span>{/each}
+					{#each heardAs.people as h (h)}<PersonChip handle={h} link={false} />{/each}
+					{#if heardAs.dayWord}<span class="chip time">{heardAs.dayWord}</span>{/if}
+					{#if heardAs.time}<span class="chip time">{heardAs.time}</span>{/if}
+					{#if heardAs.durationMin}
+						<span class="chip">{durationText(heardAs.durationMin)}</span>
+					{/if}
+				{:else if heardAs?.mode === 'log'}
+					<span class="quiet">let go, or press Keep, and it logs a</span>
+					<span class="chip solid" data-area="trackers">tracker</span>
+				{:else if heardAs?.mode === 'start'}
+					<span class="quiet">let go, or press Keep, and it starts the</span>
+					<span class="chip solid" data-area="trackers">timer</span>
+				{:else if heardAs?.mode === 'space'}
+					<span class="quiet">
+						let go, or press Keep, and it {heardAs.make ? 'makes' : 'opens'} the space
+					</span>
+					<span class="chip solid" data-area="today">{heardAs.query}</span>
+				{:else}
+					<span class="quiet">let go, or press Keep, and it is kept in the</span>
+					<span class="chip solid" data-area="inbox">inbox</span>
+				{/if}
 				<button type="button" class="chip dashed" onclick={() => voice.drop()}>throw away</button>
 				<span class="end quiet">Ctrl+Space keeps · Esc throws away</span>
 			{:else if parsed.mode === 'add'}
@@ -745,10 +635,12 @@
 					<span class="quiet">starts the timer on</span>
 					<span class="chip tasks">{parent.title}</span>
 					<span class="end quiet">↵ to start</span>
+				{:else if parsed.query}
+					<span class="quiet">no to-do is called "{parsed.query}"</span>
 				{:else}
-					<span class="quiet">
-						{parsed.query ? `no to-do is called "${parsed.query}"` : 'type a few words of a to-do'}
-					</span>
+					<span class="quiet">type a few words of a to-do, or start the timer on</span>
+					<span class="chip dashed">no to-do yet</span>
+					<span class="end quiet">↵ to start</span>
 				{/if}
 			{:else if parsed.mode === 'log'}
 				{#if logTarget}
@@ -782,6 +674,18 @@
 							? `no tracker is called "${logAsk.query}"`
 							: 'type a few words of a tracker, and a time if it was not now'}
 					</span>
+				{/if}
+			{:else if parsed.mode === 'space'}
+				{#if !cleanSpaceName(parsed.query)}
+					<span class="quiet">type the name of a space, or "new" and a name</span>
+				{:else if parsed.make}
+					<span class="quiet">makes a new space and opens it:</span>
+					<span class="chip">{cleanSpaceName(parsed.query)}</span>
+				{:else if spaceHit}
+					<span class="quiet">{spaceHit.open ? 'is open already:' : 'opens the space'}</span>
+					<span class="chip solid" data-area="today">{spaceHit.title}</span>
+				{:else}
+					<span class="chip dashed">no space is called "{parsed.query}"</span>
 				{/if}
 			{:else if parsed.mode === 'menu'}
 				<span class="quiet">add to</span>

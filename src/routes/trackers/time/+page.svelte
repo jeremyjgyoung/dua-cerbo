@@ -43,6 +43,8 @@
 		() => [likeContains(find.trim())],
 		TODO_TABLES
 	);
+	/** Every open to-do, for time that is on none yet. */
+	const allChoices = liveQuery<TodoChoice>(OPEN_TODOS_FIND_SQL, () => ['%'], TODO_TABLES);
 	let pickedId = $state('');
 	const picked = $derived(choices.rows.find((t) => t.id === pickedId) ?? choices.rows[0]);
 	const dayOf = (t: TodoChoice) =>
@@ -94,7 +96,7 @@
 		})
 	);
 
-	const tracked = $derived(c ? timer.trackedMs(c.itemId) : 0);
+	const tracked = $derived(c?.itemId ? timer.trackedMs(c.itemId) : 0);
 	const estimate = $derived(timed.rows[0]?.duration_min ?? null);
 
 	const estimates = $derived(
@@ -132,7 +134,7 @@
 	];
 
 	async function stopAndDone() {
-		if (!c) return;
+		if (!c?.itemId) return;
 		await actions.setDone(c.itemId, true);
 	}
 	/** The session that is running is thrown away. What was tracked before it is kept. */
@@ -148,6 +150,8 @@
 		if (confirm(`Take away ${what}? This cannot be undone.`)) void timer.removeSession(l.id);
 	}
 </script>
+
+<svelte:head><title>Time · Dua Cerbo</title></svelte:head>
 
 <PageHeader
 	kicker={`${minText(todayMs)} tracked today · ${blocksDone} ${blocksDone === 1 ? 'block' : 'blocks'} done`}
@@ -168,10 +172,15 @@
 				{#if c}
 					<div class="top">
 						<div class="todo">
-							<div class="k mono">{onBreak ? 'ON A BREAK FROM' : 'TIMING THIS TO-DO'}</div>
-							<h3 class="serif">
-								<a href={resolve('/tasks') + `?item=${c.itemId}`}>{timer.title}</a>
-							</h3>
+							{#if c.itemId}
+								<div class="k mono">{onBreak ? 'ON A BREAK FROM' : 'TIMING THIS TO-DO'}</div>
+								<h3 class="serif">
+									<a href={resolve('/tasks') + `?item=${c.itemId}`}>{timer.title}</a>
+								</h3>
+							{:else}
+								<div class="k mono">{onBreak ? 'ON A BREAK' : 'TIMING, ON NO TO-DO YET'}</div>
+								<h3 class="serif">No to-do yet</h3>
+							{/if}
 						</div>
 						<div class="modes" role="group" aria-label="Kind of timer" data-area="trackers">
 							<button
@@ -244,14 +253,24 @@
 						{#if timer.running && !onBreak}
 							<button type="button" class="btn quiet" onclick={discard}>Stop and discard</button>
 						{/if}
-						<button type="button" class="btn end" onclick={stopAndDone}>Stop and mark done</button>
+						{#if c.itemId}
+							<button type="button" class="btn end" onclick={stopAndDone}>
+								Stop and mark done
+							</button>
+						{/if}
 					</div>
 
-					<p class="line">
-						This to-do: {minText(tracked)} tracked{estimate
-							? ` of a ${durationText(estimate)} estimate`
-							: ''}.
-					</p>
+					{#if c.itemId}
+						<p class="line">
+							This to-do: {minText(tracked)} tracked{estimate
+								? ` of a ${durationText(estimate)} estimate`
+								: ''}.
+						</p>
+					{:else}
+						<p class="line">
+							This time is on no to-do yet. Put it on one below, now or when you have stopped.
+						</p>
+					{/if}
 				{:else}
 					<div class="k mono">NO TIMER IS SET</div>
 					<div class="pick">
@@ -321,6 +340,12 @@
 								: 'There is no open to-do to time. Add one in the bar above.'}
 						</p>
 					{/if}
+					<div class="buttons free" data-area="trackers">
+						<button type="button" class="btn quiet" onclick={() => timer.startFree(mode)}>
+							Start with no to-do
+						</button>
+						<span class="line">Decide afterwards what the time was for.</span>
+					</div>
 				{/if}
 			</div>
 		</Panel>
@@ -332,7 +357,27 @@
 					<span class="span mono">
 						{clockTime(l.started_at)}–{l.ended_at === null ? 'now' : clockTime(l.ended_at)}
 					</span>
-					<span class="what">{l.kind === 'break' ? 'Break' : (l.title ?? 'A deleted to-do')}</span>
+					<span class="what">
+						{#if l.kind === 'break'}
+							Break
+						{:else if l.item_id === null}
+							<select
+								class="put"
+								aria-label={`Put the time from ${clockTime(l.started_at)} on a to-do`}
+								onchange={(e) => {
+									const id = e.currentTarget.value;
+									if (id) void timer.putOnTodo(id, l.id);
+								}}
+							>
+								<option value="">No to-do yet. Put it on…</option>
+								{#each allChoices.rows as t (t.id)}
+									<option value={t.id}>{t.title}</option>
+								{/each}
+							</select>
+						{:else}
+							{l.title ?? 'A deleted to-do'}
+						{/if}
+					</span>
 					<span class="mono kind">{kindText(l)}</span>
 					<span class="mono dur">
 						{l.ended_at === null
@@ -343,7 +388,7 @@
 						<button
 							type="button"
 							class="x"
-							aria-label={`Take away ${l.kind === 'break' ? 'the break' : (l.title ?? 'the time')} from ${clockTime(l.started_at)} to ${clockTime(l.ended_at)}`}
+							aria-label={`Take away ${l.kind === 'break' ? 'the break' : (l.title ?? (l.item_id === null ? 'the time on no to-do' : 'the time'))} from ${clockTime(l.started_at)} to ${clockTime(l.ended_at)}`}
 							onclick={() => removeSession(l)}
 						>
 							<XIcon />
@@ -536,6 +581,26 @@
 	}
 	.buttons .btn {
 		min-height: 48px;
+	}
+	.buttons.free {
+		align-items: center;
+		margin-top: 14px;
+	}
+	.buttons.free .btn {
+		min-height: 40px;
+	}
+	.buttons.free .line {
+		margin-top: 0;
+	}
+	.put {
+		max-width: 100%;
+		min-height: 30px;
+		padding: 0 6px;
+		border: 1px dashed var(--line);
+		border-radius: var(--radius-s);
+		background: transparent;
+		font: inherit;
+		color: var(--ink-2);
 	}
 	.big {
 		min-width: 120px;

@@ -22,6 +22,7 @@
 	import { TAGS_FIND_SQL, TAG_TOTAL_SQL, type TagHit } from '#lib/data/search.js';
 	import { clock } from '#lib/utils/clock.svelte.js';
 	import { clockTime } from '#lib/utils/dates.js';
+	import { onMount } from 'svelte';
 	import SpaceSwitch from './SpaceSwitch.svelte';
 
 	let {
@@ -34,6 +35,22 @@
 		sample: boolean;
 		onclear: () => void;
 	} = $props();
+
+	/** True once the browser holds a copy of the app's files, so the app opens with no connection. */
+	let offline = $state(false);
+	onMount(() => {
+		let gone = false;
+		const sw = 'serviceWorker' in navigator ? navigator.serviceWorker : null;
+		// `ready` waits for a worker that has finished copying. The copy is asked for itself:
+		// in development there is a worker too, and it keeps nothing.
+		void sw?.getRegistration().then(async (reg) => {
+			if (!reg) return;
+			await sw.ready;
+			const copies = await caches.keys();
+			if (!gone) offline = copies.some((name) => name.startsWith('dua-cerbo-'));
+		});
+		return () => (gone = true);
+	});
 
 	const counts = liveQuery<NavCounts>(NAV_COUNTS_SQL, () => [], ['items', 'todos']);
 	const subCounts = liveQuery<Record<string, number>>(
@@ -189,6 +206,7 @@
 		{#if persistent}
 			{#if savedAt}saved on this device {savedAt}{:else}saved on this device{/if}<br />
 			not backed up yet
+			{#if offline}<br />opens with no connection{/if}
 		{:else}
 			<strong>not saved</strong><br />
 			this browser gave no storage

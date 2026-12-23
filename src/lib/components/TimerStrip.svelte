@@ -42,7 +42,7 @@
 		<div class="what">
 			<a
 				class="title"
-				href={resolve('/tasks') + `?item=${c.itemId}`}
+				href={c.itemId ? resolve('/tasks') + `?item=${c.itemId}` : resolve('/trackers/time')}
 				onclick={(e) => {
 					// The to-do is in another space: open that space first, then the to-do.
 					const there = timer.elsewhere;
